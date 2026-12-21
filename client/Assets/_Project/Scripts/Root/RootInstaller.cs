@@ -1,0 +1,33 @@
+using Durak.Client.Infrastructure.Initialization;
+using Durak.Client.Infrastructure.Loading;
+using Durak.Client.Infrastructure.SceneFlow;
+using UnityEngine;
+using VContainer;
+using VContainer.Unity;
+
+namespace Durak.Client.Root
+{
+    public static class RootInstaller
+    {
+        public static void InstallRoot(
+            this IContainerBuilder builder,
+            LifetimeScope root,
+            SceneCatalog scenes,
+            LoadingScreen loadingScreen)
+        {
+            builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
+
+            builder.RegisterComponentInNewPrefab(loadingScreen, Lifetime.Singleton)
+                .UnderTransform(root.transform)
+                .As<ILoadingScreen>();
+
+            builder.RegisterInstance(scenes);
+            builder.Register<SceneFlow>(Lifetime.Singleton)
+                .As<ISceneFlow>()
+                .WithParameter<LifetimeScope>(root);
+
+            builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.RegisterEntryPoint<InitializationLogic>();
+        }
+    }
+}

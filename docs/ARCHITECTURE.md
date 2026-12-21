@@ -134,12 +134,14 @@ durak/
 │  │  │  ├─ Scripts/                # one asmdef per folder
 │  │  │  │  ├─ Core/                # IScopeLifetime, MVP base types, cross-scope types (MatchEntry), utilities
 │  │  │  │  ├─ Infrastructure/      # Network (WS/REST), Firebase, Addressables, SceneFlow
-│  │  │  │  ├─ Root/                # RootLifetimeScope, AppBootstrapper, player data, shared UI
+│  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data, shared UI
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
 │  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
-│  │  │  └─ Scenes/                 # (planned) Boot, MainMenu, Gameplay
+│  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes)
+│  │  │  ├─ Prefabs/                # LoadingScreen overlay
+│  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu (Addressable); Gameplay planned
 │  ├─ Packages/manifest.json        # "com.durak.contracts": "file:../../shared/Durak.Contracts"
 │  └─ .gitignore                    # Unity ignore rules, anchored to client/
 ├─ shared/
@@ -212,7 +214,7 @@ Three nested `LifetimeScope`s, modelled on nested `SceneContext`s in Zenject:
 
 ```mermaid
 flowchart TD
-    Root["RootLifetimeScope<br/>Boot scene, lives for the whole app session"]
+    Root["RootLifetimeScope<br/>Bootstrap scene, lives for the whole app session"]
     MM["MainMenuLifetimeScope<br/>MainMenu scene"]
     GP["GameplayLifetimeScope<br/>Gameplay scene"]
     Root --> MM
@@ -225,7 +227,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger`, `ISceneFlow`, `IAppRestarter`, `IAssetProvider`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IPopupService`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel`. Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `ISceneFlow`, `IAppRestarter`, `IAssetProvider`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IPopupService`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel`. Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
 | **MainMenu** | While the menu is open | `LobbyPresenter`, `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `SettingsPresenter`, `RewardsPopupPresenter` |
 | **Gameplay** | One match | `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
 
@@ -235,77 +237,89 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 
 #### How a Scope Is Created and Destroyed
 
-1. The `Boot` scene holds `RootLifetimeScope` and is never unloaded. Its entry point, `AppBootstrapper`, initializes Firebase, signs in, connects the WebSocket and calls `ISceneFlow.GoToMainMenu()`.
-2. `SceneFlow` loads the scope's scene additively inside `LifetimeScope.EnqueueParent(root)`, so the new scene's `LifetimeScope` takes Root as its parent on `Awake`. `LifetimeScope.Enqueue(...)` passes data into the new scope, e.g. `MatchEntry`.
-3. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
-4. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
-
-```csharp
-public sealed class SceneFlow : ISceneFlow
-{
-    private readonly LifetimeScope _root;
-    private readonly ILoadingScreen _loadingScreen;
-    private readonly SceneCatalog _scenes;
-    private SceneInstance? _current;
-
-    public SceneFlow(LifetimeScope root, ILoadingScreen loadingScreen, SceneCatalog scenes)
-    {
-        _root = root;
-        _loadingScreen = loadingScreen;
-        _scenes = scenes;
-    }
-
-    public UniTask GoToMainMenu(CancellationToken ct) =>
-        Switch(_scenes.MainMenu, static _ => { }, ct);
-
-    public UniTask GoToGameplay(MatchEntry entry, CancellationToken ct) =>
-        Switch(_scenes.Gameplay, builder => builder.RegisterInstance(entry), ct);
-
-    private async UniTask Switch(AssetReference scene, Action<IContainerBuilder> extraBindings, CancellationToken ct)
-    {
-        await _loadingScreen.Show(ct);
-
-        if (_current is { } previous)
-        {
-            await Addressables.UnloadSceneAsync(previous).ToUniTask(cancellationToken: ct);
-            await Resources.UnloadUnusedAssets().ToUniTask(cancellationToken: ct);
-        }
-
-        using (LifetimeScope.EnqueueParent(_root))
-        using (LifetimeScope.Enqueue(extraBindings))
-        {
-            _current = await Addressables.LoadSceneAsync(scene, LoadSceneMode.Additive).ToUniTask(cancellationToken: ct);
-        }
-
-        await _loadingScreen.Hide(ct);
-    }
-}
-```
+1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes) and the loading screen prefab. Everything else is created from code.
+2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Addressables today; Firebase, sign-in and the WebSocket connection as they arrive), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
+3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`, and data for the new scope, such as `MatchEntry`, goes in through `LifetimeScope.Enqueue(...)` around the same call. Parent and extra bindings are set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
+4. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
+5. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
 
 ```csharp
 public sealed class RootLifetimeScope : LifetimeScope
 {
     [SerializeField] private SceneCatalog _scenes;
-    [SerializeField] private LoadingScreenView _loadingScreen;
+    [SerializeField] private LoadingScreen _loadingScreen;
 
-    protected override void Configure(IContainerBuilder builder)
+    protected override void Configure(IContainerBuilder builder) =>
+        builder.InstallRoot(this, _scenes, _loadingScreen);
+}
+
+public static class RootInstaller
+{
+    public static void InstallRoot(this IContainerBuilder builder, LifetimeScope root, SceneCatalog scenes, LoadingScreen loadingScreen)
     {
-        builder.RegisterScopeLifetime();
+        builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
 
-        builder.RegisterInstance(_scenes);
-        builder.RegisterComponent(_loadingScreen).As<ILoadingScreen>();
-        builder.Register<SceneFlow>(Lifetime.Singleton).As<ISceneFlow>().WithParameter<LifetimeScope>(this);
-        builder.Register<AppRestarter>(Lifetime.Singleton).As<IAppRestarter>();
+        builder.RegisterComponentInNewPrefab(loadingScreen, Lifetime.Singleton)
+            .UnderTransform(root.transform)
+            .As<ILoadingScreen>();
 
-        builder.InstallFirebase();
-        builder.InstallNetworking();
-        builder.InstallPlayerData();
+        builder.RegisterInstance(scenes);
+        builder.Register<SceneFlow>(Lifetime.Singleton)
+            .As<ISceneFlow>()
+            .WithParameter<LifetimeScope>(root);
 
-        builder.RegisterEntryPoint<AppBootstrapper>();
+        builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
+        builder.RegisterEntryPoint<InitializationLogic>();
+    }
+}
+```
+
+```csharp
+public abstract class SceneLifetimeScope : LifetimeScope
+{
+    protected override void Awake()
+    {
+        // SceneFlow builds the scope after the scene has loaded, with Root as its parent.
+        autoRun = false;
+        base.Awake();
     }
 }
 
-public sealed class GameplayLifetimeScope : LifetimeScope
+public sealed class SceneFlow : ISceneFlow
+{
+    private readonly LifetimeScope _root;
+    private readonly SceneCatalog _scenes;
+    private AsyncOperationHandle<SceneInstance> _current;
+
+    public UniTask GoToMainMenu(IProgress<float> progress, CancellationToken cancellation) =>
+        Switch(_scenes.MainMenu, progress, cancellation);
+
+    private async UniTask Switch(AssetReference scene, IProgress<float> progress, CancellationToken cancellation)
+    {
+        if (_current.IsValid())
+        {
+            await Addressables.UnloadSceneAsync(_current).ToUniTask(cancellationToken: cancellation);
+            await Resources.UnloadUnusedAssets().ToUniTask(cancellationToken: cancellation);
+        }
+
+        _current = Addressables.LoadSceneAsync(scene, LoadSceneMode.Additive);
+        var instance = await _current.ToUniTask(progress, cancellationToken: cancellation);
+        progress.Report(1f);
+        SceneManager.SetActiveScene(instance.Scene);
+
+        var scope = FindScope(instance.Scene);
+        using (LifetimeScope.EnqueueParent(_root))
+        {
+            scope.Build();
+        }
+    }
+}
+```
+
+A Gameplay scope will follow the same pattern. `GoToGameplay(MatchEntry entry, ...)` will add `LifetimeScope.Enqueue(builder => builder.RegisterInstance(entry))` next to `EnqueueParent`:
+
+```csharp
+public sealed class GameplayLifetimeScope : SceneLifetimeScope
 {
     [SerializeField] private HandView _hand;
     [SerializeField] private TableView _table;
@@ -330,7 +344,17 @@ public sealed class GameplayLifetimeScope : LifetimeScope
 
 `Lifetime.Singleton` in a child scope means "one instance per this scope": a new match gets a new `MatchModel`.
 
-`InstallFirebase()`, `InstallNetworking()` and similar are extension methods on `IContainerBuilder`, one per feature, which keeps `Configure` short.
+As Firebase, networking and player data arrive, each registers through an extension method on `IContainerBuilder` (`InstallFirebase()`, `InstallNetworking()`), one per feature, which keeps `Configure` short. Their startup work becomes `IInitializationStep`s.
+
+**Why scope building is manual.** The Zenject habit is to let each scene's context build itself and to point it at its parent with a static "next parent" that stays set while the scene loads. VContainer supports that (`EnqueueParent` around `LoadSceneAsync`), but the static stays set across frames, and anything else that builds during the load would pick it up. Building by hand after the load keeps the static override to one synchronous call. It also makes the order testable: the scene and its views exist before any constructor runs.
+
+#### Loading Screen
+
+The loading screen is an overlay owned by Root, not a scene. `RootLifetimeScope` instantiates the prefab under itself, so the overlay lives in the Bootstrap scene and goes away with it on a soft restart. `ILoadingScreen` is `Show()`, `Hide()` and `IProgress<float>`. It covers startup and every scene switch, appears in the same frame because nothing has to load, and sits above every scene's UI: an overlay Canvas with sort order 1000 and a `GraphicRaycaster` that swallows input. Each initialization step counts as one stage of equal weight, and the scene load is the last stage. `ProgressRange` maps the scene's 0–1 onto that stage.
+
+A separate loading scene was rejected. It has to load before it can show anything, it adds a load and an unload to every switch, and it needs camera and Canvas sorting coordinated across three scenes.
+
+Bootstrap has no camera and no EventSystem. Each child scene brings its own Main Camera (with the AudioListener) and EventSystem, and only one child scene is loaded at a time.
 
 #### IScopeLifetime: Subscription Lifetime
 
@@ -386,7 +410,7 @@ MainMenu and Gameplay can't see each other, so data is handed over explicitly on
 
 - **MainMenu → Gameplay:** `MatchmakingService` receives `MatchFound` and calls `ISceneFlow.GoToGameplay(new MatchEntry(matchId, seats, rules))`. `MatchEntry` is registered in the Gameplay container through `LifetimeScope.Enqueue`.
 - **Gameplay → MainMenu:** the match result is already on the server. `IProfileModel` in Root receives `ProfileChanged`, and the menu shows current data when it opens. For a "you won 120 coins" popup, `MatchResult` goes into a Root service, `IPendingRewards`, which the menu reads on start.
-- **Reconnect on launch:** if `Welcome` carries `ActiveMatch`, `AppBootstrapper` goes straight to `GoToGameplay`, skipping the menu.
+- **Reconnect on launch:** if `Welcome` carries `ActiveMatch`, `InitializationLogic` goes straight to `GoToGameplay`, skipping the menu.
 
 #### Why There Is No Savegame Scope
 
@@ -394,7 +418,7 @@ Offline games with a local save often put a Savegame scope between Root and the 
 
 Durak has no local save: the server is the source of truth and the client keeps only a cache. A Savegame scope isn't needed. The problem it solves remains, though: after an account switch, no model or subscription of the previous player may survive.
 
-With three scopes this is solved by a **soft restart**. On sign-out, account switch or a `SessionReplaced` message (signed in from another device), `IAppRestarter` loads the `Boot` scene with `LoadSceneMode.Single`. Unity unloads every scene, the Root scope is destroyed with the player models and the connection, and a fresh Root starts from a clean slate. Account switches are rare, so an extra 1–2 seconds of loading is acceptable.
+With three scopes this is solved by a **soft restart**. On sign-out, account switch or a `SessionReplaced` message (signed in from another device), `IAppRestarter` loads the `Bootstrap` scene with `LoadSceneMode.Single`. Unity unloads every scene, the Root scope is destroyed with the player models and the connection, and a fresh Root starts from a clean slate. Account switches are rare, so an extra 1–2 seconds of loading is acceptable.
 
 If switching accounts without a restart is ever needed, an intermediate `Session` scope can be added without a new scene: `root.CreateChild(...)` creates it from code, the player models and the WebSocket move there, and `SceneFlow` passes it to `EnqueueParent` instead of Root.
 
@@ -420,8 +444,8 @@ For IL2CPP, the VContainer Source Generator is enabled: dependencies are wired b
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Boot
-    Boot --> Auth: Firebase init, Remote Config fetch
+    [*] --> Bootstrap
+    Bootstrap --> Auth: Firebase init, Remote Config fetch
     Auth --> Connect: ID token received
     Connect --> MainMenu: WebSocket Hello/Welcome
     Connect --> Gameplay: Welcome.ActiveMatch (reconnect to a running match)
@@ -432,10 +456,10 @@ stateDiagram-v2
     MainMenu --> Connect: connection lost
     Gameplay --> Reconnecting: connection lost
     Reconnecting --> Gameplay: Snapshot received
-    MainMenu --> Boot: account switch (soft restart)
+    MainMenu --> Bootstrap: account switch (soft restart)
 ```
 
-`Boot`, `Auth` and `Connect` run in Root (`AppBootstrapper`). `MainMenu` and `Gameplay` are separate child scopes.
+`Bootstrap`, `Auth` and `Connect` run in Root as `IInitializationStep`s of `InitializationLogic`. `MainMenu` and `Gameplay` are separate child scopes.
 
 ### 4.4 MVP
 
@@ -550,10 +574,11 @@ Content directories don't support remote loading or a CDN, so **all content ship
 
 | Group | Contents |
 |---|---|
-| `Boot` | Splash, loading screen, fonts |
-| `Core` | Base deck, base table, UI atlases |
-| `Cosmetics` | Card backs, tables, avatars |
-| `Events` | Themed live-ops event content (label `event_<id>`) |
+| `Scenes` | Child scenes loaded by `SceneFlow`: `MainMenu`, later `Gameplay`. The default group |
+| `Boot` *(planned)* | Fonts and other assets needed before the menu. The loading screen is referenced directly by the Bootstrap scene, not loaded through Addressables |
+| `Core` *(planned)* | Base deck, base table, UI atlases |
+| `Cosmetics` *(planned)* | Card backs, tables, avatars |
+| `Events` *(planned)* | Themed live-ops event content (label `event_<id>`) |
 
 - A themed event ships in the APK ahead of time and stays hidden until Remote Config switches it on. Content for an event nobody planned needs a new APK.
 - There is no catalog update on start and no download step.
@@ -869,9 +894,9 @@ The $300 GCP sign-up credit covers the start. After a demo, the cluster can scal
 | Grains | A whole match, timeouts, reconnect, idempotent rewards | Orleans `TestCluster` |
 | Integration | REST + WebSocket end to end, migrations | `WebApplicationFactory`, Testcontainers (PostgreSQL, Redis, Pub/Sub emulator) |
 | Contract | Serialization matches on client and server | MessagePack round-trip tests in both projects |
-| Client DI | Each `LifetimeScope` is built in an EditMode test and resolves all its entry points: a missing registration is caught before the game runs | VContainer `ContainerBuilder` in a test |
+| Client DI | Each scope's registrations live in an installer extension method (`InstallRoot`), which an EditMode test builds into a plain `ContainerBuilder` and resolves its entry points, so a missing registration is caught before the game runs. A scope with no registrations of its own (`MainMenu` today) has no test | VContainer `ContainerBuilder` in a test |
 | Client EditMode | Presenters, `MatchEventApplier`, `RealtimeClient` (reconnect, seq/ack) with a fake transport | Unity Test Framework, NSubstitute |
-| Client PlayMode | Smoke: Boot → MainMenu → a match against a bot on a local server | Unity Test Framework |
+| Client PlayMode | Smoke: Bootstrap → MainMenu → a match against a bot on a local server | Unity Test Framework |
 | Load | 1000 concurrent bot clients against GKE, p95 turn latency, behaviour during a rolling update | **NBomber** (`tools/Durak.LoadTest`) |
 
 The load test result (chart + configuration) goes in the README, along with proof that a rolling update under load doesn't lose a single match.

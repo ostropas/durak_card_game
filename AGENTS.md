@@ -32,7 +32,7 @@
 - **Async:** UniTask with the scope's `CancellationToken`. No `async void`. `.Forget()` only at a fire-and-forget boundary, never to drop an error you should handle
 - Addressables go through `IAssetProvider`; a scope releases its handles when it is disposed
 - No allocations in hot paths (`Update`, `LateUpdate`, tight loops): no LINQ, closures, boxing, string interpolation or concatenation
-- Log through the injected `ILogger`, never `Debug.Log`. Caught `OperationCanceledException` is not logged
+- Log through the injected `ILogger` (`UnityEngine.ILogger`, registered in Root), never `Debug.Log`. Caught `OperationCanceledException` is not logged
 
 ## Server Rules
 - **Server-authoritative:** validate every client command (whose turn, card in hand, beats the attack). Never trust a value the client sends beyond its intent
@@ -62,6 +62,7 @@
 - `shared/Durak.Contracts/Runtime/**/*.cs` is compiled twice: by Unity as the local package `com.durak.contracts`, and by `server/src/Durak.Contracts/Durak.Contracts.csproj` (netstandard2.1, C# 9, no implicit usings or nullable context). Code there must compile under Unity's C# 9: block-scoped namespaces, no C# 10+ features. Records and `init` setters work through the `IsExternalInit` polyfill in the same folder
 - Server build settings are central: `server/Directory.Build.props` (warnings are errors), package versions in `server/Directory.Packages.props`. The SDK is pinned by `global.json` at the repo root. Build and test: `dotnet build server/Durak.slnx && dotnet test server/Durak.slnx`
 - Unity ignore rules live in `client/.gitignore`; the root `.gitignore` covers .NET and tooling
+- A new `*LifetimeScope.cs` gets overwritten by VContainer's script template when Unity creates its `.meta` (`ScriptTemplateModifier`). `VContainerSettings.DisableScriptModifier` doesn't help, because the settings instance exists only in Play Mode. After Unity imports a new scope file, check its content, rewrite it if needed, and force a reimport
 - Default branch: `main`
 - Architecture decisions go in `docs/adr/NNNN-title.md`
 

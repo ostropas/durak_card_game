@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3045443efcf88e04da10c44bb8ff11b8, type: 3}
-  m_Name: Default Local Group_ContentDirectoryGroupSchema
+  m_Name: Scenes_ContentDirectoryGroupSchema
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.GroupSchemas.ContentDirectoryGroupSchema
   m_Group: {fileID: 11400000, guid: 50b6992041b9849a4ac3e55121abac81, type: 2}
   m_SchemaIsEnabled: 1
