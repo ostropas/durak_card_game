@@ -3,7 +3,10 @@
     "rootNamespace": "Durak.Client.Infrastructure",
     "references": [
         "Durak.Client.Core",
-        "Durak.Contracts"
+        "Durak.Contracts",
+        "VContainer",
+        "UniTask",
+        "R3.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -205,6 +205,7 @@ Durak.Client.Gameplay ─┘
 
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
 - Anything both scopes need lives in `Root` or below.
+- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container.
 
 ### 4.2 DI Scopes (VContainer)
 
@@ -514,7 +515,7 @@ public sealed class HandPresenter : IStartable
 | An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
 | `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
 
-**Installation.** VContainer and UniTask come from OpenUPM or a git URL. The R3 core and ObservableCollections are NuGet packages, installed with NuGetForUnity. The Unity integration of R3 (`R3.Unity`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) comes from a git URL in the Cysharp/R3 repository.
+**Installation.** Everything comes through the Unity Package Manager; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`) and R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`). The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies, and later ObservableCollections and MessagePipe. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
