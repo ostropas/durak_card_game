@@ -283,6 +283,7 @@ GameObject:
   - component: {fileID: 5273850944591259981}
   - component: {fileID: 2581796349485656409}
   - component: {fileID: 2260608105129229247}
+  - component: {fileID: 6355379417737579353}
   m_Layer: 5
   m_Name: Button_Secondary
   m_TagString: Untagged
@@ -447,3 +448,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ContentSizeFitter
   m_HorizontalFit: 2
   m_VerticalFit: 0
+--- !u!114 &6355379417737579353
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7186605342680265202}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7a9a4c3b28de4c43abeadf3a8e23b97, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.ButtonFeedback
+  _target: {fileID: 4007170881137757113}
+  _click: {fileID: 0}

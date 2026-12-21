@@ -1,10 +1,15 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Widgets;
+using Durak.Client.UI.Windows;
+using Object = UnityEngine.Object;
 using R3;
 using UnityEngine;
 
@@ -113,5 +118,17 @@ namespace Durak.Client.Tests.EditMode
             Messages.Add(string.Format(format, args));
 
         public void LogException(System.Exception exception, Object context) => Messages.Add(exception.Message);
+    }
+
+    internal sealed class FakeWindowService : IWindowService
+    {
+        public readonly List<Type> Opened = new();
+        public Exception Failure;
+
+        public UniTask OpenAsync<TPresenter>(CancellationToken cancellation) where TPresenter : IWindowPresenter
+        {
+            Opened.Add(typeof(TPresenter));
+            return Failure == null ? UniTask.CompletedTask : UniTask.FromException(Failure);
+        }
     }
 }

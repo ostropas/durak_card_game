@@ -19,7 +19,9 @@
         "UniTask.Addressables",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
-        "Unity.Addressables.Editor"
+        "Unity.Addressables.Editor",
+        "Durak.Client.Editor",
+        "LitMotion"
     ],
     "includePlatforms": [
         "Editor"

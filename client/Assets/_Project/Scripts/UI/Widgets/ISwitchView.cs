@@ -6,6 +6,6 @@ namespace Durak.Client.UI.Widgets
     {
         Observable<bool> Changed { get; }
 
-        void SetOn(bool on);
+        void SetOn(bool on, bool animate);
     }
 }

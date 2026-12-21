@@ -104,6 +104,7 @@ GameObject:
   - component: {fileID: 5782488675729345697}
   - component: {fileID: 3960290288397400020}
   - component: {fileID: 5439825983211883811}
+  - component: {fileID: 2489972188939014569}
   m_Layer: 5
   m_Name: Button_Round
   m_TagString: Untagged
@@ -227,3 +228,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.UiButton
   _button: {fileID: 3960290288397400020}
+--- !u!114 &2489972188939014569
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9081760733029518073}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7a9a4c3b28de4c43abeadf3a8e23b97, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.ButtonFeedback
+  _target: {fileID: 3960290288397400020}
+  _click: {fileID: 0}

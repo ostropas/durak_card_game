@@ -9,7 +9,9 @@
         "R3.Unity",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
-        "Durak.Contracts"
+        "Durak.Contracts",
+        "LitMotion",
+        "LitMotion.Extensions"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

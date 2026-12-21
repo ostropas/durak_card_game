@@ -10,7 +10,7 @@
 
 | Layer | Technology |
 |---|---|
-| Client | Unity 6 (6000.7), C#, **VContainer**, **Addressables**, **UniTask**, **R3**, **MVP**, uGUI, Firebase SDK (Auth, Crashlytics, Analytics, Remote Config, FCM) |
+| Client | Unity 6 (6000.7), C#, **VContainer**, **Addressables**, **UniTask**, **R3**, **MVP**, uGUI, LitMotion, Input System, Firebase SDK (Auth, Crashlytics, Analytics, Remote Config, FCM) |
 | Contracts | `Durak.Contracts` — netstandard2.1, shared by client and server (UPM package), MessagePack |
 | Server | .NET 10, ASP.NET Core (REST + WebSocket), **Microsoft Orleans** (matches, players, tournaments and chat rooms as actors), EF Core + PostgreSQL, Redis, OpenTelemetry |
 | Cloud | **Google Cloud**: GKE Autopilot (game server), Cloud Run (LiveOps console), Cloud SQL for PostgreSQL, Memorystore for Redis, Cloud Storage, Pub/Sub, BigQuery, Secret Manager, Cloud Logging / Trace / Monitoring; infrastructure as code with Terraform |
@@ -133,17 +133,17 @@ durak/
 │  │  ├─ _Project/
 │  │  │  ├─ Scripts/                # one asmdef per folder
 │  │  │  │  ├─ Core/                # IScopeLifetime, MVP base types, cross-scope types (MatchEntry), utilities
-│  │  │  │  ├─ Infrastructure/      # Network (WS/REST), Firebase, Addressables, SceneFlow, scope and MVP registration
+│  │  │  │  ├─ Infrastructure/      # Network (WS/REST), Firebase, Addressables, SceneFlow, Settings, Audio, Haptics, Input, Lifecycle, Performance
 │  │  │  │  ├─ UI/                  # Shared uGUI: widgets, windows, SafeAreaFitter, UiTheme
 │  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
 │  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
-│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art)
+│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the VIBRATE manifest callback
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
 │  │  │  ├─ Art/UI/                 # Generated sprites, felt textures and icon PNGs, the UI_Common sprite atlas, fonts
 │  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), UI/UiTheme
-│  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs
+│  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs; UI/Windows: Window_Popup and its variants
 │  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu (Addressable); Gameplay planned
 │  ├─ Packages/manifest.json        # "com.durak.contracts": "file:../../shared/Durak.Contracts"
 │  └─ .gitignore                    # Unity ignore rules, anchored to client/
@@ -210,7 +210,7 @@ Each assembly also references everything below it directly. `Durak.Client.Editor
 
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
 - Anything both scopes need lives in `Root` or below. Shared UI (widgets, the window service, safe area, theme) lives in `UI`. `UI`, `MainMenu` and `Gameplay` reference uGUI and TextMeshPro (`Infrastructure` references TextMeshPro only to load its settings and fonts): a feature view holds its own `Image` and `TMP_Text` fields next to shared widgets.
-- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container.
+- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `UI` and `Root` reference `LitMotion` (`UI` also `LitMotion.Extensions` for its uGUI bindings).
 - Addressables (`Unity.Addressables`, `Unity.ResourceManager`, `UniTask.Addressables`) are referenced only by `Infrastructure`, which implements `IAssetProvider`. Scope assemblies load assets through that interface, so a raw `Addressables.LoadAssetAsync` outside `Infrastructure` doesn't compile.
 
 ### 4.2 DI Scopes (VContainer)
@@ -232,9 +232,9 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `ISceneFlow`, `IAppRestarter`, `IAssetProvider`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel`. Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
-| **MainMenu** | While the menu is open | `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `IWindowService`, `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `SettingsPresenter`, `RewardsPopupPresenter` |
-| **Gameplay** | One match | `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAppRestarter`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
+| **Gameplay** | One match | `IAssetProvider`, `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
 
 `MatchEntry` is declared in `Durak.Client.Core`: `ISceneFlow` (Infrastructure) and `MatchmakingService` (MainMenu) both need the type, and only the Gameplay scope registers an instance. Any type handed from one child scope to another follows the same pattern.
 
@@ -260,6 +260,7 @@ public sealed class RootLifetimeScope : LifetimeScope
 
 public static class RootInstaller
 {
+    // Excerpt: RootInstaller.cs has the full list.
     public static void InstallRoot(this IContainerBuilder builder, LifetimeScope root, SceneCatalog scenes, LoadingScreen loadingScreen)
     {
         builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
@@ -276,6 +277,17 @@ public static class RootInstaller
 
         builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
+
+        builder.RegisterInstance(UnityFrameProvider.Update);
+        builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
+        builder.Register<AppLifecycle>(Lifetime.Singleton).As<IAppLifecycle>();
+        builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
+        builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();
+        builder.RegisterEntryPoint<FrameRatePolicy>();
+        builder.RegisterEntryPoint<AudioService>().WithParameter(root.transform);
+        builder.Register<HapticsService>(Lifetime.Singleton).As<IHapticsService>();
+        builder.Register<BackButton>(Lifetime.Singleton).As<IBackButton>();
+
         builder.RegisterEntryPoint<InitializationLogic>();
     }
 }
@@ -294,6 +306,7 @@ public abstract class SceneLifetimeScope : LifetimeScope
     protected sealed override void Configure(IContainerBuilder builder)
     {
         builder.RegisterScopeLifetime();
+        builder.Register<ScopedAssetProvider>(Lifetime.Singleton).As<IAssetProvider>();
         ConfigureScene(builder);
     }
 
@@ -569,7 +582,7 @@ public sealed class HandPresenter : IInitializable
 | An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
 | `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
 
-**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`) and R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`). The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
+**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`), R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) and LitMotion (`com.annulusgames.lit-motion`), the tween library behind window and widget animations. The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
@@ -608,15 +621,15 @@ Content directories don't support remote loading or a CDN, so **all content ship
 |---|---|
 | `Scenes` | Child scenes loaded by `SceneFlow`: `MainMenu`, later `Gameplay`. The default group |
 | `Boot` | `TMP Settings` (address `TMP Settings`) and every game font asset under `_Project` (address = asset name, label `tmp_font`), loaded before the menu. The loading screen is referenced directly by the Bootstrap scene, not loaded through Addressables |
-| `Core` *(planned)* | Base deck, base table, UI atlases |
+| `Core` | The `UI_Common` sprite atlas (address `UI_Common`) and window prefabs (address = prefab name, `Window_Settings`); later the base deck and table |
 | `Cosmetics` *(planned)* | Card backs, tables, avatars |
 | `Events` *(planned)* | Themed live-ops event content (label `event_<id>`) |
 
-- The `UI_Common` sprite atlas is referenced by the widget prefabs and the MainMenu scene, so it ships in `Scenes` as a dependency of that scene; it moves into `Core` with the first addressable window prefab, so the menu and the windows share one copy. Until then the loading screen, which is built into the player, must not use its sprites, or the atlas would ship twice.
+- The `UI_Common` sprite atlas is an explicit entry of `Core`, so the MainMenu scene (`Scenes`) and the window prefabs (`Core`) share one copy instead of each pulling it in as a dependency. The loading screen, which is built into the player, must not use its sprites, or the atlas would ship twice.
 - A themed event ships in the APK ahead of time and stays hidden until Remote Config switches it on. Content for an event nobody planned needs a new APK.
 - There is no catalog update on start and no download step.
 - If downloadable content becomes necessary, it needs AssetBundle-based remote groups served from Cloud Storage behind Cloud CDN. That is a new decision and gets its own ADR. Code above `IAssetProvider` doesn't change: it loads by address or label either way.
-- Assets are accessed only through `IAssetProvider`, with reference counting and `Release` when the scope closes.
+- Assets are accessed only through `IAssetProvider`. Each scene scope registers its own `ScopedAssetProvider`, which keeps every handle it loads and releases them all when the scope is disposed; Addressables counts the references.
 
 ### 4.8 Firebase on the Client
 
@@ -634,29 +647,42 @@ The UI is standard uGUI with TextMeshPro. Screens and windows are assembled from
 
 **Canvases.**
 - Each child scene has one Screen Space – Camera canvas for its main screen, at sort order 0.
-- Every window is a prefab with its own Canvas, so redrawing a window doesn't rebuild the screen under it. The scope's `IWindowService` gives windows sort orders from 100 in steps of 10. The loading screen stays above everything at 1000.
+- Every window is a prefab with its own Canvas, so redrawing a window doesn't rebuild the screen under it. Windows are instantiated under a full-screen `Windows` rect at the end of the scene canvas, so their canvases are nested and inherit its camera and scaling; `IWindowService` turns on override sorting and gives them sort orders from 100 in steps of 10. The loading screen stays above everything at 1000.
 - `CanvasScaler` on every canvas, the loading screen's included: Scale With Screen Size, reference 1080×2340, match height (1). The vertical scale is the same on every phone and the extra or missing aspect goes into the width: the canvas is 2340 units tall, 1003 units wide on a 21:9 phone, 1316 on 16:9 and 1755 on a 4:3 tablet. Layouts therefore lay out vertically in fixed units and stretch horizontally: panels and bars anchor to both sides, text that shares a row with buttons takes the width left over and ends in an ellipsis or shrinks (`PlayerHeader` name, `CurrencyPill` amount), and the level bar gives up width down to a minimum through a `HorizontalLayoutGroup`, next to a level label of fixed width that fits three digits. A layout must still work at 1003 units wide.
 - `SafeAreaFitter` anchors its `RectTransform` to `Screen.safeArea`, per edge (`SafeAreaEdges`), so a background can run under the notch while content stays clear of it. It recalculates when its rect changes, for a few frames after it is enabled (some Android devices report the cutout late) and when the app regains focus, never every frame, and only applies a value that differs from the last one. The anchor math is `SafeAreaAnchors.Compute`, covered by EditMode tests.
 
-**Windows** *(planned)*.
-- `IWindowService` is registered in each child scope, not in Root, because a Root singleton may not hold child-scope objects. Root provides `IBackButton` (an `Observable<Unit>` of the Android back action); each window service subscribes to it and offers the back press to the top window first.
-- A window registers in its feature's installer, `builder.RegisterWindow<ISettingsView, SettingsView, SettingsPresenter>(prefab)`. There is no central list of every window.
-- `OpenAsync<TPresenter>(args, cancellation)` loads the prefab through `IAssetProvider` on first use, instantiates it with injection, and keeps it until the scope ends. Opens run one at a time, and input is blocked while a window animates.
-- Subscriptions for one opening go into a `DisposableBag` that is disposed when the window closes; subscriptions for the scope's whole life go into `IScopeLifetime`.
-- Base prefabs `Window_Popup` and `Window_Fullscreen` carry the Canvas, `GraphicRaycaster`, `CanvasGroup`, a scrim that also closes the popup on tap, and the content root. Concrete windows are prefab variants of them.
+**Windows.**
+- `IWindowService` is registered in each child scope, not in Root, because a Root singleton may not hold child-scope objects: `builder.RegisterWindowService(windowsRoot)`. Root provides `IBackButton` (an `Observable<Unit>` of the Android back action, which the Input System reports as Escape); the window service closes the top window on it. With no window open the press is ignored until a screen needs it.
+- A window registers in its feature's installer, `builder.RegisterWindow<ISettingsView, SettingsView, SettingsPresenter>(address)`; the settings window wraps that as `RegisterSettingsWindow()`. There is no central list of every window.
+- `OpenAsync<TPresenter>(cancellation)` loads the prefab through `IAssetProvider` on first use, instantiates it through the scope's resolver (so widgets inside it get their dependencies) and binds it in a child container that holds only its view and presenter. The instance is kept, hidden, until the scope ends; opening it again reuses it. Opening a window that is already open does nothing.
+- Opens and closes run one at a time, in the order they were asked for (`TransitionGate`); each starts in the same frame the previous one ends. A close decides which window it closes when its turn comes, so a back press during a load closes the window that was loading. A window opens one sort step above the current top window.
+- An open stops when its caller's token or the scope ends. If it stops, or the presenter throws, after the window was shown, the window is hidden and removed from the open list, so it can open again. A window is instantiated inactive and injected before its components wake up; an instance that fails to inject or bind is destroyed. A close always hides the window, even if one of its subscriptions throws while it is disposed; the failure is logged through `ILogger`.
+- A window presenter implements `IWindowPresenter.Open(CompositeDisposable untilClosed)`. Everything it subscribes for one opening goes into `untilClosed`, which the service disposes when the window closes, so a closed window neither reacts to input nor follows its model; the next opening shows the model's current state.
+- `Window_Popup` (`Prefabs/UI/Windows`) carries the Canvas, `GraphicRaycaster`, `CanvasGroup` and `WindowFrame`, a scrim and a `Panel` that sizes itself to its content (900 units wide, so it fits the narrowest 1003-unit screen) with a title row and a close button. The scrim and the close button both close the window. Concrete windows are prefab variants of it (`Window_Settings`). `Window_Fullscreen` comes with the first full-screen window.
+- `WindowFrame` fades the window in and scales the panel up with LitMotion (0.2 s), and reverses that on close (0.15 s). While it animates the `CanvasGroup` is not interactable but still blocks raycasts, so a tap neither reaches the screen behind nor closes the window halfway. In performance mode windows appear and disappear at once.
+- Window motions run on the `IMotionScheduler` from Root (Update, ignoring time scale); tests drive them with a `ManualMotionDispatcher`. `WindowFrame` and `UiSwitch` keep their motion handles and cancel them on destroy instead of using LitMotion's `AddTo(MonoBehaviour)`, which leaves one destroy callback per motion until the object dies.
 
 **Widgets.**
 - Widgets are composed around standard uGUI controls rather than subclassing them. A widget's view exposes `Observable<T>` and methods such as `SetAmount(long)`, never a raw `Button` or `Slider`. A screen's view interface hands out the widget interfaces (`ICurrencyPillView`, `ITabBarView`, `ISliderView`, `ISwitchView`, `IPlayerHeaderView`, `IBadgeView`), so presenters are tested against fakes.
 - Input only reports intent. `TabBar.TabClicked`, `UiSlider.ValueChanged` and `UiSwitch.Changed` fire for the player's input; the presenter writes the model, and the model drives `Select`, `SetValue` or `SetOn`, which change the widget without raising its event. A widget therefore needs no `Awake` and keeps no state of its own beyond what it shows. A presenter that declines an input calls the setter again with the model's value; the switch shows nothing of a tap until then, while a dragged slider handle snaps back.
 - Prefabs live in `Prefabs/UI/Widgets`: buttons (`Button_Primary`, `Button_Secondary`, `Button_Round` and its `Button_Close` variant, `Button_GoldSquare`), `Panel` and `Panel_Inset`, `Badge`, `ProgressBar`, `CurrencyPill`, `PlayerHeader`, `TabButton` and `TabBar`, `UiSlider`, `UiSwitch`, `SettingsRow_Slider` and `SettingsRow_Switch`, `Card`, and the text presets `Text_Title`, `Text_Body`, `Text_Label` and `Text_Caption`. Larger widgets nest smaller ones, so a change to `Button_GoldSquare` reaches every pill. The text presets stand in for a TMP style sheet: a new label starts as an instance of one of them.
 - A widget gets its own presenter, created by a factory from its parent presenter, only when it has its own logic and is used in more than one place (the gold pill's "+" opens the shop).
-- Click sound and haptics *(planned)* come from a separate `ButtonFeedback` component that receives `IAudioService` and `IHapticsService` by injection. The switch knob moves without animation until window animations bring LitMotion.
+- `ButtonFeedback` sits next to the `Selectable` of every tappable widget (`Button_*`, `TabButton`, `UiSwitch`). On a click of an interactable control it taps `IHapticsService` and plays its click clip through `IAudioService` if one is assigned; there are no sound assets yet. It receives both by method injection: widgets in a window get them from `IObjectResolver.Instantiate`, and the MainMenu scope injects its scene canvas through `autoInjectGameObjects`.
+- `ISwitchView.SetOn(on, animate)` slides the knob with LitMotion (0.15 s). A hidden switch, or one told not to animate, jumps straight to its place, so a window paints its initial state without motion; the settings presenter passes `animate: false` in performance mode.
 
 **Main menu.**
 - The MainMenu scene holds one canvas: the felt and its noise run under the notch; inside `SafeAreaFitter` sit the header (`HeaderView`: the `PlayerHeader` widget, chat and settings buttons), the wallet (`WalletView`: two `CurrencyPill`s), the content area (`ContentView`) and the `TabBar`. `MainMenuLifetimeScope` holds the views and calls `InstallMainMenu`.
 - `MainMenuNavigation` owns the current tab (`MainMenuTab`, whose order is the tab bar's, left to right; an EditMode test taps each tab of the `TabBar` prefab and fails if it reports another index). `TabBarPresenter` turns a tap into `Open`, and the selection follows the model. `ContentPresenter` shows `HomeView` on the Home tab and a "Coming soon" placeholder on the others until their screens exist.
 - The header and the wallet read Root's `IProfileModel` and `IWalletModel`. Points are the player's rating (`PlayerProfile.Rating`), gold is the coin balance, and the gold pill's "+" opens the Shop tab. Until sign-in exists, `GuestProfileStep` (Root) fills both models with a local guest profile; the server's profile replaces it later, with no change to the presenters.
-- Quick match, Change rules, chat and settings only log for now: matchmaking, rules and chat come with their features, settings with the window service.
+- The settings button opens the settings window; a failed open is logged through `ILogger`. Quick match, Change rules and chat only log for now: they come with matchmaking, rules and chat.
+
+**Settings.**
+- `SettingsService` (Infrastructure, registered in Root) owns the settings and implements both `ISettingsModel` (read-only reactive properties: music and effects volume from 0 to 1, vibration, performance mode) and `ISettingsService` (the setters, which clamp volumes). Readers depend on the model; only the settings window writes through the service.
+- They live on the device, not in the player's profile: `PlayerPrefsSettingsStore` (`ISettingsStore`) loads them when the service is built. A slider reports every frame of a drag, so the service saves once nothing has changed for 30 frames (`DebounceFrame` on the injected `FrameProvider`). It also saves unsaved changes when the app loses focus (`IAppLifecycle.Backgrounded`), because Android may kill a backgrounded app without quitting it, and on dispose.
+- `SettingsPresenter` binds `ISettingsView` (two `ISliderView`s, two `ISwitchView`s) to the model and the service. The window is `Window_Settings`, opened from the header's settings button.
+- `AudioService` (Root) keeps two `AudioSource`s on a child of the Root object, music (looping) and effects (one-shots), whose volumes follow the model.
+- `HapticsService` (Root) taps only while vibration is on, through `IVibrator`: `AndroidVibrator` calls `Vibrator.vibrate(VibrationEffect.createOneShot(…))` over JNI on a device (API 26 is the minimum SDK), and `SilentVibrator` stands in for it in the Editor. `VibratePermission` (an `IPostGenerateGradleAndroidProject` callback in `Durak.Client.Editor`) adds `android.permission.VIBRATE` to the generated manifest.
+- Performance mode lowers `Application.targetFrameRate` from 60 to 30 (`FrameRatePolicy`, Root) and turns off window and switch animations. Effects added later (card flights, particles) read the same flag.
 
 **Theme.**
 - Colours are tokens (`ThemeColor`) resolved by a `UiTheme` asset (`Configs/UI/UiTheme.asset`). A `ThemeGraphic` component applies a token to any `Graphic`, text included. At runtime it applies on enable, and again when `SetToken` switches the token (tab selection). In the Editor, editing the theme reapplies it at once to graphics that own their colour in open scenes and in Prefab Mode, through Undo. A graphic inside a prefab instance is left alone unless the instance already differs from its source (its colour, token or theme is overridden, or the `ThemeGraphic` was added on the instance): it takes the colour from its prefab asset, and `ThemePrefabUpdater` updates the prefab assets that use the theme when the theme asset is saved, skipping the prefab open in Prefab Mode, which the live reapply covers; that prefab is brought up to date when its stage closes, so discarding its edits doesn't leave old colours behind. Known limit: only the current stage is skipped, so an outer prefab still open behind a nested one opened in context can be rewritten by a theme save while it holds unsaved edits. A colour override is therefore written only where the token or theme is already overridden. A token missing from the theme shows magenta in the Editor. `ThemeColor` is serialized by value: append only.

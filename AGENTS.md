@@ -1,7 +1,7 @@
 > Rules for every agent and tool in this repo (Claude Code, Codex, Cursor, anything else). Rules first, then `## Project Reference`, then `## Tool Bindings`.
 
 ## Stack & Targets
-- Client: Unity 6 (`client/ProjectSettings/ProjectVersion.txt`), C#, IL2CPP, URP 2D. Android only, shipped as an APK. VContainer, R3, UniTask, Addressables, MVP, uGUI, Firebase SDK
+- Client: Unity 6 (`client/ProjectSettings/ProjectVersion.txt`), C#, IL2CPP, URP 2D. Android only, shipped as an APK. VContainer, R3, UniTask, Addressables, MVP, uGUI, LitMotion, Input System, Firebase SDK
 - Server: .NET 10, ASP.NET Core (REST + WebSocket), Microsoft Orleans, EF Core + PostgreSQL, Redis. Runs on GCP (GKE Autopilot); Firebase lives in the same GCP project
 - Shared: `Durak.Contracts` (netstandard2.1, MessagePack), referenced by the server and by Unity as a UPM package
 - The design is in `docs/ARCHITECTURE.md`. Read the section for a system before changing it, and update the doc in the same change when the design moves

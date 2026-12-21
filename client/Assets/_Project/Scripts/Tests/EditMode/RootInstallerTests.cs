@@ -1,9 +1,17 @@
 using System.Collections.Generic;
+using System.Linq;
+using Durak.Client.Infrastructure.Audio;
+using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
+using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Lifecycle;
+using Durak.Client.Infrastructure.Performance;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
+using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Root;
 using Durak.Client.Root.Player;
+using LitMotion;
 using NUnit.Framework;
 using UnityEngine;
 using VContainer;
@@ -53,6 +61,16 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<GuestProfileStep>());
             Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
             Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
+            Assert.That(container.Resolve<ISettingsModel>(), Is.InstanceOf<SettingsService>());
+            Assert.That(container.Resolve<ISettingsService>(), Is.SameAs(container.Resolve<ISettingsModel>()));
+            var initializables = container.Resolve<IReadOnlyList<IInitializable>>();
+            Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
+            Assert.That(initializables, Has.Exactly(1).InstanceOf<AudioService>());
+            Assert.That(container.Resolve<IAudioService>(), Is.SameAs(initializables.OfType<AudioService>().Single()));
+            Assert.That(container.Resolve<IHapticsService>(), Is.InstanceOf<HapticsService>());
+            Assert.That(container.Resolve<IBackButton>(), Is.InstanceOf<BackButton>());
+            Assert.That(container.Resolve<IAppLifecycle>(), Is.InstanceOf<AppLifecycle>());
+            Assert.That(container.Resolve<IMotionScheduler>(), Is.SameAs(MotionScheduler.UpdateIgnoreTimeScale));
         }
     }
 }

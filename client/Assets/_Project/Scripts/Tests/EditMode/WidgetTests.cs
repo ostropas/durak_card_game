@@ -6,6 +6,7 @@ using R3;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Durak.Client.Tests.EditMode
@@ -196,7 +197,7 @@ namespace Durak.Client.Tests.EditMode
             var raised = 0;
             toggle.Changed.Subscribe(_ => raised++).AddTo(_subscriptions);
 
-            toggle.SetOn(true);
+            toggle.SetOn(true, animate: false);
 
             Assert.That(raised, Is.Zero);
             Assert.That(toggle.GetComponent<Toggle>().isOn, Is.True);
@@ -205,10 +206,54 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void UiSwitch_SetOnAnimated_SnapsWhileHidden()
+        {
+            var toggle = Spawn<UiSwitch>("UiSwitch");
+            var knob = (RectTransform)toggle.transform.Find("Knob");
+            toggle.SetOn(false, animate: false);
+            var offX = knob.anchoredPosition.x;
+            toggle.gameObject.SetActive(false);
+
+            toggle.SetOn(true, animate: true);
+
+            Assert.That(knob.anchoredPosition.x, Is.GreaterThan(offX));
+        }
+
+        [Test]
+        public void ButtonFeedback_TapsOnlyWhileTheButtonIsInteractable()
+        {
+            var button = Spawn<UiButton>("Button_Primary");
+            var feedback = button.GetComponent<ButtonFeedback>();
+            var haptics = new FakeHaptics();
+            feedback.Construct(new FakeAudio(), haptics);
+
+            feedback.OnPointerClick(new PointerEventData(null));
+            button.SetInteractable(false);
+            feedback.OnPointerClick(new PointerEventData(null));
+
+            Assert.That(haptics.Taps, Is.EqualTo(1));
+        }
+
+        [TestCase("Button_Primary")]
+        [TestCase("Button_Secondary")]
+        [TestCase("Button_Round")]
+        [TestCase("Button_Close")]
+        [TestCase("Button_GoldSquare")]
+        [TestCase("TabButton")]
+        [TestCase("UiSwitch")]
+        public void TappableWidget_GivesFeedback(string prefabName)
+        {
+            var widget = Spawn<Selectable>(prefabName);
+
+            Assert.That(widget, Is.Not.Null);
+            Assert.That(widget.GetComponent<ButtonFeedback>(), Is.Not.Null);
+        }
+
+        [Test]
         public void UiSwitch_PlayerTap_RaisesChangedWithoutSwitchingOn()
         {
             var toggle = Spawn<UiSwitch>("UiSwitch");
-            toggle.SetOn(false);
+            toggle.SetOn(false, animate: false);
             var values = new List<bool>();
             toggle.Changed.Subscribe(values.Add).AddTo(_subscriptions);
 

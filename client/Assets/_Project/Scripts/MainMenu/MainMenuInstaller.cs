@@ -4,7 +4,10 @@ using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
 using Durak.Client.MainMenu.Wallet;
+using Durak.Client.UI.Settings;
 using Durak.Client.UI.Widgets;
+using Durak.Client.UI.Windows;
+using UnityEngine;
 using VContainer;
 
 namespace Durak.Client.MainMenu
@@ -17,9 +20,12 @@ namespace Durak.Client.MainMenu
             WalletView wallet,
             TabBar tabBar,
             ContentView content,
-            HomeView home)
+            HomeView home,
+            RectTransform windows)
         {
             builder.Register<MainMenuNavigation>(Lifetime.Singleton);
+            builder.RegisterWindowService(windows);
+            builder.RegisterSettingsWindow();
 
             builder.RegisterViewPresenter<IHeaderView, HeaderView, HeaderPresenter>(header);
             builder.RegisterViewPresenter<IWalletView, WalletView, WalletPresenter>(wallet);

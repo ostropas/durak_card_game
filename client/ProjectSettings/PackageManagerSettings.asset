@@ -39,6 +39,7 @@ MonoBehaviour:
     - com.cysharp.r3
     - com.cysharp.unitask
     - jp.hadashikick.vcontainer
+    - com.annulusgames.lit-motion
     m_IsDefault: 0
     m_IsUnityRegistry: 0
     m_Capabilities: 0

@@ -16,8 +16,9 @@ namespace Durak.Client.MainMenu
         [SerializeField] private TabBar _tabBar;
         [SerializeField] private ContentView _content;
         [SerializeField] private HomeView _home;
+        [SerializeField] private RectTransform _windows;
 
         protected override void ConfigureScene(IContainerBuilder builder) =>
-            builder.InstallMainMenu(_header, _wallet, _tabBar, _content, _home);
+            builder.InstallMainMenu(_header, _wallet, _tabBar, _content, _home, _windows);
     }
 }

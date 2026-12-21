@@ -1,9 +1,17 @@
+using Durak.Client.Infrastructure.Audio;
+using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
+using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Lifecycle;
+using Durak.Client.Infrastructure.Performance;
 using Durak.Client.Infrastructure.Scopes;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
+using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Infrastructure.Text;
 using Durak.Client.Root.Player;
+using LitMotion;
+using R3;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -19,6 +27,9 @@ namespace Durak.Client.Root
             LoadingScreen loadingScreen)
         {
             builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
+            builder.RegisterInstance(UnityFrameProvider.Update);
+            builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
+            builder.Register<AppLifecycle>(Lifetime.Singleton).As<IAppLifecycle>();
             builder.RegisterScopeLifetime();
 
             builder.RegisterComponentInNewPrefab(loadingScreen, Lifetime.Singleton)
@@ -36,6 +47,18 @@ namespace Durak.Client.Root
             builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();
             builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
             builder.Register<GuestProfileStep>(Lifetime.Singleton).As<IInitializationStep>();
+
+            builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
+            builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();
+            builder.RegisterEntryPoint<FrameRatePolicy>();
+            builder.RegisterEntryPoint<AudioService>().WithParameter(root.transform);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            builder.Register<AndroidVibrator>(Lifetime.Singleton).As<IVibrator>();
+#else
+            builder.Register<SilentVibrator>(Lifetime.Singleton).As<IVibrator>();
+#endif
+            builder.Register<HapticsService>(Lifetime.Singleton).As<IHapticsService>();
+            builder.Register<BackButton>(Lifetime.Singleton).As<IBackButton>();
 
             builder.RegisterEntryPoint<InitializationLogic>();
         }

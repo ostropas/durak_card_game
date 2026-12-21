@@ -10,7 +10,8 @@
         "Unity.Addressables",
         "Unity.ResourceManager",
         "UniTask.Addressables",
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,3 +1,4 @@
+using Durak.Client.Infrastructure.Assets;
 using Durak.Client.Infrastructure.Scopes;
 using VContainer;
 using VContainer.Unity;
@@ -16,6 +17,7 @@ namespace Durak.Client.Infrastructure.SceneFlow
         protected sealed override void Configure(IContainerBuilder builder)
         {
             builder.RegisterScopeLifetime();
+            builder.Register<ScopedAssetProvider>(Lifetime.Singleton).As<IAssetProvider>();
             ConfigureScene(builder);
         }
 

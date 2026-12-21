@@ -1,3 +1,4 @@
+using System;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
@@ -5,6 +6,7 @@ using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Player;
+using Durak.Client.UI.Settings;
 using NUnit.Framework;
 using R3;
 using UnityEngine;
@@ -17,6 +19,7 @@ namespace Durak.Client.Tests.EditMode
         private MainMenuNavigation _navigation;
         private FakeProfileModel _profile;
         private FakeWalletModel _wallet;
+        private FakeWindowService _windows;
         private RecordingLogHandler _log;
         private Logger _logger;
 
@@ -27,6 +30,7 @@ namespace Durak.Client.Tests.EditMode
             _navigation = new MainMenuNavigation();
             _profile = new FakeProfileModel(new PlayerProfile("Alice", 7, 0.25f, 1480));
             _wallet = new FakeWalletModel(2350);
+            _windows = new FakeWindowService();
             _log = new RecordingLogHandler();
             _logger = new Logger(_log);
         }
@@ -43,7 +47,7 @@ namespace Durak.Client.Tests.EditMode
         {
             var view = new FakeHeaderView();
 
-            new HeaderPresenter(view, _profile, _logger, _lifetime).Initialize();
+            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
 
             Assert.That(view.PlayerView.Name, Is.EqualTo("Alice"));
             Assert.That(view.PlayerView.Level, Is.EqualTo(7));
@@ -54,7 +58,7 @@ namespace Durak.Client.Tests.EditMode
         public void Header_FollowsProfileChanges()
         {
             var view = new FakeHeaderView();
-            new HeaderPresenter(view, _profile, _logger, _lifetime).Initialize();
+            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
 
             _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);
 
@@ -64,17 +68,30 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void Header_ChatAndSettingsTaps_AreEachLogged()
+        public void Header_ChatTapIsLoggedAndSettingsTapOpensTheSettingsWindow()
         {
             var view = new FakeHeaderView();
-            new HeaderPresenter(view, _profile, _logger, _lifetime).Initialize();
+            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
 
             view.Chat.OnNext(Unit.Default);
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
+            Assert.That(_log.Messages[0], Does.StartWith(nameof(HeaderPresenter)));
             view.Settings.OnNext(Unit.Default);
 
-            Assert.That(_log.Messages, Has.Count.EqualTo(2));
-            Assert.That(_log.Messages, Has.All.StartWith(nameof(HeaderPresenter)));
+            Assert.That(_windows.Opened, Is.EqualTo(new[] { typeof(SettingsPresenter) }));
+            Assert.That(_log.Messages, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Header_FailedSettingsOpen_IsLogged()
+        {
+            var view = new FakeHeaderView();
+            _windows.Failure = new InvalidOperationException("Window_Settings is missing");
+            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
+
+            view.Settings.OnNext(Unit.Default);
+
+            Assert.That(_log.Messages, Is.EqualTo(new[] { "Window_Settings is missing" }));
         }
 
         [Test]
@@ -160,7 +177,7 @@ namespace Durak.Client.Tests.EditMode
             var tabBar = new FakeTabBarView();
             var content = new FakeContentView();
             var home = new FakeHomeView();
-            new HeaderPresenter(header, _profile, _logger, _lifetime).Initialize();
+            new HeaderPresenter(header, _profile, _windows, _logger, _lifetime).Initialize();
             new WalletPresenter(wallet, _profile, _wallet, _navigation, _lifetime).Initialize();
             new TabBarPresenter(tabBar, _navigation, _lifetime).Initialize();
             new ContentPresenter(content, _navigation, _lifetime).Initialize();
@@ -183,6 +200,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(tabBar.Selected, Is.EqualTo((int)MainMenuTab.Home));
             Assert.That(content.Shown, Is.EqualTo(new[] { "Home" }));
             Assert.That(_log.Messages, Is.Empty);
+            Assert.That(_windows.Opened, Is.Empty);
             Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Tournaments));
         }
     }

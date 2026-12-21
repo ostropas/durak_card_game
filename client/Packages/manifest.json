@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.annulusgames.lit-motion": "2.0.2",
     "com.cysharp.r3": "1.3.1",
     "com.cysharp.unitask": "2.5.11",
     "com.durak.contracts": "file:../../shared/Durak.Contracts",
@@ -61,7 +62,8 @@
       "scopes": [
         "com.cysharp.r3",
         "com.cysharp.unitask",
-        "jp.hadashikick.vcontainer"
+        "jp.hadashikick.vcontainer",
+        "com.annulusgames.lit-motion"
       ]
     },
     {

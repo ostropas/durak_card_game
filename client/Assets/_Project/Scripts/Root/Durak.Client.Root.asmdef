@@ -8,7 +8,8 @@
         "Durak.Contracts",
         "VContainer",
         "UniTask",
-        "R3.Unity"
+        "R3.Unity",
+        "LitMotion"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

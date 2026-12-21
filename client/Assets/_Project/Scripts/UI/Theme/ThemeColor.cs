@@ -14,5 +14,7 @@ namespace Durak.Client.UI.Theme
         Red = 8,
         ButtonInk = 9,
         CardInk = 10,
+        Divider = 11,
+        Scrim = 12,
     }
 }

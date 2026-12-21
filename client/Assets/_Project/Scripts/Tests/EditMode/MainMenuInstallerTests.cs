@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.Infrastructure.Assets;
+using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Settings;
 using Durak.Client.MainMenu;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
@@ -10,6 +13,8 @@ using Durak.Client.MainMenu.Navigation;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Widgets;
+using Durak.Client.UI.Windows;
+using LitMotion;
 using NUnit.Framework;
 using R3;
 using UnityEditor;
@@ -46,12 +51,17 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
+            builder.RegisterInstance<ISettingsModel>(new FakeSettings());
+            builder.RegisterInstance<IBackButton>(new FakeBackButton());
+            builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());
+            builder.RegisterInstance(new ManualMotionDispatcher().Scheduler);
             builder.InstallMainMenu(
                 canvas.GetComponentInChildren<HeaderView>(true),
                 canvas.GetComponentInChildren<WalletView>(true),
                 canvas.GetComponentInChildren<TabBar>(true),
                 canvas.GetComponentInChildren<ContentView>(true),
-                canvas.GetComponentInChildren<HomeView>(true));
+                canvas.GetComponentInChildren<HomeView>(true),
+                (RectTransform)canvas.transform.Find("Windows"));
 
             using var container = builder.Build();
 
@@ -62,6 +72,32 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(presenters, Has.Exactly(1).InstanceOf<TabBarPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<ContentPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<HomePresenter>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<WindowService>());
+            Assert.That(container.Resolve<IWindowService>(), Is.SameAs(presenters.OfType<WindowService>().Single()));
+        }
+
+        [Test]
+        public void MainMenuScope_AutoInjectsEveryButtonFeedbackOfTheScene()
+        {
+            WithMainMenuScene(scene =>
+            {
+                var scope = scene.GetRootGameObjects().Select(root => root.GetComponent<MainMenuLifetimeScope>()).Single(found => found);
+                var injected = new SerializedObject(scope).FindProperty("autoInjectGameObjects");
+                var roots = Enumerable.Range(0, injected.arraySize)
+                    .Select(index => (GameObject)injected.GetArrayElementAtIndex(index).objectReferenceValue)
+                    .Where(root => root)
+                    .ToArray();
+                var feedback = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<ButtonFeedback>(true)).ToArray();
+
+                Assert.That(feedback, Is.Not.Empty);
+                foreach (var widget in feedback)
+                {
+                    Assert.That(
+                        roots.Any(root => widget.transform.IsChildOf(root.transform)),
+                        Is.True,
+                        widget.name);
+                }
+            });
         }
 
         [Test]
@@ -85,13 +121,22 @@ namespace Durak.Client.Tests.EditMode
         // A copy in a preview scene, so painting it never dirties the scene the Editor has open.
         private GameObject CopyMainMenuCanvas()
         {
+            GameObject canvas = null;
+            WithMainMenuScene(scene =>
+            {
+                canvas = Object.Instantiate(scene.GetRootGameObjects().First(root => root.GetComponent<Canvas>()));
+                SceneManager.MoveGameObjectToScene(canvas, _preview);
+            });
+            return canvas;
+        }
+
+        private static void WithMainMenuScene(Action<Scene> inspect)
+        {
             var wasLoaded = SceneManager.GetSceneByPath(ScenePath).isLoaded;
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             try
             {
-                var canvas = Object.Instantiate(scene.GetRootGameObjects().First(root => root.GetComponent<Canvas>()));
-                SceneManager.MoveGameObjectToScene(canvas, _preview);
-                return canvas;
+                inspect(scene);
             }
             finally
             {
