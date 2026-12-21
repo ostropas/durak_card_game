@@ -47,7 +47,10 @@ namespace Durak.Client.UI.Windows
         {
             foreach (var definition in definitions)
             {
-                _definitions.Add(definition.PresenterType, definition);
+                if (!_definitions.TryAdd(definition.PresenterType, definition))
+                {
+                    throw new InvalidOperationException($"{definition.PresenterType.Name} already has a window registered.");
+                }
             }
 
             _resolver = resolver;
@@ -158,7 +161,6 @@ namespace Durak.Client.UI.Windows
         private async UniTask ShowAsync(LoadedWindow window, CancellationToken cancellation)
         {
             var order = _open.Count == 0 ? FirstSortingOrder : _open[^1].Frame.SortingOrder + SortingOrderStep;
-            window.Frame.SetSortingOrder(order);
             window.UntilClosed = new CompositeDisposable();
             _open.Add(window);
             try
@@ -167,7 +169,7 @@ namespace Durak.Client.UI.Windows
                     .Subscribe((Windows: this, Window: window), static (_, state) => state.Windows.LogFailure(state.Windows.CloseAsync(state.Window)).Forget())
                     .AddTo(window.UntilClosed);
                 window.Presenter.Open(window.UntilClosed);
-                await window.Frame.ShowAsync(Animate, _motion, cancellation);
+                await window.Frame.ShowAsync(order, Animate, _motion, cancellation);
             }
             catch
             {

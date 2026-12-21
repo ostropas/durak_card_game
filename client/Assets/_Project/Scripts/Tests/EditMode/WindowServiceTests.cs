@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Lifetime;
@@ -99,6 +101,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_assets.Loads, Is.EqualTo(new[] { SettingsWindowRegistration.Address }));
             Assert.That(window.IsShown, Is.True);
             Assert.That(window.SortingOrder, Is.EqualTo(WindowService.FirstSortingOrder));
+            Assert.That(window.GetComponent<Canvas>().overrideSorting, Is.True);
             Assert.That(MusicSlider(window).value, Is.EqualTo(0.3f));
         }
 
@@ -130,6 +133,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(windows, Has.Length.EqualTo(2));
             Assert.That(windows[0].SortingOrder, Is.EqualTo(WindowService.FirstSortingOrder));
             Assert.That(windows[1].SortingOrder, Is.EqualTo(WindowService.FirstSortingOrder + WindowService.SortingOrderStep));
+            Assert.That(windows.Select(window => window.GetComponent<Canvas>().overrideSorting), Is.All.True);
 
             _back.Presses.OnNext(Unit.Default);
             Assert.That(windows[1].IsShown, Is.False);
@@ -281,6 +285,25 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void TwoWindowsForOnePresenter_FailWhenTheScopeIsBuilt()
+        {
+            var builder = new ContainerBuilder();
+            builder.RegisterInstance<ISettingsModel>(_settings);
+            builder.RegisterInstance<IBackButton>(_back);
+            builder.RegisterInstance<IAssetProvider>(_assets);
+            builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
+            builder.RegisterInstance(_motion.Scheduler);
+            builder.RegisterInstance<ILogger>(new Logger(_log));
+            builder.RegisterWindowService(_root);
+            builder.RegisterWindow<ISettingsView, SettingsView, SecondPresenter>(SecondAddress);
+            builder.RegisterWindow<SettingsView, SettingsView, SecondPresenter>(ThrowingAddress);
+
+            var failure = Assert.Catch(() => builder.Build());
+
+            Assert.That(Messages(failure), Has.Some.Contains(nameof(SecondPresenter) + " already has a window registered"));
+        }
+
+        [Test]
         public void SettingsWindow_ShipsInTheGroupOfTheSharedAtlas()
         {
             var addressables = AddressableAssetSettingsDefaultObject.Settings;
@@ -297,6 +320,14 @@ namespace Durak.Client.Tests.EditMode
         {
             var opening = _windows.OpenAsync<TPresenter>(CancellationToken.None);
             Assert.That(opening.Status, Is.EqualTo(UniTaskStatus.Succeeded));
+        }
+
+        private static IEnumerable<string> Messages(Exception failure)
+        {
+            for (var current = failure; current != null; current = current.InnerException)
+            {
+                yield return current.Message;
+            }
         }
 
         private GameObject NoFrameTemplate()

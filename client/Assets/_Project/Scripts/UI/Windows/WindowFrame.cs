@@ -36,23 +36,19 @@ namespace Durak.Client.UI.Windows
 
         public int SortingOrder => _canvas.sortingOrder;
 
-        public void SetSortingOrder(int order)
-        {
-            _canvas.overrideSorting = true;
-            _canvas.sortingOrder = order;
-        }
-
         public void HideImmediately()
         {
             StopMotion();
             gameObject.SetActive(false);
         }
 
-        public async UniTask ShowAsync(bool animate, IMotionScheduler scheduler, CancellationToken cancellation)
+        public async UniTask ShowAsync(int sortingOrder, bool animate, IMotionScheduler scheduler, CancellationToken cancellation)
         {
             StopMotion();
             _group.interactable = false;
             gameObject.SetActive(true);
+            // After SetActive: a nested canvas that has never been active drops overrideSorting and sortingOrder set before it first activates.
+            ApplySortingOrder(sortingOrder);
             if (animate)
             {
                 await Animate(0f, 1f, Vector3.one * HiddenScale, Vector3.one, ShowSeconds, Ease.OutBack, scheduler, cancellation);
@@ -90,6 +86,12 @@ namespace Durak.Client.UI.Windows
             _fade = LMotion.Create(fromAlpha, toAlpha, seconds).WithEase(Ease.OutQuad).WithScheduler(scheduler).BindToAlpha(_group);
             _scale = LMotion.Create(fromScale, toScale, seconds).WithEase(scaleEase).WithScheduler(scheduler).BindToLocalScale(_panel);
             return UniTask.WhenAll(_fade.ToUniTask(cancellation), _scale.ToUniTask(cancellation));
+        }
+
+        private void ApplySortingOrder(int order)
+        {
+            _canvas.overrideSorting = true;
+            _canvas.sortingOrder = order;
         }
 
         private void StopMotion()
