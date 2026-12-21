@@ -233,7 +233,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 | Scope | Lifetime | Registers |
 |---|---|---|
 | **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `ISceneFlow`, `IAppRestarter`, `IAssetProvider`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel`. Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
-| **MainMenu** | While the menu is open | `IWindowService`, `LobbyPresenter`, `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `SettingsPresenter`, `RewardsPopupPresenter` |
+| **MainMenu** | While the menu is open | `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `IWindowService`, `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `SettingsPresenter`, `RewardsPopupPresenter` |
 | **Gameplay** | One match | `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
 
 `MatchEntry` is declared in `Durak.Client.Core`: `ISceneFlow` (Infrastructure) and `MatchmakingService` (MainMenu) both need the type, and only the Gameplay scope registers an instance. Any type handed from one child scope to another follows the same pattern.
@@ -243,7 +243,7 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 #### How a Scope Is Created and Destroyed
 
 1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes) and the loading screen prefab. Everything else is created from code.
-2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Addressables and the TextMeshPro assets today; Firebase, sign-in and the WebSocket connection as they arrive), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
+2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Addressables, the TextMeshPro assets and a local guest profile today; Firebase, sign-in and the WebSocket connection as they arrive), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
 3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`, and data for the new scope, such as `MatchEntry`, goes in through `LifetimeScope.Enqueue(...)` around the same call. Parent and extra bindings are set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
 4. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
 5. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
@@ -463,7 +463,7 @@ If switching accounts without a restart is ever needed, an intermediate `Session
 | `SceneContext.ParentContainers` | `LifetimeScope.EnqueueParent(parent)` |
 | `SceneContext.ExtraBindingsInstallMethod` | `LifetimeScope.Enqueue(builder => ...)` |
 | `BindInterfacesTo<T>().AsSingle()` | `Register<T>(Lifetime.Singleton).AsImplementedInterfaces()` |
-| `IInitializable` / `ITickable` / `IDisposable` | `RegisterEntryPoint<T>()` + `IStartable` / `IAsyncStartable` / `ITickable`; `IDisposable` runs when the scope is destroyed |
+| `IInitializable` / `ITickable` / `IDisposable` | `RegisterEntryPoint<T>()` + `IInitializable` (runs inside `Build`) / `IStartable` / `IAsyncStartable` / `ITickable`; `IDisposable` runs when the scope is destroyed |
 | `.NonLazy()` | `RegisterEntryPoint<T>()` or `builder.RegisterBuildCallback(...)` |
 | `Container.Instantiate<T>()` | `IObjectResolver.Resolve<T>()` / `Instantiate(prefab)` with injection |
 | `PlaceholderFactory` | `Func<TParam, T>` via `RegisterFactory` |
@@ -497,6 +497,7 @@ stateDiagram-v2
 - **Model** — a read-only client-side projection of server state built on **R3**: `ReactiveProperty<T>` inside, `ReadOnlyReactiveProperty<T>` outside. Lists are `ReadOnlyReactiveProperty<IReadOnlyList<T>>`, replaced as a whole; an append-heavy list such as chat also exposes an `Observable<T>` of added items, so the view adds one row instead of rebuilding. The match model is written only by `MatchEventApplier`, which applies server events.
 - **View** — a "dumb" `MonoBehaviour`: UI references, animations, input as `Observable<T>`. It implements an interface (`IHandView`), so the presenter is testable without Unity.
 - **Presenter** — plain C#, created by VContainer. It subscribes to the Model and the View, sends intents to `IMatchService`, and puts subscriptions into its scope's `IScopeLifetime`.
+- A presenter that paints state implements `IInitializable`, not `IStartable`: VContainer runs `Initialize` inside `Build`, while `Start` waits for the next player-loop tick, so the first rendered frame would still show the prefab's sample text. `ReadOnlyReactiveProperty` emits its current value on subscribe, so subscribing in `Initialize` is enough to paint the start state.
 - A pair registers in one line: `builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand)` (`Durak.Client.Infrastructure.Mvp`), which wraps `RegisterComponent(view).As<TViewInterface>()` and `RegisterEntryPoint<TPresenter>()`.
 
 ```csharp
@@ -521,7 +522,7 @@ public sealed class MatchModel : IDisposable
     }
 }
 
-public sealed class HandPresenter : IStartable
+public sealed class HandPresenter : IInitializable
 {
     private readonly IHandView _view;
     private readonly MatchModel _model;
@@ -536,7 +537,7 @@ public sealed class HandPresenter : IStartable
         _lifetime = lifetime;
     }
 
-    public void Start()
+    public void Initialize()
     {
         _model.MyHand
             .Subscribe(_view, static (hand, view) => view.Rebuild(hand))
@@ -611,7 +612,7 @@ Content directories don't support remote loading or a CDN, so **all content ship
 | `Cosmetics` *(planned)* | Card backs, tables, avatars |
 | `Events` *(planned)* | Themed live-ops event content (label `event_<id>`) |
 
-- The `UI_Common` sprite atlas is referenced only by the widget prefabs so far, and no scene uses them yet. Once the MainMenu scene uses its sprites, it ships as a dependency of that scene; it moves into `Core` with the first addressable window prefab, so the menu and the windows share one copy. Until then the loading screen, which is built into the player, must not use its sprites, or the atlas would ship twice.
+- The `UI_Common` sprite atlas is referenced by the widget prefabs and the MainMenu scene, so it ships in `Scenes` as a dependency of that scene; it moves into `Core` with the first addressable window prefab, so the menu and the windows share one copy. Until then the loading screen, which is built into the player, must not use its sprites, or the atlas would ship twice.
 - A themed event ships in the APK ahead of time and stays hidden until Remote Config switches it on. Content for an event nobody planned needs a new APK.
 - There is no catalog update on start and no download step.
 - If downloadable content becomes necessary, it needs AssetBundle-based remote groups served from Cloud Storage behind Cloud CDN. That is a new decision and gets its own ADR. Code above `IAssetProvider` doesn't change: it loads by address or label either way.
@@ -634,7 +635,7 @@ The UI is standard uGUI with TextMeshPro. Screens and windows are assembled from
 **Canvases.**
 - Each child scene has one Screen Space – Camera canvas for its main screen, at sort order 0.
 - Every window is a prefab with its own Canvas, so redrawing a window doesn't rebuild the screen under it. The scope's `IWindowService` gives windows sort orders from 100 in steps of 10. The loading screen stays above everything at 1000.
-- `CanvasScaler`: Scale With Screen Size, reference 1080×2340, match width (0). The layout is constrained by width (wallet, tab bar); a taller phone gives the extra height to the flexible middle of the screen, so no aspect-ratio correction runs at runtime.
+- `CanvasScaler` on every canvas, the loading screen's included: Scale With Screen Size, reference 1080×2340, match height (1). The vertical scale is the same on every phone and the extra or missing aspect goes into the width: the canvas is 2340 units tall, 1003 units wide on a 21:9 phone, 1316 on 16:9 and 1755 on a 4:3 tablet. Layouts therefore lay out vertically in fixed units and stretch horizontally: panels and bars anchor to both sides, text that shares a row with buttons takes the width left over and ends in an ellipsis or shrinks (`PlayerHeader` name, `CurrencyPill` amount), and the level bar gives up width down to a minimum through a `HorizontalLayoutGroup`, next to a level label of fixed width that fits three digits. A layout must still work at 1003 units wide.
 - `SafeAreaFitter` anchors its `RectTransform` to `Screen.safeArea`, per edge (`SafeAreaEdges`), so a background can run under the notch while content stays clear of it. It recalculates when its rect changes, for a few frames after it is enabled (some Android devices report the cutout late) and when the app regains focus, never every frame, and only applies a value that differs from the last one. The anchor math is `SafeAreaAnchors.Compute`, covered by EditMode tests.
 
 **Windows** *(planned)*.
@@ -650,6 +651,12 @@ The UI is standard uGUI with TextMeshPro. Screens and windows are assembled from
 - Prefabs live in `Prefabs/UI/Widgets`: buttons (`Button_Primary`, `Button_Secondary`, `Button_Round` and its `Button_Close` variant, `Button_GoldSquare`), `Panel` and `Panel_Inset`, `Badge`, `ProgressBar`, `CurrencyPill`, `PlayerHeader`, `TabButton` and `TabBar`, `UiSlider`, `UiSwitch`, `SettingsRow_Slider` and `SettingsRow_Switch`, `Card`, and the text presets `Text_Title`, `Text_Body`, `Text_Label` and `Text_Caption`. Larger widgets nest smaller ones, so a change to `Button_GoldSquare` reaches every pill. The text presets stand in for a TMP style sheet: a new label starts as an instance of one of them.
 - A widget gets its own presenter, created by a factory from its parent presenter, only when it has its own logic and is used in more than one place (the gold pill's "+" opens the shop).
 - Click sound and haptics *(planned)* come from a separate `ButtonFeedback` component that receives `IAudioService` and `IHapticsService` by injection. The switch knob moves without animation until window animations bring LitMotion.
+
+**Main menu.**
+- The MainMenu scene holds one canvas: the felt and its noise run under the notch; inside `SafeAreaFitter` sit the header (`HeaderView`: the `PlayerHeader` widget, chat and settings buttons), the wallet (`WalletView`: two `CurrencyPill`s), the content area (`ContentView`) and the `TabBar`. `MainMenuLifetimeScope` holds the views and calls `InstallMainMenu`.
+- `MainMenuNavigation` owns the current tab (`MainMenuTab`, whose order is the tab bar's, left to right; an EditMode test taps each tab of the `TabBar` prefab and fails if it reports another index). `TabBarPresenter` turns a tap into `Open`, and the selection follows the model. `ContentPresenter` shows `HomeView` on the Home tab and a "Coming soon" placeholder on the others until their screens exist.
+- The header and the wallet read Root's `IProfileModel` and `IWalletModel`. Points are the player's rating (`PlayerProfile.Rating`), gold is the coin balance, and the gold pill's "+" opens the Shop tab. Until sign-in exists, `GuestProfileStep` (Root) fills both models with a local guest profile; the server's profile replaces it later, with no change to the presenters.
+- Quick match, Change rules, chat and settings only log for now: matchmaking, rules and chat come with their features, settings with the window service.
 
 **Theme.**
 - Colours are tokens (`ThemeColor`) resolved by a `UiTheme` asset (`Configs/UI/UiTheme.asset`). A `ThemeGraphic` component applies a token to any `Graphic`, text included. At runtime it applies on enable, and again when `SetToken` switches the token (tab selection). In the Editor, editing the theme reapplies it at once to graphics that own their colour in open scenes and in Prefab Mode, through Undo. A graphic inside a prefab instance is left alone unless the instance already differs from its source (its colour, token or theme is overridden, or the `ThemeGraphic` was added on the instance): it takes the colour from its prefab asset, and `ThemePrefabUpdater` updates the prefab assets that use the theme when the theme asset is saved, skipping the prefab open in Prefab Mode, which the live reapply covers; that prefab is brought up to date when its stage closes, so discarding its edits doesn't leave old colours behind. Known limit: only the current stage is skipped, so an outer prefab still open behind a nested one opened in context can be rewritten by a theme save while it holds unsaved edits. A colour override is therefore written only where the token or theme is already overridden. A token missing from the theme shows magenta in the Editor. `ThemeColor` is serialized by value: append only.
@@ -959,7 +966,7 @@ The $300 GCP sign-up credit covers the start. After a demo, the cluster can scal
 | Grains | A whole match, timeouts, reconnect, idempotent rewards | Orleans `TestCluster` |
 | Integration | REST + WebSocket end to end, migrations | `WebApplicationFactory`, Testcontainers (PostgreSQL, Redis, Pub/Sub emulator) |
 | Contract | Serialization matches on client and server | MessagePack round-trip tests in both projects |
-| Client DI | Each scope's registrations live in an installer extension method (`InstallRoot`), which an EditMode test builds into a plain `ContainerBuilder` and resolves its entry points, so a missing registration is caught before the game runs. A scope with no registrations of its own (`MainMenu` today) has no test | VContainer `ContainerBuilder` in a test |
+| Client DI | Each scope's registrations live in an installer extension method (`InstallRoot`, `InstallMainMenu`), which an EditMode test builds into a plain `ContainerBuilder` and resolves its entry points, so a missing registration is caught before the game runs | VContainer `ContainerBuilder` in a test |
 | Client EditMode | Presenters, `MatchEventApplier`, `RealtimeClient` (reconnect, seq/ack) with a fake transport | Unity Test Framework, NSubstitute |
 | Client PlayMode | Smoke: Bootstrap → MainMenu → a match against a bot on a local server | Unity Test Framework |
 | Load | 1000 concurrent bot clients against GKE, p95 turn latency, behaviour during a rolling update | **NBomber** (`tools/Durak.LoadTest`) |

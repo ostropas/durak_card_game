@@ -1,0 +1,189 @@
+using Durak.Client.Core.Lifetime;
+using Durak.Client.MainMenu.Content;
+using Durak.Client.MainMenu.Header;
+using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Wallet;
+using Durak.Client.Root.Player;
+using NUnit.Framework;
+using R3;
+using UnityEngine;
+
+namespace Durak.Client.Tests.EditMode
+{
+    public sealed class MainMenuPresenterTests
+    {
+        private ScopeLifetime _lifetime;
+        private MainMenuNavigation _navigation;
+        private FakeProfileModel _profile;
+        private FakeWalletModel _wallet;
+        private RecordingLogHandler _log;
+        private Logger _logger;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _lifetime = new ScopeLifetime();
+            _navigation = new MainMenuNavigation();
+            _profile = new FakeProfileModel(new PlayerProfile("Alice", 7, 0.25f, 1480));
+            _wallet = new FakeWalletModel(2350);
+            _log = new RecordingLogHandler();
+            _logger = new Logger(_log);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _lifetime.Dispose();
+            _navigation.Dispose();
+        }
+
+        [Test]
+        public void Header_ShowsTheProfileOnInitialize()
+        {
+            var view = new FakeHeaderView();
+
+            new HeaderPresenter(view, _profile, _logger, _lifetime).Initialize();
+
+            Assert.That(view.PlayerView.Name, Is.EqualTo("Alice"));
+            Assert.That(view.PlayerView.Level, Is.EqualTo(7));
+            Assert.That(view.PlayerView.Progress, Is.EqualTo(0.25f));
+        }
+
+        [Test]
+        public void Header_FollowsProfileChanges()
+        {
+            var view = new FakeHeaderView();
+            new HeaderPresenter(view, _profile, _logger, _lifetime).Initialize();
+
+            _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);
+
+            Assert.That(view.PlayerView.Name, Is.EqualTo("Bob"));
+            Assert.That(view.PlayerView.Level, Is.EqualTo(8));
+            Assert.That(view.PlayerView.Progress, Is.EqualTo(0.5f));
+        }
+
+        [Test]
+        public void Header_ChatAndSettingsTaps_AreEachLogged()
+        {
+            var view = new FakeHeaderView();
+            new HeaderPresenter(view, _profile, _logger, _lifetime).Initialize();
+
+            view.Chat.OnNext(Unit.Default);
+            Assert.That(_log.Messages, Has.Count.EqualTo(1));
+            view.Settings.OnNext(Unit.Default);
+
+            Assert.That(_log.Messages, Has.Count.EqualTo(2));
+            Assert.That(_log.Messages, Has.All.StartWith(nameof(HeaderPresenter)));
+        }
+
+        [Test]
+        public void Wallet_ShowsRatingAsPointsAndCoinsAsGoldOnInitialize()
+        {
+            var view = new FakeWalletView();
+
+            new WalletPresenter(view, _profile, _wallet, _navigation, _lifetime).Initialize();
+
+            Assert.That(view.PointsView.Amount, Is.EqualTo(1480));
+            Assert.That(view.GoldView.Amount, Is.EqualTo(2350));
+        }
+
+        [Test]
+        public void Wallet_FollowsRatingAndCoinChanges()
+        {
+            var view = new FakeWalletView();
+            new WalletPresenter(view, _profile, _wallet, _navigation, _lifetime).Initialize();
+
+            _profile.Value.Value = new PlayerProfile("Alice", 7, 0.25f, 1510);
+            _wallet.Value.Value = 2400;
+
+            Assert.That(view.PointsView.Amount, Is.EqualTo(1510));
+            Assert.That(view.GoldView.Amount, Is.EqualTo(2400));
+        }
+
+        [Test]
+        public void Wallet_AddGold_OpensTheShop()
+        {
+            var view = new FakeWalletView();
+            new WalletPresenter(view, _profile, _wallet, _navigation, _lifetime).Initialize();
+
+            view.GoldView.Add.OnNext(Unit.Default);
+
+            Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Shop));
+        }
+
+        [Test]
+        public void TabBar_SelectsTheCurrentTabAndOpensTheTappedOne()
+        {
+            var view = new FakeTabBarView();
+            _navigation.Open(MainMenuTab.Tournaments);
+            new TabBarPresenter(view, _navigation, _lifetime).Initialize();
+            Assert.That(view.Selected, Is.EqualTo((int)MainMenuTab.Tournaments));
+
+            view.Clicks.OnNext((int)MainMenuTab.Leaderboard);
+
+            Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Leaderboard));
+            Assert.That(view.Selected, Is.EqualTo((int)MainMenuTab.Leaderboard));
+        }
+
+        [Test]
+        public void Content_ShowsHomeOnlyOnTheHomeTab()
+        {
+            var view = new FakeContentView();
+            new ContentPresenter(view, _navigation, _lifetime).Initialize();
+
+            _navigation.Open(MainMenuTab.Shop);
+            _navigation.Open(MainMenuTab.Home);
+
+            Assert.That(view.Shown, Is.EqualTo(new[] { "Home", "Placeholder", "Home" }));
+        }
+
+        [Test]
+        public void Home_QuickMatchAndChangeRulesTaps_AreEachLogged()
+        {
+            var view = new FakeHomeView();
+            new HomePresenter(view, _logger, _lifetime).Initialize();
+
+            view.QuickMatch.OnNext(Unit.Default);
+            Assert.That(_log.Messages, Has.Count.EqualTo(1));
+            view.ChangeRules.OnNext(Unit.Default);
+
+            Assert.That(_log.Messages, Has.Count.EqualTo(2));
+            Assert.That(_log.Messages, Has.All.StartWith(nameof(HomePresenter)));
+        }
+
+        [Test]
+        public void Presenters_StopListeningWhenTheScopeEnds()
+        {
+            var header = new FakeHeaderView();
+            var wallet = new FakeWalletView();
+            var tabBar = new FakeTabBarView();
+            var content = new FakeContentView();
+            var home = new FakeHomeView();
+            new HeaderPresenter(header, _profile, _logger, _lifetime).Initialize();
+            new WalletPresenter(wallet, _profile, _wallet, _navigation, _lifetime).Initialize();
+            new TabBarPresenter(tabBar, _navigation, _lifetime).Initialize();
+            new ContentPresenter(content, _navigation, _lifetime).Initialize();
+            new HomePresenter(home, _logger, _lifetime).Initialize();
+
+            _lifetime.Dispose();
+            _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);
+            _wallet.Value.Value = 99;
+            _navigation.Open(MainMenuTab.Tournaments);
+            header.Chat.OnNext(Unit.Default);
+            header.Settings.OnNext(Unit.Default);
+            wallet.GoldView.Add.OnNext(Unit.Default);
+            tabBar.Clicks.OnNext((int)MainMenuTab.Leaderboard);
+            home.QuickMatch.OnNext(Unit.Default);
+            home.ChangeRules.OnNext(Unit.Default);
+
+            Assert.That(header.PlayerView.Name, Is.EqualTo("Alice"));
+            Assert.That(wallet.PointsView.Amount, Is.EqualTo(1480));
+            Assert.That(wallet.GoldView.Amount, Is.EqualTo(2350));
+            Assert.That(tabBar.Selected, Is.EqualTo((int)MainMenuTab.Home));
+            Assert.That(content.Shown, Is.EqualTo(new[] { "Home" }));
+            Assert.That(_log.Messages, Is.Empty);
+            Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Tournaments));
+        }
+    }
+}

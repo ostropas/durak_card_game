@@ -3,6 +3,7 @@ using Durak.Client.Infrastructure.Scopes;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
 using Durak.Client.Infrastructure.Text;
+using Durak.Client.Root.Player;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -31,6 +32,11 @@ namespace Durak.Client.Root
 
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
+
+            builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();
+            builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
+            builder.Register<GuestProfileStep>(Lifetime.Singleton).As<IInitializationStep>();
+
             builder.RegisterEntryPoint<InitializationLogic>();
         }
     }

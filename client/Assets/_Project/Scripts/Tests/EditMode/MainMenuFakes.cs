@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+using Durak.Client.MainMenu.Content;
+using Durak.Client.MainMenu.Header;
+using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Wallet;
+using Durak.Client.Root.Player;
+using Durak.Client.UI.Widgets;
+using R3;
+using UnityEngine;
+
+namespace Durak.Client.Tests.EditMode
+{
+    internal sealed class FakeProfileModel : IProfileModel
+    {
+        public readonly ReactiveProperty<PlayerProfile> Value;
+
+        public FakeProfileModel(PlayerProfile start) => Value = new ReactiveProperty<PlayerProfile>(start);
+
+        public ReadOnlyReactiveProperty<PlayerProfile> Profile => Value;
+    }
+
+    internal sealed class FakeWalletModel : IWalletModel
+    {
+        public readonly ReactiveProperty<long> Value;
+
+        public FakeWalletModel(long start) => Value = new ReactiveProperty<long>(start);
+
+        public ReadOnlyReactiveProperty<long> Coins => Value;
+    }
+
+    internal sealed class FakePlayerHeaderView : IPlayerHeaderView
+    {
+        public string Name;
+        public int Level;
+        public float Progress;
+
+        public void SetName(string playerName) => Name = playerName;
+
+        public void SetLevel(int level, float progress)
+        {
+            Level = level;
+            Progress = progress;
+        }
+    }
+
+    internal sealed class FakeHeaderView : IHeaderView
+    {
+        public readonly FakePlayerHeaderView PlayerView = new();
+        public readonly Subject<Unit> Chat = new();
+        public readonly Subject<Unit> Settings = new();
+
+        public IPlayerHeaderView Player => PlayerView;
+        public Observable<Unit> ChatClicked => Chat;
+        public Observable<Unit> SettingsClicked => Settings;
+    }
+
+    internal sealed class FakeCurrencyPillView : ICurrencyPillView
+    {
+        public readonly Subject<Unit> Add = new();
+        public long Amount = -1;
+
+        public Observable<Unit> AddClicked => Add;
+
+        public void SetAmount(long amount) => Amount = amount;
+    }
+
+    internal sealed class FakeWalletView : IWalletView
+    {
+        public readonly FakeCurrencyPillView PointsView = new();
+        public readonly FakeCurrencyPillView GoldView = new();
+
+        public ICurrencyPillView Points => PointsView;
+        public ICurrencyPillView Gold => GoldView;
+    }
+
+    internal sealed class FakeTabBarView : ITabBarView
+    {
+        public readonly Subject<int> Clicks = new();
+        public int Selected = -1;
+
+        public Observable<int> TabClicked => Clicks;
+
+        public void Select(int index) => Selected = index;
+
+        public void SetBadge(int index, int count)
+        {
+        }
+    }
+
+    internal sealed class FakeContentView : IContentView
+    {
+        public readonly List<string> Shown = new();
+
+        public void ShowHome() => Shown.Add("Home");
+
+        public void ShowPlaceholder() => Shown.Add("Placeholder");
+    }
+
+    internal sealed class FakeHomeView : IHomeView
+    {
+        public readonly Subject<Unit> QuickMatch = new();
+        public readonly Subject<Unit> ChangeRules = new();
+
+        public Observable<Unit> QuickMatchClicked => QuickMatch;
+        public Observable<Unit> ChangeRulesClicked => ChangeRules;
+    }
+
+    internal sealed class RecordingLogHandler : ILogHandler
+    {
+        public readonly List<string> Messages = new();
+
+        public void LogFormat(LogType logType, Object context, string format, params object[] args) =>
+            Messages.Add(string.Format(format, args));
+
+        public void LogException(System.Exception exception, Object context) => Messages.Add(exception.Message);
+    }
+}

@@ -3,6 +3,7 @@ using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
 using Durak.Client.Root;
+using Durak.Client.Root.Player;
 using NUnit.Framework;
 using UnityEngine;
 using VContainer;
@@ -49,6 +50,9 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<InitializationLogic>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<AddressablesInitializationStep>());
             Assert.That(container.Resolve<ILoadingScreen>(), Is.InstanceOf<LoadingScreen>());
+            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<GuestProfileStep>());
+            Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
+            Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
         }
     }
 }

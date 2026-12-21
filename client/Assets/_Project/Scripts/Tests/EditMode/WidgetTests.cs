@@ -114,8 +114,8 @@ namespace Durak.Client.Tests.EditMode
             header.SetLevel(31, 0.4f);
 
             Assert.That(header.transform.Find("Name").GetComponent<TMP_Text>().text, Is.EqualTo("Ace 77"));
-            Assert.That(header.transform.Find("Level").GetComponent<TMP_Text>().text, Is.EqualTo("LVL 31"));
-            Assert.That(((RectTransform)header.transform.Find("ProgressBar/Fill")).anchorMax.x, Is.EqualTo(0.4f));
+            Assert.That(header.transform.Find("LevelRow/Level").GetComponent<TMP_Text>().text, Is.EqualTo("LVL 31"));
+            Assert.That(((RectTransform)header.transform.Find("LevelRow/ProgressBar/Fill")).anchorMax.x, Is.EqualTo(0.4f));
         }
 
         [Test]

@@ -1,12 +1,23 @@
 using Durak.Client.Infrastructure.SceneFlow;
+using Durak.Client.MainMenu.Content;
+using Durak.Client.MainMenu.Header;
+using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Wallet;
+using Durak.Client.UI.Widgets;
+using UnityEngine;
 using VContainer;
 
 namespace Durak.Client.MainMenu
 {
     public sealed class MainMenuLifetimeScope : SceneLifetimeScope
     {
-        protected override void ConfigureScene(IContainerBuilder builder)
-        {
-        }
+        [SerializeField] private HeaderView _header;
+        [SerializeField] private WalletView _wallet;
+        [SerializeField] private TabBar _tabBar;
+        [SerializeField] private ContentView _content;
+        [SerializeField] private HomeView _home;
+
+        protected override void ConfigureScene(IContainerBuilder builder) =>
+            builder.InstallMainMenu(_header, _wallet, _tabBar, _content, _home);
     }
 }
