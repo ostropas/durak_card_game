@@ -4,6 +4,15 @@
 > The project shows a production approach to a client-server mobile game: server-side game logic, a realtime protocol,
 > player progress sync, live ops (tournaments, chat, events), tests and CI/CD.
 
+**Status.** This document is the target design: it describes how the finished project works, not only what exists today.
+
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, and EditMode tests for all of it.
+- **Server, built:** the solution skeleton. `Durak.Server` answers `/health`; the other projects are empty.
+- **Contracts, built:** `ProtocolVersion`.
+- **Not started:** the rules engine, protocol messages, client networking, the Gameplay scope, Firebase, persistence, cloud infrastructure, CI and the ADRs.
+
+The §3 tree marks paths that don't exist yet as *(planned)*, and the scope table in §4.2 lists planned registrations separately.
+
 ---
 
 ## 0. TL;DR
@@ -55,7 +64,7 @@ Durak is a skill game: the outcome depends on decisions, which makes it a good f
 
 - **R3 instead of UniRx.** UniRx is archived; R3 is its successor by the same author (Cysharp). `TimeProvider` and `FrameProvider` make timers and animations testable, the Observable Tracker catches leaked subscriptions, and it allocates less. Differences are listed in §4.4.
 - **WebSocket, not SignalR.** Gameplay runs over a plain WebSocket with its own protocol (sequence numbers, acks, resync). The SignalR client is fragile in Unity under IL2CPP, and a custom protocol shows more.
-- **PostgreSQL, not Firestore, for player data.** Firestore looks natural next to Firebase, but the economy is server-side: grants must happen in transactions with unique keys (idempotent rewards), and the client never writes to the database. This decision gets its own ADR.
+- **PostgreSQL, not Firestore, for player data.** Firestore looks natural next to Firebase, but the economy is server-side: grants must happen in transactions with unique keys (idempotent rewards), and the client never writes to the database. This decision gets its own ADR (`0004-postgres-vs-firestore.md`).
 - **Monorepo.** Client, server and shared contracts live in one repository, so a protocol change lands in one commit on both sides (layout in §3).
 
 ---
@@ -179,7 +188,7 @@ durak/
 ├─ docs/
 │  ├─ ARCHITECTURE.md
 │  ├─ PROTOCOL.md                   # (planned)
-│  └─ adr/                          # (planned) 0001-server-authoritative.md, 0002-orleans.md, 0003-gke-vs-cloud-run.md, ...
+│  └─ adr/                          # (planned) 0001-server-authoritative.md, 0002-orleans.md, 0003-gke-vs-cloud-run.md, 0004-postgres-vs-firestore.md, ...
 ├─ AGENTS.md                        # Rules for AI agents and the code-review spec entry point
 ├─ global.json                      # pins the .NET SDK for every dotnet command in the repo
 ├─ docker-compose.yml               # (planned) postgres, redis, firebase emulators, pubsub emulator
@@ -232,9 +241,9 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAppRestarter`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IServerClock`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`; network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
 | **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
-| **Gameplay** | One match | `IAssetProvider`, `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
+| **Gameplay** | One match | Planned, with the scope itself: `IAssetProvider`, `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
 
 `MatchEntry` is declared in `Durak.Client.Core`: `ISceneFlow` (Infrastructure) and `MatchmakingService` (MainMenu) both need the type, and only the Gameplay scope registers an instance. Any type handed from one child scope to another follows the same pattern.
 
@@ -368,8 +377,6 @@ public sealed class GameplayLifetimeScope : SceneLifetimeScope
 
     protected override void ConfigureScene(IContainerBuilder builder)
     {
-        builder.RegisterScopedAssets();
-
         builder.Register<MatchModel>(Lifetime.Singleton);
         builder.Register<MatchService>(Lifetime.Singleton).As<IMatchService>();
         builder.Register<AnimationQueue>(Lifetime.Singleton);
@@ -496,7 +503,7 @@ If switching accounts without a restart is ever needed, an intermediate `Session
 | `PlaceholderFactory` | `Func<TParam, T>` via `RegisterFactory` |
 | `MessageBroker` (UniRx) | No global bus: a service exposes `Observable<T>` and consumers inject it; server messages are dispatched by `IMessageRouter` |
 
-For IL2CPP, the VContainer Source Generator is enabled: dependencies are wired by generated code instead of reflection.
+For IL2CPP builds, the VContainer Source Generator will wire dependencies with generated code instead of reflection. It is not installed yet.
 
 ### 4.3 App Flow (State Machine)
 
@@ -596,7 +603,7 @@ public sealed class HandPresenter : IInitializable
 | An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
 | `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
 
-**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`), R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) and LitMotion (`com.annulusgames.lit-motion`), the tween library behind window and widget animations. The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
+**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`), R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) and LitMotion (`com.annulusgames.lit-motion`), the tween library behind window and widget animations. The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. So far that means no NuGetForUnity and no DLLs committed under `Assets/`; versions are pinned in `packages-lock.json`. The Firebase SDK and MessagePack are not installed yet. If either can't come from a registry, the exception is recorded here.
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
@@ -878,9 +885,7 @@ Orleans on GCP:
 ### 6.4 REST API (Minimal API)
 
 ```
-POST /v1/auth/session          # optional: exchange a Firebase ID token for a server session
 GET  /v1/profile               # ETag = profile version
-PATCH /v1/profile/settings     # If-Match: optimistic concurrency
 GET  /v1/progress              # level, XP, season, quests
 POST /v1/rewards/{id}/claim    # Idempotency-Key header
 GET  /v1/inventory
@@ -905,7 +910,7 @@ Authentication is the standard `JwtBearer` with `Authority = https://securetoken
 |---|---|---|
 | Coins, XP, rating, stats, rewards, inventory | **Server** | Only as a result of server events (`MatchEnded`, `TournamentFinished`, `Purchase`). The client can't write them |
 | Nickname, avatar | Server (validated) | `PATCH` + moderation |
-| Settings (sound, vibration, language, default mode) | **Client** | `PATCH /profile/settings` with `If-Match: <version>`; on a 409 conflict, re-read and merge |
+| Settings (music and effects volume, vibration, performance mode) | **Client** | Kept on the device only (`PlayerPrefs`, §4.9) and never sent to the server: they describe the device, not the player |
 | Profile cache on the device | Client | Cache only: shown at start, then replaced by the server's answer |
 
 ### 7.2 Data Model (Cloud SQL for PostgreSQL)
@@ -915,7 +920,6 @@ players(id, firebase_uid, nickname, avatar_id, created_at, version)
 wallets(player_id, coins, version)
 player_stats(player_id, games, wins, durak_count, rating, rating_deviation)
 inventory_items(player_id, item_id, acquired_at, source)
-settings(player_id, json, version)
 matches(id, mode, started_at, ended_at, seed, result_json)
 match_participants(match_id, player_id, place, rating_delta)
 reward_grants(id, player_id, source_type, source_id, payload, granted_at)  -- UNIQUE(source_type, source_id, player_id)
@@ -996,7 +1000,7 @@ Cloud Run supports WebSockets, but Cloud Run instances **can't talk to each othe
 | `Durak.Server` (REST + WS + Orleans) | **GKE Autopilot** | Stateful cluster, pod-to-pod traffic, long-lived WebSockets, control over graceful shutdown |
 | `LiveOps.Admin` | **Cloud Run** | Stateless, rare requests, scale to zero, IAP out of the box |
 
-This comparison is recorded as ADR `0003-gke-vs-cloud-run.md`.
+This comparison goes into ADR `0003-gke-vs-cloud-run.md`, which is not written yet.
 
 ### 9.2 Resources
 
