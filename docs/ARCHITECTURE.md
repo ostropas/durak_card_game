@@ -6,10 +6,10 @@
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
-- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, and EditMode tests for all of it.
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build and test). `Durak.Server` answers `/health`; the other projects are empty.
 - **Contracts, built:** `ProtocolVersion`.
-- **Not started:** the rules engine, protocol messages, client networking, the Gameplay scope, Firebase, persistence, cloud infrastructure and client CI.
+- **Not started:** the rules engine, protocol messages, client networking, the Gameplay scope, Firebase, persistence and cloud infrastructure.
 - **ADRs, written:** 0001 and 0002 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, and the scope table in §4.2 lists planned registrations separately.
@@ -197,7 +197,7 @@ durak/
 ├─ docker-compose.yml               # (planned) postgres, redis, firebase emulators, pubsub emulator
 └─ .github/workflows/
    ├─ server.yml                    # dotnet build + test; image, Terraform and deploy steps planned (§11)
-   └─ client.yml                    # (planned)
+   └─ client.yml                    # EditMode tests; PlayMode tests and the APK build planned (§11)
 ```
 
 **How the contracts are shared.** Unity imports everything inside a package folder, so `dotnet build` output (`bin/`, `obj/`) must never appear in `shared/`. The shared folder holds only sources, `package.json`, the asmdef and Unity's `.meta` files; the server's `Durak.Contracts.csproj` lives in `server/src/` and pulls the sources in with a `Compile Include` glob. It targets netstandard2.1 with C# 9 and no implicit usings, so anything that builds on the server also builds in Unity.
