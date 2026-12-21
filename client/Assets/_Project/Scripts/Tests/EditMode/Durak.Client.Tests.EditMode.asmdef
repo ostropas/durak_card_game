@@ -1,0 +1,29 @@
+{
+    "name": "Durak.Client.Tests.EditMode",
+    "rootNamespace": "Durak.Client.Tests.EditMode",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Durak.Client.Gameplay",
+        "Durak.Client.MainMenu",
+        "Durak.Client.Root",
+        "Durak.Client.Infrastructure",
+        "Durak.Client.Core",
+        "Durak.Contracts"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

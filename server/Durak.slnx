@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Durak.Bots/Durak.Bots.csproj" />
+    <Project Path="src/Durak.Contracts/Durak.Contracts.csproj" />
+    <Project Path="src/Durak.Domain/Durak.Domain.csproj" />
+    <Project Path="src/Durak.Grains.Abstractions/Durak.Grains.Abstractions.csproj" />
+    <Project Path="src/Durak.Grains/Durak.Grains.csproj" />
+    <Project Path="src/Durak.Persistence/Durak.Persistence.csproj" />
+    <Project Path="src/Durak.Server/Durak.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Durak.Domain.Tests/Durak.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

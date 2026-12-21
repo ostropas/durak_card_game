@@ -1,0 +1,940 @@
+# Durak Online — Architecture
+
+> A multiplayer Durak card game for Android (APK): a thin Unity client, a server-authoritative .NET backend, Google Cloud and Firebase infrastructure.
+> The project shows a production approach to a client-server mobile game: server-side game logic, a realtime protocol,
+> player progress sync, live ops (tournaments, chat, events), tests and CI/CD.
+
+---
+
+## 0. TL;DR
+
+| Layer | Technology |
+|---|---|
+| Client | Unity 6 (6000.7), C#, **VContainer**, **Addressables**, **UniTask**, **R3** (+ ObservableCollections, MessagePipe), **MVP**, uGUI, Firebase SDK (Auth, Crashlytics, Analytics, Remote Config, FCM) |
+| Contracts | `Durak.Contracts` — netstandard2.1, shared by client and server (UPM package), MessagePack |
+| Server | .NET 10, ASP.NET Core (REST + WebSocket), **Microsoft Orleans** (matches, players, tournaments and chat rooms as actors), EF Core + PostgreSQL, Redis, OpenTelemetry |
+| Cloud | **Google Cloud**: GKE Autopilot (game server), Cloud Run (LiveOps console), Cloud SQL for PostgreSQL, Memorystore for Redis, Cloud Storage + Cloud CDN, Pub/Sub, BigQuery, Secret Manager, Cloud Logging / Trace / Monitoring; infrastructure as code with Terraform |
+| Firebase | The same GCP project: Auth, Crashlytics, Analytics (+ BigQuery export), Remote Config, Cloud Messaging |
+| CI/CD | GitHub Actions + Workload Identity Federation: `dotnet test` → image in Artifact Registry → Helm deploy to GKE; GameCI → Unity tests → APK in GitHub Releases |
+
+Key principles:
+
+1. **The server is authoritative.** The client sends only *intents* ("beat 7♥ with Q♥"); the server validates them, changes the state and broadcasts events.
+2. **Thin client.** The client has no game rules. Along with the state, the server sends the list of available actions; the client only displays and animates.
+3. **Hidden information stays on the server.** Each player receives only their own cards; opponents appear as card counts. There is nothing to cheat with.
+4. **One realtime channel.** One WebSocket connection per client carries gameplay, chat, notifications and presence. REST covers everything that isn't realtime (profile, progress, shop, tournament list).
+5. **Firebase and GCP are one project.** Authentication, push, analytics and server infrastructure live in a single Google Cloud project with shared IAM and no service-account keys in code.
+
+---
+
+## 1. Goals and What the Project Demonstrates
+
+Durak is a skill game: the outcome depends on decisions, which makes it a good fit for rating, matchmaking and tournaments.
+
+| Area | How the project shows it |
+|---|---|
+| Unity / C#, mobile | Android client on Unity 6; tuned for low-end devices, safe area, varied aspect ratios |
+| Software architecture, design patterns | MVP, modular asmdefs that mirror DI scopes, app state machine, event-driven protocol; decisions recorded as ADRs in `docs/adr/` |
+| Dependency injection | VContainer with Root / MainMenu / Gameplay scopes; presenters are plain C# classes with constructor injection |
+| Testing, CI | xUnit and FsCheck on the server, Unity Test Framework on the client, GitHub Actions; CI and coverage badges in the README |
+| **Server-side game logic** | The whole rules engine runs on the server, one Orleans grain per match |
+| **GCP** | GKE Autopilot, Cloud SQL, Memorystore, Cloud Storage/CDN, Pub/Sub, BigQuery, Terraform, Workload Identity |
+| **Firebase** | Auth (the server verifies ID tokens), Crashlytics, Analytics → BigQuery, Remote Config, FCM via the Firebase Admin SDK |
+| Live ops, release management | Tournaments, scheduled events, Remote Config, feature flags, protocol-version force update, semantic versions and a changelog, a LiveOps console |
+| Game AI | Server-side Durak bots (lobby fill, replacing a player who left): heuristic → Monte Carlo (ISMCTS) |
+| UI/UX, animation, audio, tools | Card animations, haptics, sound; a match replay viewer and a debug console |
+| AI-assisted development | A README section on how AI tools were used, how their output was reviewed, and which tests guard it (see `AGENTS.md` and the code-review agent) |
+
+### 1.1 Why GCP
+
+- Firebase is a GCP project. The server calls the Firebase Admin SDK (token verification, push) through Workload Identity, with no JSON keys.
+- Analytics lands in one place, BigQuery: Firebase Analytics exports there natively, and server events arrive through Pub/Sub.
+- One IAM model covers the game server, the database, storage and Firebase.
+
+### 1.2 Stack Decisions
+
+- **R3 instead of UniRx.** UniRx is archived; R3 is its successor by the same author (Cysharp). `TimeProvider` and `FrameProvider` make timers and animations testable, the Observable Tracker catches leaked subscriptions, and it allocates less. Differences are listed in §4.4.
+- **WebSocket, not SignalR.** Gameplay runs over a plain WebSocket with its own protocol (sequence numbers, acks, resync). The SignalR client is fragile in Unity under IL2CPP, and a custom protocol shows more.
+- **PostgreSQL, not Firestore, for player data.** Firestore looks natural next to Firebase, but the economy is server-side: grants must happen in transactions with unique keys (idempotent rewards), and the client never writes to the database. This decision gets its own ADR.
+- **Monorepo.** Client, server and shared contracts live in one repository, so a protocol change lands in one commit on both sides (layout in §3).
+
+---
+
+## 2. Overall Architecture
+
+```mermaid
+flowchart LR
+    subgraph Android["Android client (Unity)"]
+        UI[Views / uGUI] --> P[Presenters]
+        P --> M[Models / ReactiveProperty]
+        P --> S[Services]
+        S --> RT[RealtimeClient<br/>WebSocket]
+        S --> API[ApiClient<br/>REST]
+        S --> FB[Firebase SDK]
+        S --> AD[Addressables]
+    end
+
+    subgraph GCP["Google Cloud project (= Firebase project)"]
+        LB["External Application LB<br/>(Gateway API, TLS, WS timeout 1h)"]
+        CDN["Cloud CDN"]
+        subgraph GKE["GKE Autopilot"]
+            GW["Durak.Server pods<br/>ASP.NET Core: REST + /ws<br/>+ Orleans silo"]
+        end
+        CR["Cloud Run<br/>LiveOps Console (Blazor)<br/>behind IAP"]
+        SQL[(Cloud SQL<br/>PostgreSQL)]
+        RD[(Memorystore<br/>Redis)]
+        GCS[(Cloud Storage<br/>Addressables, replays)]
+        PS[[Pub/Sub]]
+        BQ[(BigQuery)]
+        SM[Secret Manager]
+        OBS[Cloud Logging / Trace / Monitoring]
+        subgraph Firebase
+            FA[Auth]
+            FC[Crashlytics / Analytics]
+            RC[Remote Config]
+            FCM[Cloud Messaging]
+        end
+    end
+
+    RT -- "wss:// (MessagePack)" --> LB
+    API -- "https:// (JSON)" --> LB
+    LB --> GW
+    AD -- "https:// catalog + bundles" --> CDN --> GCS
+    FB --> FA & FC & RC
+    GW -- "verify ID token" --> FA
+    GW -- "push (Admin SDK)" --> FCM
+    GW --> SQL & RD & GCS & SM
+    GW -- "game events" --> PS -- "BigQuery subscription" --> BQ
+    FC -- "Analytics export" --> BQ
+    GW -. OpenTelemetry .-> OBS
+    CR --> GW
+```
+
+### Why Orleans
+
+A Durak match is a **stateful** object: deck, hands, table, timers. The match must live in exactly one place, its commands must run one at a time, and with several server pods the players of one match may be connected to different pods.
+
+Orleans handles all of this out of the box:
+
+- `MatchGrain` — one actor per match, single-threaded (no locks), timers via `RegisterGrainTimer`.
+- `PlayerGrain` — the player's session, their WebSocket subscription, their current match.
+- `MatchmakerGrain`, `TournamentGrain`, `ChatRoomGrain`, `LeaderboardGrain`.
+- Any pod accepts a WebSocket connection; grain events reach the pod holding the player's socket through a grain observer (`IPlayerConnectionObserver`).
+- Locally it's one silo in one process; in GKE it's N pods. **The code doesn't change**, so the MVP never needs a rewrite.
+
+A simpler alternative: a single server instance with in-memory matches behind `IMatchRegistry` and Redis pub/sub as a backplane. Orleans is the stronger showcase.
+
+---
+
+## 3. Repository Layout
+
+```
+durak/
+├─ client/                          # Unity project
+│  ├─ Assets/
+│  │  ├─ _Project/
+│  │  │  ├─ Scripts/                # one asmdef per folder
+│  │  │  │  ├─ Core/                # IScopeLifetime, MVP base types, cross-scope types (MatchEntry), utilities
+│  │  │  │  ├─ Infrastructure/      # Network (WS/REST), Firebase, Addressables, SceneFlow
+│  │  │  │  ├─ Root/                # RootLifetimeScope, AppBootstrapper, player data, shared UI
+│  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
+│  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
+│  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
+│  │  │  ├─ Addressables/           # (planned) Remote: card skins, tables, event themes
+│  │  │  └─ Scenes/                 # (planned) Boot, MainMenu, Gameplay
+│  ├─ Packages/manifest.json        # "com.durak.contracts": "file:../../shared/Durak.Contracts"
+│  └─ .gitignore                    # Unity ignore rules, anchored to client/
+├─ shared/
+│  └─ Durak.Contracts/              # UPM package: package.json + Runtime/ (asmdef + sources, C# 9)
+│     └─ Runtime/                   # ProtocolVersion, IsExternalInit polyfill
+│        ├─ Messages/               # (planned) C2S / S2C messages
+│        └─ Dto/                    # (planned) REST DTOs
+├─ server/
+│  ├─ Durak.slnx
+│  ├─ Directory.Build.props         # net10.0, nullable, warnings as errors
+│  ├─ Directory.Packages.props      # central package versions
+│  ├─ src/
+│  │  ├─ Durak.Contracts/           # csproj only: compiles shared/Durak.Contracts/Runtime/**/*.cs for netstandard2.1
+│  │  ├─ Durak.Server/              # ASP.NET Core host: REST, /ws, Orleans silo
+│  │  ├─ Durak.Domain/              # Rules engine: pure C#, no I/O
+│  │  ├─ Durak.Bots/                # AI opponents
+│  │  ├─ Durak.Grains.Abstractions/ # Grain interfaces
+│  │  ├─ Durak.Grains/              # Match, Player, Matchmaker, Tournament, Chat
+│  │  ├─ Durak.Persistence/         # EF Core, migrations, repositories
+│  │  ├─ Durak.Analytics/           # (planned) Publishing game events to Pub/Sub
+│  │  └─ Durak.LiveOps.Admin/       # (planned) Blazor console (stretch goal)
+│  └─ tests/
+│     ├─ Durak.Domain.Tests/        # xUnit, property-based (FsCheck)
+│     ├─ Durak.Grains.Tests/        # (planned) Orleans TestCluster
+│     └─ Durak.Server.IntegrationTests/  # (planned) WebApplicationFactory + Testcontainers
+├─ tools/
+│  └─ Durak.LoadTest/               # (planned) NBomber: N bot clients over WebSocket
+├─ infra/
+│  └─ terraform/                    # (planned) GCP project, GKE, Cloud SQL, Memorystore, GCS, IAM, Pub/Sub, BigQuery
+├─ deploy/
+│  └─ helm/durak-server/            # (planned) Deployment, Service, Gateway/HTTPRoute, GCPBackendPolicy, HPA, PDB
+├─ docs/
+│  ├─ ARCHITECTURE.md
+│  ├─ PROTOCOL.md                   # (planned)
+│  └─ adr/                          # (planned) 0001-server-authoritative.md, 0002-orleans.md, 0003-gke-vs-cloud-run.md, ...
+├─ AGENTS.md                        # Rules for AI agents and the code-review spec entry point
+├─ global.json                      # pins the .NET SDK for every dotnet command in the repo
+├─ docker-compose.yml               # (planned) postgres, redis, firebase emulators, pubsub emulator
+└─ .github/workflows/               # (planned)
+   ├─ server.yml
+   └─ client.yml
+```
+
+**How the contracts are shared.** Unity imports everything inside a package folder, so `dotnet build` output (`bin/`, `obj/`) must never appear in `shared/`. The shared folder holds only sources, `package.json`, the asmdef and Unity's `.meta` files; the server's `Durak.Contracts.csproj` lives in `server/src/` and pulls the sources in with a `Compile Include` glob. It targets netstandard2.1 with C# 9 and no implicit usings, so anything that builds on the server also builds in Unity.
+
+**The only code shared by client and server is the contracts.** The rules engine (`Durak.Domain`) does *not* ship in the client — that's what makes it a thin client. The client doesn't need the rules: the server sends `AvailableActions`.
+
+---
+
+## 4. Client (Unity)
+
+### 4.1 Layers and Modules
+
+Each folder under `Scripts/` is its own **Assembly Definition**. The assemblies mirror the DI scopes:
+
+```
+Durak.Client.MainMenu ─┐
+                       ├─► Durak.Client.Root ─► Durak.Client.Infrastructure ─► Durak.Client.Core ─► Durak.Contracts
+Durak.Client.Gameplay ─┘
+```
+
+- `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
+- Anything both scopes need lives in `Root` or below.
+
+### 4.2 DI Scopes (VContainer)
+
+Three nested `LifetimeScope`s, modelled on nested `SceneContext`s in Zenject:
+
+```mermaid
+flowchart TD
+    Root["RootLifetimeScope<br/>Boot scene, lives for the whole app session"]
+    MM["MainMenuLifetimeScope<br/>MainMenu scene"]
+    GP["GameplayLifetimeScope<br/>Gameplay scene"]
+    Root --> MM
+    Root --> GP
+```
+
+Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope sees everything in Root. Root sees nothing in the children, and MainMenu and Gameplay don't see each other.
+
+#### What Goes Where
+
+| Scope | Lifetime | Registers |
+|---|---|---|
+| **Root** | Whole app | Infrastructure: `ILogger`, `ISceneFlow`, `IAppRestarter`, `IAssetProvider`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IPopupService`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel`. Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **MainMenu** | While the menu is open | `LobbyPresenter`, `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `SettingsPresenter`, `RewardsPopupPresenter` |
+| **Gameplay** | One match | `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
+
+`MatchEntry` is declared in `Durak.Client.Core`: `ISceneFlow` (Infrastructure) and `MatchmakingService` (MainMenu) both need the type, and only the Gameplay scope registers an instance. Any type handed from one child scope to another follows the same pattern.
+
+Rule: **register in the narrowest scope a service can live in.** Root gets only what both children need or what must survive a scene switch. Example: the WebSocket connection must not drop when moving from the lobby into a match, so `IRealtimeClient` lives in Root.
+
+#### How a Scope Is Created and Destroyed
+
+1. The `Boot` scene holds `RootLifetimeScope` and is never unloaded. Its entry point, `AppBootstrapper`, initializes Firebase, signs in, connects the WebSocket and calls `ISceneFlow.GoToMainMenu()`.
+2. `SceneFlow` loads the scope's scene additively inside `LifetimeScope.EnqueueParent(root)`, so the new scene's `LifetimeScope` takes Root as its parent on `Awake`. `LifetimeScope.Enqueue(...)` passes data into the new scope, e.g. `MatchEntry`.
+3. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
+4. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
+
+```csharp
+public sealed class SceneFlow : ISceneFlow
+{
+    private readonly LifetimeScope _root;
+    private readonly ILoadingScreen _loadingScreen;
+    private readonly SceneCatalog _scenes;
+    private SceneInstance? _current;
+
+    public SceneFlow(LifetimeScope root, ILoadingScreen loadingScreen, SceneCatalog scenes)
+    {
+        _root = root;
+        _loadingScreen = loadingScreen;
+        _scenes = scenes;
+    }
+
+    public UniTask GoToMainMenu(CancellationToken ct) =>
+        Switch(_scenes.MainMenu, static _ => { }, ct);
+
+    public UniTask GoToGameplay(MatchEntry entry, CancellationToken ct) =>
+        Switch(_scenes.Gameplay, builder => builder.RegisterInstance(entry), ct);
+
+    private async UniTask Switch(AssetReference scene, Action<IContainerBuilder> extraBindings, CancellationToken ct)
+    {
+        await _loadingScreen.Show(ct);
+
+        if (_current is { } previous)
+        {
+            await Addressables.UnloadSceneAsync(previous).ToUniTask(cancellationToken: ct);
+            await Resources.UnloadUnusedAssets().ToUniTask(cancellationToken: ct);
+        }
+
+        using (LifetimeScope.EnqueueParent(_root))
+        using (LifetimeScope.Enqueue(extraBindings))
+        {
+            _current = await Addressables.LoadSceneAsync(scene, LoadSceneMode.Additive).ToUniTask(cancellationToken: ct);
+        }
+
+        await _loadingScreen.Hide(ct);
+    }
+}
+```
+
+```csharp
+public sealed class RootLifetimeScope : LifetimeScope
+{
+    [SerializeField] private SceneCatalog _scenes;
+    [SerializeField] private LoadingScreenView _loadingScreen;
+
+    protected override void Configure(IContainerBuilder builder)
+    {
+        builder.RegisterScopeLifetime();
+
+        builder.RegisterInstance(_scenes);
+        builder.RegisterComponent(_loadingScreen).As<ILoadingScreen>();
+        builder.Register<SceneFlow>(Lifetime.Singleton).As<ISceneFlow>().WithParameter<LifetimeScope>(this);
+        builder.Register<AppRestarter>(Lifetime.Singleton).As<IAppRestarter>();
+
+        builder.InstallFirebase();
+        builder.InstallNetworking();
+        builder.InstallPlayerData();
+
+        builder.RegisterEntryPoint<AppBootstrapper>();
+    }
+}
+
+public sealed class GameplayLifetimeScope : LifetimeScope
+{
+    [SerializeField] private HandView _hand;
+    [SerializeField] private TableView _table;
+
+    protected override void Configure(IContainerBuilder builder)
+    {
+        builder.RegisterScopeLifetime();
+        builder.RegisterScopedAssets();
+
+        builder.Register<MatchModel>(Lifetime.Singleton);
+        builder.Register<MatchService>(Lifetime.Singleton).As<IMatchService>();
+        builder.Register<AnimationQueue>(Lifetime.Singleton);
+        builder.RegisterEntryPoint<MatchEventApplier>();
+
+        builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand);
+        builder.RegisterViewPresenter<ITableView, TableView, TablePresenter>(_table);
+
+        builder.RegisterEntryPoint<GameplayEntryPoint>();
+    }
+}
+```
+
+`Lifetime.Singleton` in a child scope means "one instance per this scope": a new match gets a new `MatchModel`.
+
+`InstallFirebase()`, `InstallNetworking()` and similar are extension methods on `IContainerBuilder`, one per feature, which keeps `Configure` short.
+
+#### IScopeLifetime: Subscription Lifetime
+
+Each scope registers its own `IScopeLifetime`. A service or presenter receives the one that belongs to its scope: a Root singleton gets Root's, a match presenter gets Gameplay's. A subscription therefore lives exactly as long as its scope, and services don't have to implement `IDisposable` for the sake of one subscription.
+
+```csharp
+public interface IScopeLifetime
+{
+    CancellationToken Token { get; }
+    void Add(IDisposable disposable);
+}
+
+public sealed class ScopeLifetime : IScopeLifetime, IDisposable
+{
+    private readonly CancellationTokenSource _cts = new();
+    private readonly CompositeDisposable _disposables = new();
+
+    public CancellationToken Token => _cts.Token;
+
+    public void Add(IDisposable disposable) => _disposables.Add(disposable);
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+        _disposables.Dispose();
+    }
+}
+
+public static class ScopeLifetimeExtensions
+{
+    public static void RegisterScopeLifetime(this IContainerBuilder builder) =>
+        builder.Register<ScopeLifetime>(Lifetime.Singleton).As<IScopeLifetime>();
+
+    public static T AddTo<T>(this T disposable, IScopeLifetime lifetime) where T : IDisposable
+    {
+        lifetime.Add(disposable);
+        return disposable;
+    }
+}
+```
+
+Subscriptions that end before their scope (a popup, a list item) live on their own `CompositeDisposable` or `DisposableBag`, disposed when the element closes.
+
+Rules:
+- A Root singleton never holds references to child-scope objects and never takes callbacks from them. The other direction is fine: a menu presenter subscribes to `INotificationService` in Root and puts the subscription into its own `IScopeLifetime`.
+- SDK wrappers with static events (Firebase Auth `StateChanged`, FCM `MessageReceived`) unsubscribe in `Dispose`. Otherwise, after a soft restart (below), handlers fire twice.
+- The R3 Observable Tracker (an Editor window) shows live subscriptions. After Gameplay unloads, no match subscription should remain — a convenient leak check.
+
+#### Passing Data Between Scopes
+
+MainMenu and Gameplay can't see each other, so data is handed over explicitly on a transition:
+
+- **MainMenu → Gameplay:** `MatchmakingService` receives `MatchFound` and calls `ISceneFlow.GoToGameplay(new MatchEntry(matchId, seats, rules))`. `MatchEntry` is registered in the Gameplay container through `LifetimeScope.Enqueue`.
+- **Gameplay → MainMenu:** the match result is already on the server. `IProfileModel` in Root receives `ProfileChanged`, and the menu shows current data when it opens. For a "you won 120 coins" popup, `MatchResult` goes into a Root service, `IPendingRewards`, which the menu reads on start.
+- **Reconnect on launch:** if `Welcome` carries `ActiveMatch`, `AppBootstrapper` goes straight to `GoToGameplay`, skipping the menu.
+
+#### Why There Is No Savegame Scope
+
+Offline games with a local save often put a Savegame scope between Root and the scenes. It holds the models bound to one save and is rebuilt when the save changes (picking a cloud save in a conflict, signing into another account) without touching the SDKs and infrastructure in Root.
+
+Durak has no local save: the server is the source of truth and the client keeps only a cache. A Savegame scope isn't needed. The problem it solves remains, though: after an account switch, no model or subscription of the previous player may survive.
+
+With three scopes this is solved by a **soft restart**. On sign-out, account switch or a `SessionReplaced` message (signed in from another device), `IAppRestarter` loads the `Boot` scene with `LoadSceneMode.Single`. Unity unloads every scene, the Root scope is destroyed with the player models and the connection, and a fresh Root starts from a clean slate. Account switches are rare, so an extra 1–2 seconds of loading is acceptable.
+
+If switching accounts without a restart is ever needed, an intermediate `Session` scope can be added without a new scene: `root.CreateChild(...)` creates it from code, the player models and the WebSocket move there, and `SceneFlow` passes it to `EnqueueParent` instead of Root.
+
+#### Zenject → VContainer Mapping
+
+| Zenject | VContainer |
+|---|---|
+| `SceneContext` / `ProjectContext` | `LifetimeScope` |
+| `MonoInstaller.InstallBindings()` | `LifetimeScope.Configure(IContainerBuilder)` |
+| `Installer<T>.Install(Container)` | Extension method on `IContainerBuilder`, or `IInstaller` |
+| `SceneContext.ParentContainers` | `LifetimeScope.EnqueueParent(parent)` |
+| `SceneContext.ExtraBindingsInstallMethod` | `LifetimeScope.Enqueue(builder => ...)` |
+| `BindInterfacesTo<T>().AsSingle()` | `Register<T>(Lifetime.Singleton).AsImplementedInterfaces()` |
+| `IInitializable` / `ITickable` / `IDisposable` | `RegisterEntryPoint<T>()` + `IStartable` / `IAsyncStartable` / `ITickable`; `IDisposable` runs when the scope is destroyed |
+| `.NonLazy()` | `RegisterEntryPoint<T>()` or `builder.RegisterBuildCallback(...)` |
+| `Container.Instantiate<T>()` | `IObjectResolver.Resolve<T>()` / `Instantiate(prefab)` with injection |
+| `PlaceholderFactory` | `Func<TParam, T>` via `RegisterFactory` |
+| `MessageBroker` (UniRx) | **MessagePipe** (integrates with VContainer; subscriptions are scope-bound) |
+
+For IL2CPP, the VContainer Source Generator is enabled: dependencies are wired by generated code instead of reflection.
+
+### 4.3 App Flow (State Machine)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Boot
+    Boot --> Auth: Firebase init, Remote Config fetch
+    Auth --> ContentUpdate: ID token received
+    ContentUpdate --> Connect: Addressables catalog updated
+    Connect --> MainMenu: WebSocket Hello/Welcome
+    Connect --> Gameplay: Welcome.ActiveMatch (reconnect to a running match)
+    MainMenu --> Matchmaking: QueueJoin
+    Matchmaking --> Gameplay: MatchFound
+    Gameplay --> MainMenu: MatchEnded → Results → exit
+    Connect --> ForceUpdate: protocol version not supported
+    MainMenu --> Connect: connection lost
+    Gameplay --> Reconnecting: connection lost
+    Reconnecting --> Gameplay: Snapshot received
+    MainMenu --> Boot: account switch (soft restart)
+```
+
+`Boot`, `Auth`, `ContentUpdate` and `Connect` run in Root (`AppBootstrapper`). `MainMenu` and `Gameplay` are separate child scopes.
+
+### 4.4 MVP
+
+- **Model** — a read-only client-side projection of server state built on **R3**: `ReactiveProperty<T>` inside, `ReadOnlyReactiveProperty<T>` outside. Lists that change item by item (chat, leaderboard) use `ObservableList<T>` from ObservableCollections. The match model is written only by `MatchEventApplier`, which applies server events.
+- **View** — a "dumb" `MonoBehaviour`: UI references, animations, input as `Observable<T>`. It implements an interface (`IHandView`), so the presenter is testable without Unity.
+- **Presenter** — plain C#, created by VContainer. It subscribes to the Model and the View, sends intents to `IMatchService`, and puts subscriptions into its scope's `IScopeLifetime`.
+- A pair registers in one line: `builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand)`, which wraps `RegisterComponent(view).As<TViewInterface>()` and `RegisterEntryPoint<TPresenter>()`.
+
+```csharp
+public sealed class MatchModel : IDisposable
+{
+    private readonly ReactiveProperty<IReadOnlyList<Card>> _myHand = new(Array.Empty<Card>());
+    private readonly ReactiveProperty<AvailableActions> _availableActions = new(Durak.Contracts.AvailableActions.None);
+
+    public ReadOnlyReactiveProperty<IReadOnlyList<Card>> MyHand => _myHand;
+    public ReadOnlyReactiveProperty<AvailableActions> AvailableActions => _availableActions;
+
+    internal void ApplySnapshot(MatchSnapshot snapshot)
+    {
+        _myHand.Value = snapshot.MyHand;
+        _availableActions.Value = snapshot.AvailableActions;
+    }
+
+    public void Dispose()
+    {
+        _myHand.Dispose();
+        _availableActions.Dispose();
+    }
+}
+
+public sealed class HandPresenter : IStartable
+{
+    private readonly IHandView _view;
+    private readonly MatchModel _model;
+    private readonly IMatchService _match;
+    private readonly IScopeLifetime _lifetime;
+
+    public HandPresenter(IHandView view, MatchModel model, IMatchService match, IScopeLifetime lifetime)
+    {
+        _view = view;
+        _model = model;
+        _match = match;
+        _lifetime = lifetime;
+    }
+
+    public void Start()
+    {
+        _model.MyHand
+            .Subscribe(_view, static (hand, view) => view.Rebuild(hand))
+            .AddTo(_lifetime);
+
+        _model.AvailableActions
+            .Subscribe(_view, static (actions, view) => view.HighlightPlayable(actions))
+            .AddTo(_lifetime);
+
+        _view.CardTapped
+            .Where(_model, static (card, model) => model.AvailableActions.CurrentValue.CanPlay(card))
+            .Subscribe(this, static (card, self) => self.Play(card))
+            .AddTo(_lifetime);
+    }
+
+    private void Play(Card card) => _match.PlayCardAsync(card, _lifetime.Token).Forget();
+}
+```
+
+#### UniRx → R3 Differences
+
+| UniRx | R3 |
+|---|---|
+| `IObservable<T>` | `Observable<T>` (abstract class) |
+| `IReadOnlyReactiveProperty<T>` | `ReadOnlyReactiveProperty<T>`; the value is `CurrentValue` |
+| `ReactiveCollection<T>` | `ObservableList<T>` from ObservableCollections (+ ObservableCollections.R3) |
+| `SubscribeWithState(state, ...)` | `Subscribe(state, static (x, s) => ...)`; `Where` and `Select` have state overloads too |
+| `MessageBroker` | MessagePipe |
+| An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
+| `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
+
+**Installation.** VContainer and UniTask come from OpenUPM or a git URL. The R3 core and ObservableCollections are NuGet packages, installed with NuGetForUnity. The Unity integration of R3 (`R3.Unity`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) comes from a git URL in the Cysharp/R3 repository.
+
+### 4.5 The Model Updates at Once, the Visuals in Sequence
+
+A key detail of a thin client: server events arrive faster than animations play. The fix is an `AnimationQueue`:
+
+1. `MatchEventApplier` receives `CardPlayed` and updates `MatchModel` immediately, so the logical state is always current.
+2. In parallel, it enqueues a visual command, `PlayCardAnimation`, in `AnimationQueue`.
+3. The queue plays commands one after another with `UniTask`. Player input is blocked while the queue is busy and it isn't the player's turn.
+4. On reconnect or `Snapshot`, the queue is cleared and the View rebuilds from the model instantly.
+
+### 4.6 Client Networking
+
+```
+IRealtimeTransport   ← ClientWebSocket (System.Net.WebSockets, works under IL2CPP)
+      ↑
+RealtimeClient       ← Envelope, seq/ack, heartbeat, reconnect with exponential backoff + jitter,
+                        request/response by CorrelationId → UniTask<TResponse>
+      ↑
+MessageRouter        ← dispatches S2C messages into typed Observable<T> streams
+      ↑
+MatchService / ChatService / NotificationService
+```
+
+- Serialization: **MessagePack-CSharp** (source generator, AOT-safe). Debug builds can switch to JSON to read the traffic.
+- Every async API is `UniTask` with a `CancellationToken` tied to its scope.
+- REST: `UnityWebRequest` + UniTask, `Authorization: Bearer <Firebase ID token>`, retries on 5xx and timeouts.
+- A local profile cache (JSON + version) gives an instant start; the server remains the source of truth.
+
+### 4.7 Addressables
+
+| Group | Type | Contents |
+|---|---|---|
+| `Local_Boot` | Local | Splash, loading screen, fonts |
+| `Local_Core` | Local | Base deck, base table, UI atlases |
+| `Remote_Cosmetics` | Remote | Card backs, tables, avatars |
+| `Remote_Events` | Remote | Themed live-ops event bundles (label `event_<id>`) |
+
+- Remote content: a Cloud Storage bucket behind Cloud CDN (a backend bucket on the same load balancer). CI builds the content and runs `gcloud storage rsync`.
+- Paths are versioned per build (`/addressables/<build>/[BuildTarget]`), so the CDN cache never needs invalidation.
+- On start: `CheckForCatalogUpdates` → `UpdateCatalogs`, then `GetDownloadSizeAsync` and a progress bar.
+- A new event (e.g. a "New Year tournament") ships **without a new APK**: Remote Config enables the event, and Addressables download the theme.
+- Assets are accessed only through `IAssetProvider`, with reference counting and `Release` when the scope closes.
+
+### 4.8 Firebase on the Client
+
+| Service | Used for |
+|---|---|
+| Auth | Anonymous sign-in + linking a Google account. The ID token goes to the server |
+| Crashlytics | Crashes and non-fatals (protocol errors, desyncs) |
+| Analytics | Funnel: install → first match → first win → tournament join. Exported to BigQuery |
+| Remote Config | Feature flags, reward balance, event toggles, `min_client_version` |
+| Cloud Messaging | Push: "tournament starts in 10 minutes", "a friend messaged you" |
+
+---
+
+## 5. Client-Server Protocol
+
+### 5.1 Channels
+
+| Channel | Transport | Used for |
+|---|---|---|
+| REST `https://api.../v1/*` | HTTPS + JSON | Profile, progress, inventory, shop, tournament list, match history, config |
+| Realtime `wss://api.../ws` | WebSocket + MessagePack | Matchmaking, gameplay, chat, presence, notifications, `ProfileChanged` |
+
+### 5.2 Envelope
+
+```csharp
+[MessagePackObject]
+public sealed record Envelope(
+    [property: Key(0)] ushort Type,          // MessageType enum
+    [property: Key(1)] uint Seq,             // sender's sequence number
+    [property: Key(2)] uint Ack,             // last Seq received from the peer
+    [property: Key(3)] Guid? CorrelationId,  // for request/response
+    [property: Key(4)] byte[] Payload);
+```
+
+Positional records compile in Unity and on netstandard2.1 because `shared/Durak.Contracts/Runtime/IsExternalInit.cs` provides the compiler type they need.
+
+### 5.3 Messages
+
+**Client → Server**
+
+| Message | Fields |
+|---|---|
+| `Hello` | `ProtocolVersion`, `IdToken`, `ResumeMatchId?`, `LastServerSeq?` |
+| `QueueJoin` / `QueueLeave` | `Mode` (Podkidnoy / Perevodnoy), `Players` (2–6), `Stake` |
+| `Attack` | `Card` |
+| `Defend` | `AttackCard`, `Card` |
+| `Transfer` | `Card` (transfer variant) |
+| `ThrowIn` | `Card` |
+| `Take` | — |
+| `Done` | — ("beaten" / pass) |
+| `ChatSend` | `ChannelId`, `Text` |
+| `Emote` | `EmoteId` (in a match, only quick phrases and emotes) |
+| `Ping` | `ClientTime` |
+
+**Server → Client**
+
+| Message | Fields |
+|---|---|
+| `Welcome` | `ServerTime`, `PlayerId`, `ActiveMatch?` |
+| `UpdateRequired` | `MinVersion`, `StoreUrl` |
+| `MatchFound` | `MatchId`, `Seats`, `Rules` |
+| `MatchSnapshot` | Full state *for this player*: own hand, opponents' card counts, table, trump, deck size, whose turn, `TurnDeadline`, `AvailableActions` |
+| `MatchEvent` | `CardsDealt` (own cards face up, others as counts), `CardPlayed`, `CardsTaken`, `TableCleared`, `TurnChanged`, `PlayerDisconnected`, `BotTookOver`, + new `AvailableActions` |
+| `MatchEnded` | `Places`, `Durak`, `RatingDelta`, `Rewards` |
+| `ChatMessage` / `ChatHistory` | `ChannelId`, `From`, `Text`, `Timestamp` |
+| `Notification` | `TournamentStarting`, `FriendOnline`, `RewardGranted`, … |
+| `ProfileChanged` | `Version` → the client calls `GET /profile` or applies a delta |
+| `Reconnect` | The server asks the client to reconnect (planned pod shutdown) |
+| `Error` | `Code`, `CorrelationId`, `Message` |
+| `Pong` | `ClientTime`, `ServerTime` (clock sync for timers) |
+
+### 5.4 Match Sequence
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant G as Gateway (/ws)
+    participant P as PlayerGrain
+    participant MM as MatchmakerGrain
+    participant M as MatchGrain
+
+    C->>G: Hello(protocolVersion, idToken)
+    G->>G: verify Firebase ID token
+    G->>P: Attach(connectionObserver)
+    G-->>C: Welcome
+    C->>G: QueueJoin(Podkidnoy, 2 players)
+    G->>MM: Enqueue(playerId, rating)
+    MM->>M: Create(seats, rules, seed)
+    M-->>P: MatchFound
+    P-->>C: MatchFound
+    M-->>C: MatchSnapshot (via PlayerGrain → observer)
+    C->>G: Attack(7♥) [corrId]
+    G->>M: Execute(playerId, Attack(7♥))
+    M->>M: Domain.Validate + Apply
+    M-->>C: MatchEvent(CardPlayed) to every player
+    Note over M: opponent's turn timer expires
+    M->>M: auto-Take or a bot takes over
+    M-->>C: MatchEnded(places, ratingDelta, rewards)
+    M->>P: ApplyResult (idempotent by MatchId)
+```
+
+### 5.5 Connection Reliability
+
+- **Heartbeat:** `Ping` every 5 s; disconnect after 15 s without a reply.
+- **Reconnect:** the seat is held for N seconds (the turn timer keeps running). The client reconnects with `Hello(ResumeMatchId, LastServerSeq)` and receives a `MatchSnapshot`. A snapshot is simpler and more reliable than replaying missed events.
+- **Planned disconnects.** The GCP load balancer caps a WebSocket's life at the backend service timeout (set to 1 hour). During a rolling update, a pod receives SIGTERM, sends its clients `Reconnect`, and Orleans moves its grains to live pods. For the player it's a short reconnect without losing the match.
+- **Idempotency:** a repeated command with the same `CorrelationId` is not applied twice.
+- **Versioning:** `ProtocolVersion` in `Hello`; below the minimum, the server replies `UpdateRequired`. The minimum version lives in Remote Config and in the server config.
+- **Android specifics:** on `OnApplicationPause(true)` the connection closes cleanly; on resume, reconnect + snapshot.
+
+---
+
+## 6. Server (.NET 10)
+
+### 6.1 Durak.Domain — the Rules Engine
+
+A pure library with no I/O. It's the easiest part to cover with tests and the one to show in a code review.
+
+```csharp
+public sealed class DurakGame
+{
+    public static DurakGame Create(GameRules rules, IReadOnlyList<PlayerId> seats, IRandomSource rng);
+
+    public Result<IReadOnlyList<GameEvent>> Execute(PlayerId player, GameCommand command);
+    public IReadOnlyList<GameAction> GetAvailableActions(PlayerId player);
+    public PlayerView GetViewFor(PlayerId player);   // projection with hidden information removed
+}
+```
+
+- Modes: throw-in (podkidnoy) and transfer (perevodnoy), 2–6 players, 36-card deck, throw-in limit (6, or the defender's card count).
+- The server shuffles with a cryptographic RNG. The seed is stored with the match for replays and dispute review.
+- The state is immutable or cheaply copyable, which suits tests, bots (simulations) and replays.
+
+### 6.2 Durak.Bots — AI
+
+- `EasyBot` — heuristic: defend with the lowest card that beats, save trumps.
+- `HardBot` — **ISMCTS** (Information Set Monte Carlo Tree Search): samples possible deals of the hidden cards and simulates games on `Durak.Domain`.
+- A bot takes the seat of a player who left and fills the lobby when matchmaking waits longer than X seconds (and is labelled as a bot).
+
+### 6.3 Grains
+
+| Grain | Key | Responsibility |
+|---|---|---|
+| `PlayerGrain` | `PlayerId` | Online session, connection observer, current match, presence, chat rate limit |
+| `MatchmakerGrain` | `Mode:Players` | Rating-based queue whose window widens over time, bot fill |
+| `MatchGrain` | `MatchId` | A `DurakGame` instance, turn timers, per-player projections, result persistence |
+| `TournamentGrain` | `TournamentId` | Tournament lifecycle (reminders for start/end), registration, scores, prizes |
+| `LeaderboardGrain` | `BoardId` | Facade over a Redis sorted set |
+| `ChatRoomGrain` | `ChannelId` | Subscribers, history (last N in Redis), moderation |
+
+Orleans on GCP:
+
+- **Clustering, grain state, reminders:** ADO.NET providers on the same Cloud SQL (PostgreSQL). No separate store is needed.
+- **Kubernetes hosting:** `Microsoft.Orleans.Hosting.Kubernetes` (`UseKubernetesHosting()`): a silo takes its name and address from its pod, and the cluster drops dead pods from membership faster.
+- **Locally:** `UseLocalhostClustering()` and in-memory storage.
+
+### 6.4 REST API (Minimal API)
+
+```
+POST /v1/auth/session          # optional: exchange a Firebase ID token for a server session
+GET  /v1/profile               # ETag = profile version
+PATCH /v1/profile/settings     # If-Match: optimistic concurrency
+GET  /v1/progress              # level, XP, season, quests
+POST /v1/rewards/{id}/claim    # Idempotency-Key header
+GET  /v1/inventory
+POST /v1/shop/purchase         # soft currency; Idempotency-Key
+GET  /v1/tournaments?status=upcoming|active|finished
+POST /v1/tournaments/{id}/join
+GET  /v1/leaderboards/{id}?around=me
+GET  /v1/matches/history
+GET  /v1/matches/{id}/replay   # event log for the replay viewer
+GET  /v1/config                # server-side live-ops config
+```
+
+Authentication is the standard `JwtBearer` with `Authority = https://securetoken.google.com/<project-id>` and `Audience = <project-id>`, with no password store of our own. Admin endpoints for the LiveOps console sit behind a separate policy: only the Cloud Run service account may call them.
+
+---
+
+## 7. Player Progress and Data Sync
+
+### 7.1 Who Owns the Data
+
+| Data | Owner | How it changes |
+|---|---|---|
+| Coins, XP, rating, stats, rewards, inventory | **Server** | Only as a result of server events (`MatchEnded`, `TournamentFinished`, `Purchase`). The client can't write them |
+| Nickname, avatar | Server (validated) | `PATCH` + moderation |
+| Settings (sound, vibration, language, default mode) | **Client** | `PATCH /profile/settings` with `If-Match: <version>`; on a 409 conflict, re-read and merge |
+| Profile cache on the device | Client | Cache only: shown at start, then replaced by the server's answer |
+
+### 7.2 Data Model (Cloud SQL for PostgreSQL)
+
+```
+players(id, firebase_uid, nickname, avatar_id, created_at, version)
+wallets(player_id, coins, version)
+player_stats(player_id, games, wins, durak_count, rating, rating_deviation)
+inventory_items(player_id, item_id, acquired_at, source)
+settings(player_id, json, version)
+matches(id, mode, started_at, ended_at, seed, result_json)
+match_participants(match_id, player_id, place, rating_delta)
+reward_grants(id, player_id, source_type, source_id, payload, granted_at)  -- UNIQUE(source_type, source_id, player_id)
+tournaments(id, type, starts_at, ends_at, config_json, status)
+tournament_entries(tournament_id, player_id, score, games_played)
+```
+
+The `UNIQUE` constraint on `reward_grants` guarantees that a match or tournament reward is never granted twice, even on a retry.
+
+### 7.3 "Match Ended" Flow
+
+1. `MatchGrain` writes the result to `matches` and `match_participants` in one transaction.
+2. It calls `PlayerGrain.ApplyMatchResult(matchId, ...)` for each participant. Inside: an insert into `reward_grants` plus wallet, rating and stats updates, in one transaction. A repeat is a no-op.
+3. `PlayerGrain` sends the client `ProfileChanged(version)` and, if the player is in a tournament, notifies `TournamentGrain`.
+4. A `match_ended` event is published to Pub/Sub (for analytics; it doesn't affect game logic).
+5. The client updates `ProfileModel`, and the UI reacts through reactive properties.
+
+Rating uses Glicko-2, a natural choice for a skill game.
+
+---
+
+## 8. Live Ops
+
+### 8.1 Tournaments
+
+| Format | Description | Complexity |
+|---|---|---|
+| **Arena** (MVP) | A 30–60 minute window, play as many games as you like, points per win plus a streak bonus; live leaderboard | Low: reuses matchmaking |
+| **Knockout** | An 8/16-player bracket, rounds on a schedule | Medium: round sync, no-shows |
+| **Daily / Weekly** | Recurring Arenas on a schedule from config | Config + reminders |
+
+Lifecycle: `Scheduled → RegistrationOpen → Running → Finalizing → Finished`. Ten minutes before the start, registered players get an FCM push. Each tournament has its own chat channel. Prizes go through the same idempotent `reward_grants`.
+
+### 8.2 Social: Chat
+
+| Channel | Notes |
+|---|---|
+| Global (per language) | Slow mode, profanity filter |
+| Tournament | Exists while the tournament runs |
+| Match | Quick phrases and emotes only — the standard anti-toxicity choice for mobile card games |
+| Friends / DM (stretch) | Persistent history in PostgreSQL |
+
+Moderation: rate limit in `PlayerGrain`, word filter, `Report`, mute or ban from the LiveOps console. History: the last 100 messages per channel in a Redis list.
+
+### 8.3 Events and Config
+
+- **Remote Config (Firebase):** client flags, `min_client_version`, texts, the active theme id. A/B tests through Firebase A/B Testing on top of Remote Config.
+- **Server config:** reward balance, tournament schedule, matchmaking parameters. Stored in the database, edited in the LiveOps console, applied without a restart (`IOptionsMonitor` / config change event).
+- **Content:** the event theme in Addressables (`Remote_Events`), switched on by a flag.
+
+### 8.4 Analytics
+
+```
+Firebase Analytics (client) ──export──► BigQuery: analytics_<id>.events_*
+Durak.Server ──► Pub/Sub topic game-events ──BigQuery subscription──► BigQuery: game.events
+                                                                     │
+                                                       Looker Studio dashboard
+```
+
+- Server events: `match_started`, `match_ended`, `turn_timeout`, `reconnect`, `tournament_joined`, `reward_granted`.
+- Client and server events join on `firebase_uid`, e.g. "how many players never come back after their first loss".
+- A Looker Studio dashboard (free), with a screenshot in the README: DAU, matches per hour, average game length, reconnect rate, tournament participation.
+
+### 8.5 LiveOps Console (stretch goal)
+
+A small Blazor app on **Cloud Run** behind **Identity-Aware Proxy**: create a tournament, send a push, see who's online and which matches are running, mute a player, open a match replay.
+
+---
+
+## 9. GCP Infrastructure
+
+### 9.1 Why GKE Autopilot, Not Cloud Run
+
+Cloud Run supports WebSockets, but Cloud Run instances **can't talk to each other directly**, while silos in an Orleans cluster communicate over TCP. Therefore:
+
+| Service | Where | Why |
+|---|---|---|
+| `Durak.Server` (REST + WS + Orleans) | **GKE Autopilot** | Stateful cluster, pod-to-pod traffic, long-lived WebSockets, control over graceful shutdown |
+| `LiveOps.Admin` | **Cloud Run** | Stateless, rare requests, scale to zero, IAP out of the box |
+
+This comparison is recorded as ADR `0003-gke-vs-cloud-run.md`.
+
+### 9.2 Resources
+
+| Resource | Purpose | Cost notes |
+|---|---|---|
+| GKE Autopilot | `Durak.Server` (2+ pods, HPA on CPU and connection count, PodDisruptionBudget) | The cluster management fee is covered by the GKE free tier (one Autopilot or zonal cluster per billing account); you pay for pod requests |
+| External Application LB (Gateway API) | TLS, routing for `/v1/*` and `/ws`, Cloud CDN for Addressables | `GCPBackendPolicy.timeoutSec: 3600` — **otherwise WebSockets drop after 30 s** |
+| Artifact Registry | Docker images | Negligible |
+| Cloud SQL for PostgreSQL | Players, matches, tournaments + Orleans (membership, state, reminders) | `db-f1-micro` / `db-g1-small` for a portfolio; connection through the Cloud SQL Auth Proxy sidecar + IAM auth |
+| Memorystore for Redis | Leaderboards, chat history | ~$35/month for the smallest instance. For a portfolio, Redis can run in the cluster (StatefulSet), with Memorystore in Terraform behind a flag |
+| Cloud Storage | Addressables, match replays | Negligible |
+| Pub/Sub + BigQuery | Game events → analytics | Within the free tier at portfolio volumes |
+| Secret Manager | The few secrets that remain | Most access goes through IAM, with no secrets |
+| Cloud Logging / Trace / Monitoring | Logs, traces, metrics | The free tier covers portfolio volumes |
+| Firebase | Auth, Crashlytics, Analytics, Remote Config, FCM | Spark/Blaze plan; free at portfolio volumes |
+
+**Keyless identity.** `Durak.Server` pods run under a Kubernetes service account bound to a GCP service account through **Workload Identity Federation for GKE**. Access to Cloud SQL, Pub/Sub, Cloud Storage and the Firebase Admin SDK (Application Default Credentials) goes through it. There are no JSON keys anywhere, CI included.
+
+The $300 GCP sign-up credit covers the start. After a demo, the cluster can scale down to one pod and Cloud SQL can be stopped when unused.
+
+**Local development:** `docker compose up` (postgres, redis, Firebase Auth emulator, Pub/Sub emulator) → `dotnet run` → an Android device over USB + `adb reverse tcp:5000 tcp:5000` → the client connects to `ws://localhost:5000/ws`.
+
+---
+
+## 10. Testing
+
+| Level | What | Tools |
+|---|---|---|
+| Domain unit | Every Durak rule and edge case (transfer, throw-in limit, empty deck, draw) | xUnit, FluentAssertions, **FsCheck** (properties: "36 cards are always in play", "a defender can't beat with a lower card") |
+| Grains | A whole match, timeouts, reconnect, idempotent rewards | Orleans `TestCluster` |
+| Integration | REST + WebSocket end to end, migrations | `WebApplicationFactory`, Testcontainers (PostgreSQL, Redis, Pub/Sub emulator) |
+| Contract | Serialization matches on client and server | MessagePack round-trip tests in both projects |
+| Client DI | Each `LifetimeScope` is built in an EditMode test and resolves all its entry points: a missing registration is caught before the game runs | VContainer `ContainerBuilder` in a test |
+| Client EditMode | Presenters, `MatchEventApplier`, `RealtimeClient` (reconnect, seq/ack) with a fake transport | Unity Test Framework, NSubstitute |
+| Client PlayMode | Smoke: Boot → MainMenu → a match against a bot on a local server | Unity Test Framework |
+| Load | 1000 concurrent bot clients against GKE, p95 turn latency, behaviour during a rolling update | **NBomber** (`tools/Durak.LoadTest`) |
+
+The load test result (chart + configuration) goes in the README, along with proof that a rolling update under load doesn't lose a single match.
+
+---
+
+## 11. CI/CD and Releases
+
+**`server.yml`** (GitHub Actions):
+`dotnet build` → `dotnet test` (+ coverage) → GCP auth via `google-github-actions/auth` with **Workload Identity Federation** (no keys) → Docker build → push to Artifact Registry → `terraform plan` (on PRs) / `apply` (on main) → `helm upgrade` to GKE → smoke test on `/health`.
+
+**`client.yml`**:
+GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → Addressables content build → `gcloud storage rsync` to the bucket → APK as an artifact and in **GitHub Releases** on a `v*` tag.
+
+**Release management (even for an APK):**
+- SemVer, `CHANGELOG.md`, tags.
+- `ProtocolVersion` and `min_client_version`, with a demonstrable force-update scenario.
+- Feature flags for unfinished features (trunk-based).
+- `dev` and `prod` environments: separate GCP/Firebase projects (`durak-dev`, `durak-prod`), one Terraform module with different `tfvars`; the client build takes the server address and `google-services.json` from its build profile.
+- APK signing with a keystore from GitHub Secrets.
+- Promotion `dev → prod` with GitHub Environments and a manual approval (Cloud Deploy is an alternative).
+
+---
+
+## 12. Security and Anti-Cheat
+
+- `wss://` and `https://` only (Google-managed TLS certificate on the load balancer).
+- The server validates every command: whose turn, card in hand, does it beat.
+- Hidden information never leaves the server.
+- Cryptographic RNG for the shuffle, seed in the match log.
+- Rate limiting (`Microsoft.AspNetCore.RateLimiting`) on REST and on WebSocket messages; Cloud Armor in front of the load balancer is optional.
+- No secrets in the APK (`google-services.json` is not a secret). Server access goes through Workload Identity; the LiveOps console sits behind IAP.
+- Firebase App Check (Play Integrity) is optional: it confirms requests come from the genuine APK.
+
+---
+
+## 13. Observability
+
+- **OpenTelemetry** on the server: a trace from `Hello` to `MatchEnded`, Orleans metrics, ASP.NET metrics → OTLP → Cloud Trace and Cloud Monitoring; structured JSON logs → Cloud Logging with `trace_id`.
+- Correlation: the Envelope's `CorrelationId` flows into the logs, and the client sends it to Crashlytics as a custom key.
+- A Cloud Monitoring dashboard: players online, active matches, average queue time, reconnect rate, command validation errors (a sign of a client bug or a cheating attempt). An alerting policy on rising errors.
+
+---
+
+## 14. Roadmap
+
+| Milestone | Outcome | Demonstrates |
+|---|---|---|
+| **M0. Foundations** | Monorepo, `Durak.Contracts` as a UPM package, CI for both sides, ADRs 0001–0003 | Architecture, CI |
+| **M1. Domain + Bots** | Rules engine with tests, EasyBot, a console bot-vs-bot runner | Pure C#, testing, AI |
+| **M2. Realtime match** | 1v1 over WebSocket locally: single-silo Orleans, MVP client, animations, reconnect | **Server-side game logic** |
+| **M3. Accounts & Progress** | Firebase Auth, profile, wallet, rating, rewards, PostgreSQL | Progress sync, **Firebase** |
+| **M4. Cloud** | Terraform, GKE Autopilot, Cloud SQL, Gateway + CDN, Workload Identity, OpenTelemetry, remote Addressables | **GCP**, DevOps |
+| **M5. Social** | Chat, presence, quick phrases, moderation | Social features |
+| **M6. Live ops** | Arena tournaments, leaderboards, FCM push, Remote Config, a themed event via Addressables, Pub/Sub → BigQuery, LiveOps console | **Live operations** |
+| **M7. Polish & Showcase** | 2–6 players, transfer mode, HardBot (ISMCTS), replay viewer, load test, README, a 60–90 s video | UI/UX, tools, performance |
+
+---
+
+## 15. README Checklist
+
+1. A gameplay GIF or video (15 s) at the top.
+2. One sentence: *"Server-authoritative multiplayer Durak: thin Unity client, .NET/Orleans backend on GKE, Firebase, live-ops tournaments & chat."*
+3. The architecture diagram (the mermaid chart from §2).
+4. Links to `PROTOCOL.md`, the ADRs (especially "GKE vs Cloud Run" and "Postgres vs Firestore"), load test results, an analytics dashboard screenshot, CI and coverage badges.
+5. **"How I used AI"**: which tasks went to an AI assistant, how its output was reviewed (`AGENTS.md`, the code-review agent), and which tests guard it.
+6. "What I'd do next at scale": sharded matchmaking, a separate chat service, multi-region, anti-fraud.
+7. A link to the APK in Releases.

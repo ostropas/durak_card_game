@@ -1,0 +1,19 @@
+{
+    "name": "Durak.Client.Gameplay",
+    "rootNamespace": "Durak.Client.Gameplay",
+    "references": [
+        "Durak.Client.Root",
+        "Durak.Client.Infrastructure",
+        "Durak.Client.Core",
+        "Durak.Contracts"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

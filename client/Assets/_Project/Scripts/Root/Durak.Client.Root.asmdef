@@ -1,0 +1,18 @@
+{
+    "name": "Durak.Client.Root",
+    "rootNamespace": "Durak.Client.Root",
+    "references": [
+        "Durak.Client.Infrastructure",
+        "Durak.Client.Core",
+        "Durak.Contracts"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

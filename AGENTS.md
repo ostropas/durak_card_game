@@ -1,0 +1,69 @@
+> Rules for every agent and tool in this repo (Claude Code, Codex, Cursor, anything else). Rules first, then `## Project Reference`, then `## Tool Bindings`.
+
+## Stack & Targets
+- Client: Unity 6 (`client/ProjectSettings/ProjectVersion.txt`), C#, IL2CPP, URP 2D. Android only, shipped as an APK. VContainer, R3, UniTask, Addressables, MVP, uGUI, Firebase SDK
+- Server: .NET 10, ASP.NET Core (REST + WebSocket), Microsoft Orleans, EF Core + PostgreSQL, Redis. Runs on GCP (GKE Autopilot); Firebase lives in the same GCP project
+- Shared: `Durak.Contracts` (netstandard2.1, MessagePack), referenced by the server and by Unity as a UPM package
+- The design is in `docs/ARCHITECTURE.md`. Read the section for a system before changing it, and update the doc in the same change when the design moves
+
+## Language
+- Everything committed is in English: code, comments, docs, ADRs, commit messages, PR descriptions
+
+## Workflow
+- When a request leaves a design choice open, ask once, listing the options and your pick, before creating or restructuring files
+- **After a feature, a refactor, a multi-file bug fix, a new or changed `LifetimeScope` registration, a change to `Durak.Contracts`, or any change to a grain, endpoint or persistence code, run the `code-review` agent before reporting the work as done** (`## Tool Bindings`). Show its findings to the user; never apply them unasked
+- Server: run `dotnet test` for the projects you touched. Client: no Unity builds or Editor test runs unless asked
+- Commit only when asked. Short commit messages; PR descriptions say what changed for the player first, internals after
+
+## Coding Style
+- Explicit access modifiers, `var`, early returns, no redundant `this.`. Unity objects are null-checked with `if (obj)`
+- Comments only for what code can't say: a quirk forced by an SDK, engine or platform; code that looks wrong but is deliberate; tool directives. Everything else goes into a name, a type, a smaller method, an assert or a test. XML doc comments only on public types of `Durak.Contracts`
+- KISS and SOLID: composition over inheritance, immutable data, no hidden shared state, constructor injection
+- Interfaces in their own files unless trivial or private
+- Model the domain: enums, state machines and lookup tables instead of parallel booleans
+
+## Client Rules
+- **DI scopes:** Root → MainMenu | Gameplay (`docs/ARCHITECTURE.md` §4.2). Register in the narrowest scope a service can live in. `MainMenu` and `Gameplay` never reference each other; the asmdefs enforce it, so never add that reference
+- A Root singleton never holds a reference to a child-scope object and never takes a callback from one. Child scopes subscribe to Root, not the other way round
+- **Subscriptions:** every R3 subscription ends in `.AddTo(IScopeLifetime)`, or in a shorter-lived `CompositeDisposable`/`DisposableBag` that is disposed when its panel or list item closes. SDK wrappers unsubscribe from static SDK events in `Dispose`
+- **R3:** declarative chains over imperative handlers. When a callback would capture, use the state overloads (`Subscribe(state, static (x, s) => ...)`, `Where(state, ...)`). Time-based code takes `TimeProvider`/`FrameProvider` so tests can fake it
+- **MVP:** the View is a `MonoBehaviour` with UI references that implements an interface and exposes input as `Observable<T>`. The Presenter is plain C#. Models expose `ReadOnlyReactiveProperty<T>`; only their owner (`MatchEventApplier`, a service) writes them
+- **Thin client:** no game rules on the client. What is playable comes from the server's `AvailableActions`. The client never decides an outcome, a reward or a balance
+- **Async:** UniTask with the scope's `CancellationToken`. No `async void`. `.Forget()` only at a fire-and-forget boundary, never to drop an error you should handle
+- Addressables go through `IAssetProvider`; a scope releases its handles when it is disposed
+- No allocations in hot paths (`Update`, `LateUpdate`, tight loops): no LINQ, closures, boxing, string interpolation or concatenation
+- Log through the injected `ILogger`, never `Debug.Log`. Caught `OperationCanceledException` is not logged
+
+## Server Rules
+- **Server-authoritative:** validate every client command (whose turn, card in hand, beats the attack). Never trust a value the client sends beyond its intent
+- **Hidden information:** a message to a player contains only that player's cards; opponents appear as card counts. Per-player data is built with `DurakGame.GetViewFor`, never by filtering a full state at the edge
+- `Durak.Domain` is pure: no I/O, no `DateTime.Now`, no `Random`. Inject `IRandomSource` and `TimeProvider`. The shuffle uses a cryptographic RNG and its seed is stored with the match
+- **Grains:** no blocking (`.Result`, `.Wait()`, `Thread.Sleep`), no long CPU work in a grain turn. Turn timers use grain timers; anything that must survive a restart uses reminders
+- **Idempotent side effects:** reward grants, purchases and match results reach the same end state when retried or re-run after a crash halfway through. Use the unique keys on `reward_grants` and the `Idempotency-Key` header
+- Coins, XP and rating change only through the `PlayerGrain` result path, inside one database transaction
+- Structured logging with message templates. No personal data beyond the player id
+
+## Contracts & Protocol
+- Shipped clients depend on `Durak.Contracts`. Changes are additive: MessagePack `[Key]` indices are append-only and never reused, and serialized enums are append-only
+- A breaking protocol change bumps `ProtocolVersion` and keeps the old handling until `min_client_version` has moved past it
+- Database schema changes go through an EF Core migration in the same change
+
+## Tests
+- A test must be able to fail. Before calling it done, name the production change that turns it red
+- Never assert a value nothing set (`default`, an unstubbed mock). Stub a distinguishable value and assert that
+- Tests build their own fixtures and assert what they supplied, not literals copied from config
+- If the subject reacts to change, change something after construction
+- Test through the public surface; no reflection on private members
+- Game rules: xUnit, plus FsCheck properties for invariants (36 cards in play, a defender can't beat with a lower card). Grains: Orleans `TestCluster`. Time: `FakeTimeProvider`, never real waits
+
+## Project Reference
+"Durak Online": a server-authoritative multiplayer Durak card game for Android, built as a portfolio project.
+- Monorepo (`docs/ARCHITECTURE.md` §3): `client/` (Unity project), `server/` (`Durak.slnx`), `shared/Durak.Contracts`, `docs/`. Anything marked *(planned)* in the §3 tree does not exist yet, including `docker-compose.yml`, `.github/workflows/`, `docs/adr/` and `docs/PROTOCOL.md`
+- `shared/Durak.Contracts/Runtime/**/*.cs` is compiled twice: by Unity as the local package `com.durak.contracts`, and by `server/src/Durak.Contracts/Durak.Contracts.csproj` (netstandard2.1, C# 9, no implicit usings or nullable context). Code there must compile under Unity's C# 9: block-scoped namespaces, no C# 10+ features. Records and `init` setters work through the `IsExternalInit` polyfill in the same folder
+- Server build settings are central: `server/Directory.Build.props` (warnings are errors), package versions in `server/Directory.Packages.props`. The SDK is pinned by `global.json` at the repo root. Build and test: `dotnet build server/Durak.slnx && dotnet test server/Durak.slnx`
+- Unity ignore rules live in `client/.gitignore`; the root `.gitignore` covers .NET and tooling
+- Default branch: `main`
+- Architecture decisions go in `docs/adr/NNNN-title.md`
+
+## Tool Bindings
+- Code review: Claude Code runs the `code-review` agent (`.claude/agents/code-review.md`) proactively, as `## Workflow` says; `/code-review` runs the same review. Other tools follow `.agents/skills/code-review/SKILL.md`, the canonical spec

@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.durak.contracts": {
+      "version": "file:../../shared/Durak.Contracts",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.unity.2d.animation": {
       "version": "17.0.4",
       "depth": 0,

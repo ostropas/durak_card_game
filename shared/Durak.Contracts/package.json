@@ -1,0 +1,7 @@
+{
+  "name": "com.durak.contracts",
+  "version": "0.1.0",
+  "displayName": "Durak Contracts",
+  "description": "Client-server protocol messages and DTOs shared by the Unity client and the .NET server.",
+  "unity": "6000.0"
+}
