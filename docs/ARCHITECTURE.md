@@ -7,9 +7,10 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, and EditMode tests for all of it.
-- **Server, built:** the solution skeleton. `Durak.Server` answers `/health`; the other projects are empty.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build and test). `Durak.Server` answers `/health`; the other projects are empty.
 - **Contracts, built:** `ProtocolVersion`.
-- **Not started:** the rules engine, protocol messages, client networking, the Gameplay scope, Firebase, persistence, cloud infrastructure, CI and the ADRs.
+- **Not started:** the rules engine, protocol messages, client networking, the Gameplay scope, Firebase, persistence, cloud infrastructure and client CI.
+- **ADRs, written:** 0001 and 0002 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, and the scope table in §4.2 lists planned registrations separately.
 
@@ -33,6 +34,8 @@ Key principles:
 3. **Hidden information stays on the server.** Each player receives only their own cards; opponents appear as card counts. There is nothing to cheat with.
 4. **One realtime channel.** One WebSocket connection per client carries gameplay, chat, notifications and presence. REST covers everything that isn't realtime (profile, progress, shop, tournament list).
 5. **Firebase and GCP are one project.** Authentication, push, analytics and server infrastructure live in a single Google Cloud project with shared IAM and no service-account keys in code.
+
+Principles 1–3 are recorded in [ADR 0001](adr/0001-server-authoritative.md).
 
 ---
 
@@ -129,7 +132,7 @@ Orleans handles all of this out of the box:
 - Any pod accepts a WebSocket connection; grain events reach the pod holding the player's socket through a grain observer (`IPlayerConnectionObserver`).
 - Locally it's one silo in one process; in GKE it's N pods. **The code doesn't change**, so the MVP never needs a rewrite.
 
-A simpler alternative: a single server instance with in-memory matches behind `IMatchRegistry` and Redis pub/sub as a backplane. Orleans is the stronger showcase.
+A simpler alternative: a single server instance with in-memory matches behind `IMatchRegistry` and Redis pub/sub as a backplane. Orleans is the stronger showcase. The decision and its alternatives are recorded in [ADR 0002](adr/0002-orleans.md).
 
 ---
 
@@ -188,13 +191,13 @@ durak/
 ├─ docs/
 │  ├─ ARCHITECTURE.md
 │  ├─ PROTOCOL.md                   # (planned)
-│  └─ adr/                          # (planned) 0001-server-authoritative.md, 0002-orleans.md, 0003-gke-vs-cloud-run.md, 0004-postgres-vs-firestore.md, ...
+│  └─ adr/                          # 0001-server-authoritative.md, 0002-orleans.md; (planned) 0003-gke-vs-cloud-run.md, 0004-postgres-vs-firestore.md, ...
 ├─ AGENTS.md                        # Rules for AI agents and the code-review spec entry point
 ├─ global.json                      # pins the .NET SDK for every dotnet command in the repo
 ├─ docker-compose.yml               # (planned) postgres, redis, firebase emulators, pubsub emulator
-└─ .github/workflows/               # (planned)
-   ├─ server.yml
-   └─ client.yml
+└─ .github/workflows/
+   ├─ server.yml                    # dotnet build + test; image, Terraform and deploy steps planned (§11)
+   └─ client.yml                    # (planned)
 ```
 
 **How the contracts are shared.** Unity imports everything inside a package folder, so `dotnet build` output (`bin/`, `obj/`) must never appear in `shared/`. The shared folder holds only sources, `package.json`, the asmdef and Unity's `.meta` files; the server's `Durak.Contracts.csproj` lives in `server/src/` and pulls the sources in with a `Compile Include` glob. It targets netstandard2.1 with C# 9 and no implicit usings, so anything that builds on the server also builds in Unity.
