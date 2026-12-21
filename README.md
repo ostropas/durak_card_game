@@ -1,5 +1,7 @@
 # Durak Online
 
+[![server](https://github.com/ostropas/durak_card_game/actions/workflows/server.yml/badge.svg)](https://github.com/ostropas/durak_card_game/actions/workflows/server.yml)
+
 Server-authoritative multiplayer Durak: a thin Unity client for Android, a .NET/Orleans backend on Google Cloud, Firebase, live-ops tournaments and chat.
 
 > Work in progress. The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
