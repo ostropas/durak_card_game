@@ -28,6 +28,7 @@ Areas that need extra care:
 - **Grains:** blocking calls, reentrancy assumptions, timers where a reminder is needed, state persisted before the transaction that justifies it
 - **Idempotency:** a grant, purchase or match result that double-applies when retried or re-run after a crash halfway through
 - **Contracts:** a reused or reordered MessagePack key, a reordered enum, a breaking change without a `ProtocolVersion` bump
+- **Speculative code:** an interface with none of the reasons `AGENTS.md` lists; handling for a state no caller reaches; an `Infrastructure`, `UI` or `Editor` type no feature uses
 
 ## Evidence
 A finding that only sounds right is worthless. For each one, find the input or state that reaches the problem.
@@ -56,6 +57,7 @@ Fixed severities:
 - Game rules on the client: **Major**
 - A blocking call inside a grain: **Major**
 - A registration in a wider scope than it needs: **Minor**
+- Speculative code: **Minor**, Consider. The fix is deletion, never more handling
 - A comment outside the AGENTS.md list in a changed method: **Minor**, one per file at most, naming what replaces it (a rename, an extracted method, an assert, a test). Never suggest adding a comment
 - A test that cannot fail, or one that asserts a value nothing set: **Major**. Naming, structure and coverage gaps: **Minor**
 

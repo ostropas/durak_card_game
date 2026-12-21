@@ -5,12 +5,15 @@
 - Server: .NET 10, ASP.NET Core (REST + WebSocket), Microsoft Orleans, EF Core + PostgreSQL, Redis. Runs on GCP (GKE Autopilot); Firebase lives in the same GCP project
 - Shared: `Durak.Contracts` (netstandard2.1, MessagePack), referenced by the server and by Unity as a UPM package
 - The design is in `docs/ARCHITECTURE.md`. Read the section for a system before changing it, and update the doc in the same change when the design moves
+- The doc records decisions, boundaries and data ownership. Behaviour a test already pins (timings, fallbacks, edge cases) stays out of it
 
 ## Language
 - Everything committed is in English: code, comments, docs, ADRs, commit messages, PR descriptions
 
 ## Workflow
 - When a request leaves a design choice open, ask once, listing the options and your pick, before creating or restructuring files
+- Build for the feature in the request. No service, option or failure path for a case no current feature reaches; list what you left out in the report
+- Before adding a type to `Infrastructure`, `UI` or `Editor`, name the MainMenu, Gameplay or server feature that needs it now
 - **After a feature, a refactor, a multi-file bug fix, a new or changed `LifetimeScope` registration, a change to `Durak.Contracts`, or any change to a grain, endpoint or persistence code, run the `code-review` agent before reporting the work as done** (`## Tool Bindings`). Show its findings to the user; never apply them unasked
 - Server: run `dotnet test` for the projects you touched. Client: no Unity builds or Editor test runs unless asked
 - Commit only when asked. Short commit messages; PR descriptions say what changed for the player first, internals after
@@ -19,6 +22,7 @@
 - Explicit access modifiers, `var`, early returns, no redundant `this.`. Unity objects are null-checked with `if (obj)`
 - Comments only for what code can't say: a quirk forced by an SDK, engine or platform; code that looks wrong but is deliberate; tool directives. Everything else goes into a name, a type, a smaller method, an assert or a test. XML doc comments only on public types of `Durak.Contracts`
 - KISS and SOLID: composition over inheritance, immutable data, no hidden shared state, constructor injection
+- An interface needs a reason: a second implementation, a test that fakes it, a narrower surface than its class (a read-only model), a dependency that points up the assembly graph, or a framework that requires it (grains). Otherwise register the concrete class
 - Interfaces in their own files unless trivial or private
 - Model the domain: enums, state machines and lookup tables instead of parallel booleans
 
@@ -26,8 +30,8 @@
 - **DI scopes:** Root → MainMenu | Gameplay (`docs/ARCHITECTURE.md` §4.2). Register in the narrowest scope a service can live in. `MainMenu` and `Gameplay` never reference each other; the asmdefs enforce it, so never add that reference
 - A Root singleton never holds a reference to a child-scope object and never takes a callback from one. Child scopes subscribe to Root, not the other way round
 - **Subscriptions:** every R3 subscription ends in `.AddTo(IScopeLifetime)`, or in a shorter-lived `CompositeDisposable`/`DisposableBag` that is disposed when its panel or list item closes. SDK wrappers unsubscribe from static SDK events in `Dispose`
-- **R3:** declarative chains over imperative handlers. When a callback would capture, use the state overloads (`Subscribe(state, static (x, s) => ...)`, `Where(state, ...)`). Time-based code takes `TimeProvider`/`FrameProvider` so tests can fake it
-- **MVP:** the View is a `MonoBehaviour` with UI references that implements an interface and exposes input as `Observable<T>`. The Presenter is plain C#. Models expose `ReadOnlyReactiveProperty<T>`; only their owner (`MatchEventApplier`, a service) writes them
+- **R3:** declarative chains over imperative handlers. When a callback would capture, use the state overloads (`Subscribe(state, static (x, s) => ...)`, `Where(state, ...)`). Abstract time, randomness or an engine API only when a test fakes it; time-based code under test takes `TimeProvider`/`FrameProvider`
+- **MVP:** the View is a `MonoBehaviour` with UI references that exposes input as `Observable<T>`. A screen or window view implements an interface when its presenter has behaviour worth a test. Widgets and leaf views are concrete. The Presenter is plain C#. Models expose `ReadOnlyReactiveProperty<T>`; only their owner (`MatchEventApplier`, a service) writes them
 - **Thin client:** no game rules on the client. What is playable comes from the server's `AvailableActions`. The client never decides an outcome, a reward or a balance
 - **Async:** UniTask with the scope's `CancellationToken`. No `async void`. `.Forget()` only at a fire-and-forget boundary, never to drop an error you should handle
 - Addressables go through `IAssetProvider`; a scope releases its handles when it is disposed. Root services whose loads don't follow a scope (Addressables initialization, scene loading, fonts, audio clips) call Addressables directly; `docs/ARCHITECTURE.md` §4.7 lists them
@@ -49,6 +53,7 @@
 - Database schema changes go through an EF Core migration in the same change
 
 ## Tests
+- Test game rules, protocol handling, state appliers, reconnect and anything that grants or spends. No tests for a widget that only forwards a value, for layout, or for an SDK wrapper
 - A test must be able to fail. Before calling it done, name the production change that turns it red
 - Never assert a value nothing set (`default`, an unstubbed mock). Stub a distinguishable value and assert that
 - Tests build their own fixtures and assert what they supplied, not literals copied from config
