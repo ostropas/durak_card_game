@@ -10,7 +10,7 @@
 
 | Layer | Technology |
 |---|---|
-| Client | Unity 6 (6000.7), C#, **VContainer**, **Addressables**, **UniTask**, **R3** (+ ObservableCollections, MessagePipe), **MVP**, uGUI, Firebase SDK (Auth, Crashlytics, Analytics, Remote Config, FCM) |
+| Client | Unity 6 (6000.7), C#, **VContainer**, **Addressables**, **UniTask**, **R3**, **MVP**, uGUI, Firebase SDK (Auth, Crashlytics, Analytics, Remote Config, FCM) |
 | Contracts | `Durak.Contracts` — netstandard2.1, shared by client and server (UPM package), MessagePack |
 | Server | .NET 10, ASP.NET Core (REST + WebSocket), **Microsoft Orleans** (matches, players, tournaments and chat rooms as actors), EF Core + PostgreSQL, Redis, OpenTelemetry |
 | Cloud | **Google Cloud**: GKE Autopilot (game server), Cloud Run (LiveOps console), Cloud SQL for PostgreSQL, Memorystore for Redis, Cloud Storage, Pub/Sub, BigQuery, Secret Manager, Cloud Logging / Trace / Monitoring; infrastructure as code with Terraform |
@@ -412,7 +412,7 @@ If switching accounts without a restart is ever needed, an intermediate `Session
 | `.NonLazy()` | `RegisterEntryPoint<T>()` or `builder.RegisterBuildCallback(...)` |
 | `Container.Instantiate<T>()` | `IObjectResolver.Resolve<T>()` / `Instantiate(prefab)` with injection |
 | `PlaceholderFactory` | `Func<TParam, T>` via `RegisterFactory` |
-| `MessageBroker` (UniRx) | **MessagePipe** (integrates with VContainer; subscriptions are scope-bound) |
+| `MessageBroker` (UniRx) | No global bus: a service exposes `Observable<T>` and consumers inject it; server messages are dispatched by `IMessageRouter` |
 
 For IL2CPP, the VContainer Source Generator is enabled: dependencies are wired by generated code instead of reflection.
 
@@ -439,7 +439,7 @@ stateDiagram-v2
 
 ### 4.4 MVP
 
-- **Model** — a read-only client-side projection of server state built on **R3**: `ReactiveProperty<T>` inside, `ReadOnlyReactiveProperty<T>` outside. Lists that change item by item (chat, leaderboard) use `ObservableList<T>` from ObservableCollections. The match model is written only by `MatchEventApplier`, which applies server events.
+- **Model** — a read-only client-side projection of server state built on **R3**: `ReactiveProperty<T>` inside, `ReadOnlyReactiveProperty<T>` outside. Lists are `ReadOnlyReactiveProperty<IReadOnlyList<T>>`, replaced as a whole; an append-heavy list such as chat also exposes an `Observable<T>` of added items, so the view adds one row instead of rebuilding. The match model is written only by `MatchEventApplier`, which applies server events.
 - **View** — a "dumb" `MonoBehaviour`: UI references, animations, input as `Observable<T>`. It implements an interface (`IHandView`), so the presenter is testable without Unity.
 - **Presenter** — plain C#, created by VContainer. It subscribes to the Model and the View, sends intents to `IMatchService`, and puts subscriptions into its scope's `IScopeLifetime`.
 - A pair registers in one line: `builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand)`, which wraps `RegisterComponent(view).As<TViewInterface>()` and `RegisterEntryPoint<TPresenter>()`.
@@ -507,13 +507,13 @@ public sealed class HandPresenter : IStartable
 |---|---|
 | `IObservable<T>` | `Observable<T>` (abstract class) |
 | `IReadOnlyReactiveProperty<T>` | `ReadOnlyReactiveProperty<T>`; the value is `CurrentValue` |
-| `ReactiveCollection<T>` | `ObservableList<T>` from ObservableCollections (+ ObservableCollections.R3) |
+| `ReactiveCollection<T>` | `ReactiveProperty<IReadOnlyList<T>>`, plus an `Observable<T>` of added items where the list grows one item at a time |
 | `SubscribeWithState(state, ...)` | `Subscribe(state, static (x, s) => ...)`; `Where` and `Select` have state overloads too |
-| `MessageBroker` | MessagePipe |
+| `MessageBroker` | `Observable<T>` on the service that owns the event |
 | An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
 | `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
 
-**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`) and R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`). The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies, and later ObservableCollections and MessagePipe. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
+**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`) and R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`). The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
