@@ -63,7 +63,7 @@
 
 ## Project Reference
 "Durak Online": a server-authoritative multiplayer Durak card game for Android, built as a portfolio project.
-- Monorepo (`docs/ARCHITECTURE.md` §3): `client/` (Unity project), `server/` (`Durak.slnx`), `shared/Durak.Contracts`, `docs/`. Anything marked *(planned)* in the §3 tree does not exist yet, including `docker-compose.yml`, `.github/workflows/`, `docs/adr/` and `docs/PROTOCOL.md`
+- Monorepo (`docs/ARCHITECTURE.md` §3): `client/` (Unity project), `server/` (`Durak.slnx`), `shared/Durak.Contracts`, `docs/`. Anything marked *(planned)* in the §3 tree does not exist yet, including `docker-compose.yml`, `.github/workflows/client.yml` and `docs/PROTOCOL.md`
 - `shared/Durak.Contracts/Runtime/**/*.cs` is compiled twice: by Unity as the local package `com.durak.contracts`, and by `server/src/Durak.Contracts/Durak.Contracts.csproj` (netstandard2.1, C# 9, no implicit usings or nullable context). Code there must compile under Unity's C# 9: block-scoped namespaces, no C# 10+ features. Records and `init` setters work through the `IsExternalInit` polyfill in the same folder
 - Server build settings are central: `server/Directory.Build.props` (warnings are errors), package versions in `server/Directory.Packages.props`. The SDK is pinned by `global.json` at the repo root. Build and test: `dotnet build server/Durak.slnx && dotnet test server/Durak.slnx`
 - Unity ignore rules live in `client/.gitignore`; the root `.gitignore` covers .NET and tooling
