@@ -12,7 +12,10 @@
         "Durak.Contracts",
         "VContainer",
         "UniTask",
-        "R3.Unity"
+        "R3.Unity",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
+        "UniTask.Addressables"
     ],
     "includePlatforms": [
         "Editor"

@@ -13,7 +13,7 @@
 | Client | Unity 6 (6000.7), C#, **VContainer**, **Addressables**, **UniTask**, **R3** (+ ObservableCollections, MessagePipe), **MVP**, uGUI, Firebase SDK (Auth, Crashlytics, Analytics, Remote Config, FCM) |
 | Contracts | `Durak.Contracts` — netstandard2.1, shared by client and server (UPM package), MessagePack |
 | Server | .NET 10, ASP.NET Core (REST + WebSocket), **Microsoft Orleans** (matches, players, tournaments and chat rooms as actors), EF Core + PostgreSQL, Redis, OpenTelemetry |
-| Cloud | **Google Cloud**: GKE Autopilot (game server), Cloud Run (LiveOps console), Cloud SQL for PostgreSQL, Memorystore for Redis, Cloud Storage + Cloud CDN, Pub/Sub, BigQuery, Secret Manager, Cloud Logging / Trace / Monitoring; infrastructure as code with Terraform |
+| Cloud | **Google Cloud**: GKE Autopilot (game server), Cloud Run (LiveOps console), Cloud SQL for PostgreSQL, Memorystore for Redis, Cloud Storage, Pub/Sub, BigQuery, Secret Manager, Cloud Logging / Trace / Monitoring; infrastructure as code with Terraform |
 | Firebase | The same GCP project: Auth, Crashlytics, Analytics (+ BigQuery export), Remote Config, Cloud Messaging |
 | CI/CD | GitHub Actions + Workload Identity Federation: `dotnet test` → image in Artifact Registry → Helm deploy to GKE; GameCI → Unity tests → APK in GitHub Releases |
 
@@ -38,7 +38,7 @@ Durak is a skill game: the outcome depends on decisions, which makes it a good f
 | Dependency injection | VContainer with Root / MainMenu / Gameplay scopes; presenters are plain C# classes with constructor injection |
 | Testing, CI | xUnit and FsCheck on the server, Unity Test Framework on the client, GitHub Actions; CI and coverage badges in the README |
 | **Server-side game logic** | The whole rules engine runs on the server, one Orleans grain per match |
-| **GCP** | GKE Autopilot, Cloud SQL, Memorystore, Cloud Storage/CDN, Pub/Sub, BigQuery, Terraform, Workload Identity |
+| **GCP** | GKE Autopilot, Cloud SQL, Memorystore, Cloud Storage, Pub/Sub, BigQuery, Terraform, Workload Identity |
 | **Firebase** | Auth (the server verifies ID tokens), Crashlytics, Analytics → BigQuery, Remote Config, FCM via the Firebase Admin SDK |
 | Live ops, release management | Tournaments, scheduled events, Remote Config, feature flags, protocol-version force update, semantic versions and a changelog, a LiveOps console |
 | Game AI | Server-side Durak bots (lobby fill, replacing a player who left): heuristic → Monte Carlo (ISMCTS) |
@@ -76,14 +76,13 @@ flowchart LR
 
     subgraph GCP["Google Cloud project (= Firebase project)"]
         LB["External Application LB<br/>(Gateway API, TLS, WS timeout 1h)"]
-        CDN["Cloud CDN"]
         subgraph GKE["GKE Autopilot"]
             GW["Durak.Server pods<br/>ASP.NET Core: REST + /ws<br/>+ Orleans silo"]
         end
         CR["Cloud Run<br/>LiveOps Console (Blazor)<br/>behind IAP"]
         SQL[(Cloud SQL<br/>PostgreSQL)]
         RD[(Memorystore<br/>Redis)]
-        GCS[(Cloud Storage<br/>Addressables, replays)]
+        GCS[(Cloud Storage<br/>match replays)]
         PS[[Pub/Sub]]
         BQ[(BigQuery)]
         SM[Secret Manager]
@@ -99,7 +98,6 @@ flowchart LR
     RT -- "wss:// (MessagePack)" --> LB
     API -- "https:// (JSON)" --> LB
     LB --> GW
-    AD -- "https:// catalog + bundles" --> CDN --> GCS
     FB --> FA & FC & RC
     GW -- "verify ID token" --> FA
     GW -- "push (Admin SDK)" --> FCM
@@ -140,7 +138,7 @@ durak/
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
 │  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
-│  │  │  ├─ Addressables/           # (planned) Remote: card skins, tables, event themes
+│  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
 │  │  │  └─ Scenes/                 # (planned) Boot, MainMenu, Gameplay
 │  ├─ Packages/manifest.json        # "com.durak.contracts": "file:../../shared/Durak.Contracts"
 │  └─ .gitignore                    # Unity ignore rules, anchored to client/
@@ -206,6 +204,7 @@ Durak.Client.Gameplay ─┘
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
 - Anything both scopes need lives in `Root` or below.
 - Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container.
+- Addressables (`Unity.Addressables`, `Unity.ResourceManager`, `UniTask.Addressables`) are referenced only by `Infrastructure`, which implements `IAssetProvider`. Scope assemblies load assets through that interface, so a raw `Addressables.LoadAssetAsync` outside `Infrastructure` doesn't compile.
 
 ### 4.2 DI Scopes (VContainer)
 
@@ -423,8 +422,7 @@ For IL2CPP, the VContainer Source Generator is enabled: dependencies are wired b
 stateDiagram-v2
     [*] --> Boot
     Boot --> Auth: Firebase init, Remote Config fetch
-    Auth --> ContentUpdate: ID token received
-    ContentUpdate --> Connect: Addressables catalog updated
+    Auth --> Connect: ID token received
     Connect --> MainMenu: WebSocket Hello/Welcome
     Connect --> Gameplay: Welcome.ActiveMatch (reconnect to a running match)
     MainMenu --> Matchmaking: QueueJoin
@@ -437,7 +435,7 @@ stateDiagram-v2
     MainMenu --> Boot: account switch (soft restart)
 ```
 
-`Boot`, `Auth`, `ContentUpdate` and `Connect` run in Root (`AppBootstrapper`). `MainMenu` and `Gameplay` are separate child scopes.
+`Boot`, `Auth` and `Connect` run in Root (`AppBootstrapper`). `MainMenu` and `Gameplay` are separate child scopes.
 
 ### 4.4 MVP
 
@@ -515,7 +513,7 @@ public sealed class HandPresenter : IStartable
 | An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
 | `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
 
-**Installation.** Everything comes through the Unity Package Manager; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`) and R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`). The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies, and later ObservableCollections and MessagePipe. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
+**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`) and R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`). The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies, and later ObservableCollections and MessagePipe. No NuGetForUnity, no DLLs committed under `Assets/`, and versions are pinned in `packages-lock.json`.
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
@@ -546,17 +544,20 @@ MatchService / ChatService / NotificationService
 
 ### 4.7 Addressables
 
-| Group | Type | Contents |
-|---|---|---|
-| `Local_Boot` | Local | Splash, loading screen, fonts |
-| `Local_Core` | Local | Base deck, base table, UI atlases |
-| `Remote_Cosmetics` | Remote | Card backs, tables, avatars |
-| `Remote_Events` | Remote | Themed live-ops event bundles (label `event_<id>`) |
+Every group uses the **Content Directory** schema, not the AssetBundle-based *Content Packing & Loading* schema. Content directories are Unity 6's newer content format: Addressables mounts a directory on first use (`ContentLoadManager.RegisterContentDirectory`) and keeps the mount until it shuts down. Assets and scenes load from it without the AssetBundle layer. The runtime path is compiled under `ENABLE_CONTENT_DIRECTORIES`.
 
-- Remote content: a Cloud Storage bucket behind Cloud CDN (a backend bucket on the same load balancer). CI builds the content and runs `gcloud storage rsync`.
-- Paths are versioned per build (`/addressables/<build>/[BuildTarget]`), so the CDN cache never needs invalidation.
-- On start: `CheckForCatalogUpdates` → `UpdateCatalogs`, then `GetDownloadSizeAsync` and a progress bar.
-- A new event (e.g. a "New Year tournament") ships **without a new APK**: Remote Config enables the event, and Addressables download the theme.
+Content directories don't support remote loading or a CDN, so **all content ships inside the APK**. The game doesn't need downloadable content yet: the asset set is small and a new APK is cheap for a sideloaded portfolio build. Addressables still earns its place: loading by address and label, reference counting, and per-scope release.
+
+| Group | Contents |
+|---|---|
+| `Boot` | Splash, loading screen, fonts |
+| `Core` | Base deck, base table, UI atlases |
+| `Cosmetics` | Card backs, tables, avatars |
+| `Events` | Themed live-ops event content (label `event_<id>`) |
+
+- A themed event ships in the APK ahead of time and stays hidden until Remote Config switches it on. Content for an event nobody planned needs a new APK.
+- There is no catalog update on start and no download step.
+- If downloadable content becomes necessary, it needs AssetBundle-based remote groups served from Cloud Storage behind Cloud CDN. That is a new decision and gets its own ADR. Code above `IAssetProvider` doesn't change: it loads by address or label either way.
 - Assets are accessed only through `IAssetProvider`, with reference counting and `Release` when the scope closes.
 
 ### 4.8 Firebase on the Client
@@ -803,7 +804,7 @@ Moderation: rate limit in `PlayerGrain`, word filter, `Report`, mute or ban from
 
 - **Remote Config (Firebase):** client flags, `min_client_version`, texts, the active theme id. A/B tests through Firebase A/B Testing on top of Remote Config.
 - **Server config:** reward balance, tournament schedule, matchmaking parameters. Stored in the database, edited in the LiveOps console, applied without a restart (`IOptionsMonitor` / config change event).
-- **Content:** the event theme in Addressables (`Remote_Events`), switched on by a flag.
+- **Content:** the event theme ships in the APK in the Addressables `Events` group and is switched on by a Remote Config flag.
 
 ### 8.4 Analytics
 
@@ -842,11 +843,11 @@ This comparison is recorded as ADR `0003-gke-vs-cloud-run.md`.
 | Resource | Purpose | Cost notes |
 |---|---|---|
 | GKE Autopilot | `Durak.Server` (2+ pods, HPA on CPU and connection count, PodDisruptionBudget) | The cluster management fee is covered by the GKE free tier (one Autopilot or zonal cluster per billing account); you pay for pod requests |
-| External Application LB (Gateway API) | TLS, routing for `/v1/*` and `/ws`, Cloud CDN for Addressables | `GCPBackendPolicy.timeoutSec: 3600` — **otherwise WebSockets drop after 30 s** |
+| External Application LB (Gateway API) | TLS, routing for `/v1/*` and `/ws` | `GCPBackendPolicy.timeoutSec: 3600` — **otherwise WebSockets drop after 30 s** |
 | Artifact Registry | Docker images | Negligible |
 | Cloud SQL for PostgreSQL | Players, matches, tournaments + Orleans (membership, state, reminders) | `db-f1-micro` / `db-g1-small` for a portfolio; connection through the Cloud SQL Auth Proxy sidecar + IAM auth |
 | Memorystore for Redis | Leaderboards, chat history | ~$35/month for the smallest instance. For a portfolio, Redis can run in the cluster (StatefulSet), with Memorystore in Terraform behind a flag |
-| Cloud Storage | Addressables, match replays | Negligible |
+| Cloud Storage | Match replays | Negligible |
 | Pub/Sub + BigQuery | Game events → analytics | Within the free tier at portfolio volumes |
 | Secret Manager | The few secrets that remain | Most access goes through IAM, with no secrets |
 | Cloud Logging / Trace / Monitoring | Logs, traces, metrics | The free tier covers portfolio volumes |
@@ -883,7 +884,7 @@ The load test result (chart + configuration) goes in the README, along with proo
 `dotnet build` → `dotnet test` (+ coverage) → GCP auth via `google-github-actions/auth` with **Workload Identity Federation** (no keys) → Docker build → push to Artifact Registry → `terraform plan` (on PRs) / `apply` (on main) → `helm upgrade` to GKE → smoke test on `/health`.
 
 **`client.yml`**:
-GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → Addressables content build → `gcloud storage rsync` to the bucket → APK as an artifact and in **GitHub Releases** on a `v*` tag.
+GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → APK (the Addressables content build runs as part of the player build) as an artifact and in **GitHub Releases** on a `v*` tag.
 
 **Release management (even for an APK):**
 - SemVer, `CHANGELOG.md`, tags.
@@ -923,9 +924,9 @@ GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, I
 | **M1. Domain + Bots** | Rules engine with tests, EasyBot, a console bot-vs-bot runner | Pure C#, testing, AI |
 | **M2. Realtime match** | 1v1 over WebSocket locally: single-silo Orleans, MVP client, animations, reconnect | **Server-side game logic** |
 | **M3. Accounts & Progress** | Firebase Auth, profile, wallet, rating, rewards, PostgreSQL | Progress sync, **Firebase** |
-| **M4. Cloud** | Terraform, GKE Autopilot, Cloud SQL, Gateway + CDN, Workload Identity, OpenTelemetry, remote Addressables | **GCP**, DevOps |
+| **M4. Cloud** | Terraform, GKE Autopilot, Cloud SQL, Gateway, Workload Identity, OpenTelemetry | **GCP**, DevOps |
 | **M5. Social** | Chat, presence, quick phrases, moderation | Social features |
-| **M6. Live ops** | Arena tournaments, leaderboards, FCM push, Remote Config, a themed event via Addressables, Pub/Sub → BigQuery, LiveOps console | **Live operations** |
+| **M6. Live ops** | Arena tournaments, leaderboards, FCM push, Remote Config, a themed event (Addressables content in the APK, switched on by Remote Config), Pub/Sub → BigQuery, LiveOps console | **Live operations** |
 | **M7. Polish & Showcase** | 2–6 players, transfer mode, HardBot (ISMCTS), replay viewer, load test, README, a 60–90 s video | UI/UX, tools, performance |
 
 ---
