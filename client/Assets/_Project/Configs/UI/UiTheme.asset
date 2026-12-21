@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b07be933caa543dd8bd9148b982b4d0, type: 3}
+  m_Name: UiTheme
+  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Theme.UiTheme
+  _colors:
+  - _token: 0
+    _color: {r: 1, g: 1, b: 1, a: 1}
+  - _token: 1
+    _color: {r: 0.9019608, g: 0.9372549, b: 0.92941177, a: 1}
+  - _token: 2
+    _color: {r: 0.6627451, g: 0.7411765, b: 0.7254902, a: 1}
+  - _token: 3
+    _color: {r: 0.9490196, g: 0.7882353, b: 0.41568628, a: 1}
+  - _token: 4
+    _color: {r: 0.7882353, g: 0.63529414, b: 0.30980393, a: 0.35}
+  - _token: 5
+    _color: {r: 0.047058824, g: 0.105882354, b: 0.101960786, a: 1}
+  - _token: 6
+    _color: {r: 0.08235294, g: 0.16862746, b: 0.16078432, a: 1}
+  - _token: 7
+    _color: {r: 0.12156863, g: 0.23921569, b: 0.22745098, a: 1}
+  - _token: 8
+    _color: {r: 0.8, g: 0.12156863, b: 0.15686275, a: 1}
+  - _token: 9
+    _color: {r: 0.13725491, g: 0.101960786, b: 0.047058824, a: 1}
+  - _token: 10
+    _color: {r: 0.105882354, g: 0.11372549, b: 0.14117648, a: 1}

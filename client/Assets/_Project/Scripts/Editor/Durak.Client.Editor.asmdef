@@ -1,0 +1,19 @@
+{
+    "name": "Durak.Client.Editor",
+    "rootNamespace": "Durak.Client.Editor",
+    "references": [
+        "Durak.Client.UI",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

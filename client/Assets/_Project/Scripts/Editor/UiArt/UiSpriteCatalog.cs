@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Durak.Client.Editor.UiArt
+{
+    internal static class UiSpriteCatalog
+    {
+        private const float Line = 3f;
+
+        public static IReadOnlyList<ShapeStyle> Create() => new[]
+        {
+            new ShapeStyle("panel", 128, 128, 39f,
+                Vertical((0f, "#152b29"), (1f, "#0c1b1a")),
+                border: Hex.Parse("#c9a24f", 0.35f), borderWidth: Line,
+                highlight: Hex.Parse("#ffffff", 0.08f), highlightWidth: Line,
+                shadow: Hex.Parse("#050d0c"), shadowOffset: 8, slice: 42),
+            new ShapeStyle("panel_large", 160, 160, 50f,
+                Vertical((0f, "#152b29"), (1f, "#0c1b1a")),
+                border: Hex.Parse("#c9a24f", 0.35f), borderWidth: Line,
+                highlight: Hex.Parse("#ffffff", 0.08f), highlightWidth: Line,
+                shadow: Hex.Parse("#050d0c"), shadowOffset: 8, slice: 54),
+            new ShapeStyle("panel_inset", 128, 128, 39f,
+                Solid("#0a1716"),
+                border: Hex.Parse("#ffffff", 0.07f), borderWidth: Line, slice: 42),
+            new ShapeStyle("button_primary", 160, 160, 39f,
+                Vertical((0f, "#f1cf7c"), (0.55f, "#d9a945"), (1f, "#c48f2c")),
+                border: Hex.Parse("#7a5516"), borderWidth: Line,
+                highlight: Hex.Parse("#fff3cf"), highlightWidth: Line,
+                shadow: Hex.Parse("#5c3f0f"), shadowOffset: 8, slice: 44),
+            new ShapeStyle("button_secondary", 112, 112, 56f,
+                Solid("#0c1b1a"),
+                border: Hex.Parse("#c9a24f", 0.35f), borderWidth: Line, slice: 55),
+            new ShapeStyle("button_round", 128, 128, 64f,
+                Vertical((0f, "#1b3532"), (1f, "#0c1b1a")),
+                border: Hex.Parse("#c9a24f", 0.35f), borderWidth: Line),
+            new ShapeStyle("button_square_gold", 105, 105, 28f,
+                Vertical((0f, "#f1cf7c"), (1f, "#c9962e")),
+                border: Hex.Parse("#7a5516"), borderWidth: Line,
+                highlight: Hex.Parse("#fff3cf"), highlightWidth: Line, slice: 32),
+            new ShapeStyle("badge", 62, 62, 31f,
+                Solid("#cc1f28"),
+                border: Hex.Parse("#ffffff"), borderWidth: 6f, slice: 30),
+            new ShapeStyle("tab_active", 96, 96, 33f,
+                Solid("#1f3d3a"),
+                border: Hex.Parse("#c9a24f", 0.6f), borderWidth: Line, slice: 36),
+            new ShapeStyle("tab_bar", 16, 64, 0f,
+                Vertical((0f, "#152b29"), (1f, "#0a1716")),
+                highlight: Hex.Parse("#c9a24f", 0.5f), highlightWidth: Line, slice: 6),
+            new ShapeStyle("avatar_frame", 155, 155, 33f,
+                Vertical((0f, "#24423f"), (1f, "#152b29")),
+                border: Hex.Parse("#f2c96a"), borderWidth: 6f,
+                shadow: Hex.Parse("#050d0c"), shadowOffset: 8),
+            new ShapeStyle("progress_track", 28, 28, 14f,
+                Solid("#071211"),
+                border: Hex.Parse("#2c4441"), borderWidth: Line, slice: 13),
+            new ShapeStyle("progress_fill", 28, 28, 14f,
+                Vertical((0f, "#f2c96a"), (1f, "#c9962e")), slice: 13),
+            new ShapeStyle("slider_track", 22, 22, 11f,
+                Solid("#2a3f3c"), slice: 10),
+            new ShapeStyle("slider_fill", 22, 22, 11f,
+                Solid("#f2c96a"), slice: 10),
+            new ShapeStyle("slider_thumb", 78, 78, 39f,
+                Vertical((0f, "#f1cf7c"), (1f, "#c48f2c")),
+                border: Hex.Parse("#7a5516"), borderWidth: Line,
+                highlight: Hex.Parse("#fff3cf"), highlightWidth: Line,
+                shadow: Hex.Parse("#000000", 0.5f), shadowOffset: 4, shadowBlur: 6),
+            new ShapeStyle("switch_off", 155, 89, 44.5f,
+                Solid("#2a3f3c"),
+                border: Hex.Parse("#ffffff", 0.12f), borderWidth: Line, slice: 44),
+            new ShapeStyle("switch_on", 155, 89, 44.5f,
+                Vertical((0f, "#e6bd62"), (1f, "#c48f2c")),
+                border: Hex.Parse("#7a5516"), borderWidth: Line, slice: 44),
+            new ShapeStyle("switch_knob", 66, 66, 33f,
+                Solid("#ffffff"),
+                shadow: Hex.Parse("#000000", 0.5f), shadowOffset: 3, shadowBlur: 4),
+            new ShapeStyle("card", 249, 349, 25f,
+                Vertical((0f, "#ffffff"), (1f, "#eef0f3")),
+                border: Hex.Parse("#c9ced8"), borderWidth: Line, slice: 30),
+            new ShapeStyle("soft_shadow", 96, 96, 25f,
+                Solid("#000000", 0f),
+                shadow: Hex.Parse("#000000", 0.45f), shadowBlur: 24, slice: 30),
+            new ShapeStyle("coin", 78, 78, 39f,
+                new RadialFill(ColorRamp.Of((0f, "#fff1a8"), (0.45f, "#f5c33b"), (1f, "#c98a12")), new Vector2(0.35f, 0.3f), new Vector2(0.95f, 0.95f)),
+                shadow: Hex.Parse("#7a4d06"), shadowOffset: 6),
+            new ShapeStyle("felt_line", 300, 300, 148f,
+                Solid("#000000", 0f),
+                border: Hex.Parse("#f2c96a", 0.2f), borderWidth: 2f, slice: 150),
+            new ShapeStyle("pill", 64, 64, 32f, Solid("#ffffff"), slice: 31),
+            new ShapeStyle("rounded", 64, 64, 24f, Solid("#ffffff"), slice: 26),
+            new ShapeStyle("circle", 128, 128, 64f, Solid("#ffffff")),
+        };
+
+        private static IShapeFill Vertical(params (float Position, string Hex)[] stops) => new VerticalFill(ColorRamp.Of(stops));
+
+        private static IShapeFill Solid(string hex, float alpha = 1f) => new VerticalFill(ColorRamp.Solid(Hex.Parse(hex, alpha)));
+    }
+}

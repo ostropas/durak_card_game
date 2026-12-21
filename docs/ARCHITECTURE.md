@@ -133,13 +133,16 @@ durak/
 │  │  ├─ _Project/
 │  │  │  ├─ Scripts/                # one asmdef per folder
 │  │  │  │  ├─ Core/                # IScopeLifetime, MVP base types, cross-scope types (MatchEntry), utilities
-│  │  │  │  ├─ Infrastructure/      # Network (WS/REST), Firebase, Addressables, SceneFlow
-│  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data, shared UI
+│  │  │  │  ├─ Infrastructure/      # Network (WS/REST), Firebase, Addressables, SceneFlow, scope and MVP registration
+│  │  │  │  ├─ UI/                  # Shared uGUI: widgets, windows, SafeAreaFitter, UiTheme
+│  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
 │  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
+│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art)
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
-│  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes)
+│  │  │  ├─ Art/UI/                 # Generated sprites, felt textures and icon PNGs, the UI_Common sprite atlas
+│  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), UI/UiTheme
 │  │  │  ├─ Prefabs/                # LoadingScreen overlay
 │  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu (Addressable); Gameplay planned
 │  ├─ Packages/manifest.json        # "com.durak.contracts": "file:../../shared/Durak.Contracts"
@@ -199,12 +202,14 @@ Each folder under `Scripts/` is its own **Assembly Definition**. The assemblies 
 
 ```
 Durak.Client.MainMenu ─┐
-                       ├─► Durak.Client.Root ─► Durak.Client.Infrastructure ─► Durak.Client.Core ─► Durak.Contracts
+                       ├─► Durak.Client.Root ─► Durak.Client.UI ─► Durak.Client.Infrastructure ─► Durak.Client.Core ─► Durak.Contracts
 Durak.Client.Gameplay ─┘
 ```
 
+Each assembly also references everything below it directly. `Durak.Client.Editor` is Editor-only and holds tools, such as the UI art generator (§4.9).
+
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
-- Anything both scopes need lives in `Root` or below.
+- Anything both scopes need lives in `Root` or below. Shared UI (widgets, the window service, safe area, theme) lives in `UI`. `UI`, `MainMenu` and `Gameplay` reference uGUI and TextMeshPro: a feature view holds its own `Image` and `TMP_Text` fields next to shared widgets.
 - Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container.
 - Addressables (`Unity.Addressables`, `Unity.ResourceManager`, `UniTask.Addressables`) are referenced only by `Infrastructure`, which implements `IAssetProvider`. Scope assemblies load assets through that interface, so a raw `Addressables.LoadAssetAsync` outside `Infrastructure` doesn't compile.
 
@@ -227,9 +232,9 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `ISceneFlow`, `IAppRestarter`, `IAssetProvider`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IPopupService`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel`. Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
-| **MainMenu** | While the menu is open | `LobbyPresenter`, `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `SettingsPresenter`, `RewardsPopupPresenter` |
-| **Gameplay** | One match | `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `ISceneFlow`, `IAppRestarter`, `IAssetProvider`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel`. Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **MainMenu** | While the menu is open | `IWindowService`, `LobbyPresenter`, `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `SettingsPresenter`, `RewardsPopupPresenter` |
+| **Gameplay** | One match | `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
 
 `MatchEntry` is declared in `Durak.Client.Core`: `ISceneFlow` (Infrastructure) and `MatchmakingService` (MainMenu) both need the type, and only the Gameplay scope registers an instance. Any type handed from one child scope to another follows the same pattern.
 
@@ -258,6 +263,7 @@ public static class RootInstaller
     public static void InstallRoot(this IContainerBuilder builder, LifetimeScope root, SceneCatalog scenes, LoadingScreen loadingScreen)
     {
         builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
+        builder.RegisterScopeLifetime();
 
         builder.RegisterComponentInNewPrefab(loadingScreen, Lifetime.Singleton)
             .UnderTransform(root.transform)
@@ -283,6 +289,14 @@ public abstract class SceneLifetimeScope : LifetimeScope
         autoRun = false;
         base.Awake();
     }
+
+    protected sealed override void Configure(IContainerBuilder builder)
+    {
+        builder.RegisterScopeLifetime();
+        ConfigureScene(builder);
+    }
+
+    protected abstract void ConfigureScene(IContainerBuilder builder);
 }
 
 public sealed class SceneFlow : ISceneFlow
@@ -324,9 +338,8 @@ public sealed class GameplayLifetimeScope : SceneLifetimeScope
     [SerializeField] private HandView _hand;
     [SerializeField] private TableView _table;
 
-    protected override void Configure(IContainerBuilder builder)
+    protected override void ConfigureScene(IContainerBuilder builder)
     {
-        builder.RegisterScopeLifetime();
         builder.RegisterScopedAssets();
 
         builder.Register<MatchModel>(Lifetime.Singleton);
@@ -369,33 +382,50 @@ public interface IScopeLifetime
 
 public sealed class ScopeLifetime : IScopeLifetime, IDisposable
 {
-    private readonly CancellationTokenSource _cts = new();
+    private readonly CancellationTokenSource _cancellation = new();
     private readonly CompositeDisposable _disposables = new();
 
-    public CancellationToken Token => _cts.Token;
+    public CancellationToken Token { get; }
+
+    public ScopeLifetime()
+    {
+        // Read once: the source is cancelled but never disposed, so a late reader still gets a cancelled token.
+        Token = _cancellation.Token;
+    }
 
     public void Add(IDisposable disposable) => _disposables.Add(disposable);
 
     public void Dispose()
     {
-        _cts.Cancel();
-        _cts.Dispose();
-        _disposables.Dispose();
+        try
+        {
+            _cancellation.Cancel();
+        }
+        finally
+        {
+            _disposables.Dispose();
+        }
     }
 }
 
 public static class ScopeLifetimeExtensions
 {
-    public static void RegisterScopeLifetime(this IContainerBuilder builder) =>
-        builder.Register<ScopeLifetime>(Lifetime.Singleton).As<IScopeLifetime>();
-
     public static T AddTo<T>(this T disposable, IScopeLifetime lifetime) where T : IDisposable
     {
         lifetime.Add(disposable);
         return disposable;
     }
 }
+
+// Durak.Client.Infrastructure.Scopes: Core doesn't reference the container.
+public static class ScopeLifetimeRegistration
+{
+    public static void RegisterScopeLifetime(this IContainerBuilder builder) =>
+        builder.Register<ScopeLifetime>(Lifetime.Singleton).As<IScopeLifetime>();
+}
 ```
+
+Root registers its lifetime in `InstallRoot`; `SceneLifetimeScope` registers one before calling the subclass's `ConfigureScene`, so no child scope can forget it. Anything added after `Dispose` is disposed at once, so a subscription made while the scope is closing doesn't leak. A token callback that throws during `Cancel` doesn't stop the subscriptions from being disposed.
 
 Subscriptions that end before their scope (a popup, a list item) live on their own `CompositeDisposable` or `DisposableBag`, disposed when the element closes.
 
@@ -466,7 +496,7 @@ stateDiagram-v2
 - **Model** — a read-only client-side projection of server state built on **R3**: `ReactiveProperty<T>` inside, `ReadOnlyReactiveProperty<T>` outside. Lists are `ReadOnlyReactiveProperty<IReadOnlyList<T>>`, replaced as a whole; an append-heavy list such as chat also exposes an `Observable<T>` of added items, so the view adds one row instead of rebuilding. The match model is written only by `MatchEventApplier`, which applies server events.
 - **View** — a "dumb" `MonoBehaviour`: UI references, animations, input as `Observable<T>`. It implements an interface (`IHandView`), so the presenter is testable without Unity.
 - **Presenter** — plain C#, created by VContainer. It subscribes to the Model and the View, sends intents to `IMatchService`, and puts subscriptions into its scope's `IScopeLifetime`.
-- A pair registers in one line: `builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand)`, which wraps `RegisterComponent(view).As<TViewInterface>()` and `RegisterEntryPoint<TPresenter>()`.
+- A pair registers in one line: `builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand)` (`Durak.Client.Infrastructure.Mvp`), which wraps `RegisterComponent(view).As<TViewInterface>()` and `RegisterEntryPoint<TPresenter>()`.
 
 ```csharp
 public sealed class MatchModel : IDisposable
@@ -580,6 +610,7 @@ Content directories don't support remote loading or a CDN, so **all content ship
 | `Cosmetics` *(planned)* | Card backs, tables, avatars |
 | `Events` *(planned)* | Themed live-ops event content (label `event_<id>`) |
 
+- The `UI_Common` sprite atlas is not referenced by any scene or prefab yet. Once the MainMenu scene uses its sprites, it ships as a dependency of that scene; it moves into `Core` with the first addressable window prefab, so the menu and the windows share one copy. Until then the loading screen, which is built into the player, must not use its sprites, or the atlas would ship twice.
 - A themed event ships in the APK ahead of time and stays hidden until Remote Config switches it on. Content for an event nobody planned needs a new APK.
 - There is no catalog update on start and no download step.
 - If downloadable content becomes necessary, it needs AssetBundle-based remote groups served from Cloud Storage behind Cloud CDN. That is a new decision and gets its own ADR. Code above `IAssetProvider` doesn't change: it loads by address or label either way.
@@ -594,6 +625,33 @@ Content directories don't support remote loading or a CDN, so **all content ship
 | Analytics | Funnel: install → first match → first win → tournament join. Exported to BigQuery |
 | Remote Config | Feature flags, reward balance, event toggles, `min_client_version` |
 | Cloud Messaging | Push: "tournament starts in 10 minutes", "a friend messaged you" |
+
+### 4.9 UI (uGUI)
+
+The UI is standard uGUI with TextMeshPro. Screens and windows are assembled from shared widget prefabs, so a new window is mostly composition.
+
+**Canvases.**
+- Each child scene has one Screen Space – Camera canvas for its main screen, at sort order 0.
+- Every window is a prefab with its own Canvas, so redrawing a window doesn't rebuild the screen under it. The scope's `IWindowService` gives windows sort orders from 100 in steps of 10. The loading screen stays above everything at 1000.
+- `CanvasScaler`: Scale With Screen Size, reference 1080×2340, match width (0). The layout is constrained by width (wallet, tab bar); a taller phone gives the extra height to the flexible middle of the screen, so no aspect-ratio correction runs at runtime.
+- `SafeAreaFitter` anchors its `RectTransform` to `Screen.safeArea`, per edge (`SafeAreaEdges`), so a background can run under the notch while content stays clear of it. It recalculates when its rect changes, for a few frames after it is enabled (some Android devices report the cutout late) and when the app regains focus, never every frame, and only applies a value that differs from the last one. The anchor math is `SafeAreaAnchors.Compute`, covered by EditMode tests.
+
+**Windows** *(planned)*.
+- `IWindowService` is registered in each child scope, not in Root, because a Root singleton may not hold child-scope objects. Root provides `IBackButton` (an `Observable<Unit>` of the Android back action); each window service subscribes to it and offers the back press to the top window first.
+- A window registers in its feature's installer, `builder.RegisterWindow<ISettingsView, SettingsView, SettingsPresenter>(prefab)`. There is no central list of every window.
+- `OpenAsync<TPresenter>(args, cancellation)` loads the prefab through `IAssetProvider` on first use, instantiates it with injection, and keeps it until the scope ends. Opens run one at a time, and input is blocked while a window animates.
+- Subscriptions for one opening go into a `DisposableBag` that is disposed when the window closes; subscriptions for the scope's whole life go into `IScopeLifetime`.
+- Base prefabs `Window_Popup` and `Window_Fullscreen` carry the Canvas, `GraphicRaycaster`, `CanvasGroup`, a scrim that also closes the popup on tap, and the content root. Concrete windows are prefab variants of them.
+
+**Widgets** *(planned)*. Widgets are composed around standard uGUI controls rather than subclassing them. A view exposes `Observable<T>` and methods such as `SetValue(long)`, never a raw `Button` or `Slider`. A widget gets its own presenter, created by a factory from its parent presenter, only when it has its own logic and is used in more than one place (the gold pill's "+" opens the shop). Click sound and haptics come from a separate `ButtonFeedback` component that receives `IAudioService` and `IHapticsService` by injection.
+
+**Theme.**
+- Colours are tokens (`ThemeColor`) resolved by a `UiTheme` asset (`Configs/UI/UiTheme.asset`). A `ThemeGraphic` component applies a token to any `Graphic`, text included. At runtime it applies on enable. In the Editor, editing the theme reapplies it at once to graphics that own their colour in open scenes and in Prefab Mode, through Undo. A graphic inside a prefab instance is left alone unless the instance already differs from its source (its colour, token or theme is overridden, or the `ThemeGraphic` was added on the instance): it takes the colour from its prefab asset, and `ThemePrefabUpdater` updates the prefab assets that use the theme when the theme asset is saved, skipping the prefab open in Prefab Mode, which the live reapply covers; that prefab is brought up to date when its stage closes, so discarding its edits doesn't leave old colours behind. Known limit: only the current stage is skipped, so an outer prefab still open behind a nested one opened in context can be rewritten by a theme save while it holds unsaved edits. A colour override is therefore written only where the token or theme is already overridden. A token missing from the theme shows magenta in the Editor. `ThemeColor` is serialized by value: append only.
+- `UiTheme.Set` is internal, visible only to the Editor tools and tests: at runtime the theme is read-only.
+- Gradients, borders and shadows are baked into sprites, which are then drawn untinted.
+- Fonts: Lilita One for display text and numbers, Rubik for everything else, as TextMeshPro font assets. Lilita One has no Cyrillic, so a Russian build needs a fallback font.
+
+**Art pipeline.** `Durak/UI/Generate Art` (`Durak.Client.Editor`) draws every UI sprite procedurally from `UiSpriteCatalog`, which records each shape's size, radius, gradient, border, highlight, shadow and 9-slice border; the felt background and its tiling noise come from `FeltTextures`. It also rasterizes the icons, sets the import settings of the sprites and textures, creates the theme asset if it is missing, adds default colours for tokens the asset lacks without overwriting existing ones, and builds the `UI_Common` sprite atlas (ASTC 4×4 on Android). Icons and suits are drawn as SVG in `client/ArtSource/UI/`, which is gitignored: the generator tessellates them with Unity's vector graphics module, rasterizes them on the CPU into 128 px PNGs under `Art/UI/Icons` and `Art/UI/Suits`, and only the PNGs are committed. Without the sources, as in a fresh clone, the generator keeps the committed PNGs. Rerunning the generator is safe: files are overwritten in place, so GUIDs and references stay.
 
 ---
 

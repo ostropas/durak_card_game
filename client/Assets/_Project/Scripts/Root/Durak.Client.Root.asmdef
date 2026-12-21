@@ -2,6 +2,7 @@
     "name": "Durak.Client.Root",
     "rootNamespace": "Durak.Client.Root",
     "references": [
+        "Durak.Client.UI",
         "Durak.Client.Infrastructure",
         "Durak.Client.Core",
         "Durak.Contracts",

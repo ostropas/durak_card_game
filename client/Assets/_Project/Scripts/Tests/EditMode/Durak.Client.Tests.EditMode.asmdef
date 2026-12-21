@@ -7,6 +7,7 @@
         "Durak.Client.Gameplay",
         "Durak.Client.MainMenu",
         "Durak.Client.Root",
+        "Durak.Client.UI",
         "Durak.Client.Infrastructure",
         "Durak.Client.Core",
         "Durak.Contracts",

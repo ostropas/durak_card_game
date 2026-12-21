@@ -1,4 +1,5 @@
 using Durak.Client.Infrastructure.Initialization;
+using Durak.Client.Infrastructure.Scopes;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace Durak.Client.Root
             LoadingScreen loadingScreen)
         {
             builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
+            builder.RegisterScopeLifetime();
 
             builder.RegisterComponentInNewPrefab(loadingScreen, Lifetime.Singleton)
                 .UnderTransform(root.transform)

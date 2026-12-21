@@ -1,3 +1,5 @@
+using Durak.Client.Infrastructure.Scopes;
+using VContainer;
 using VContainer.Unity;
 
 namespace Durak.Client.Infrastructure.SceneFlow
@@ -10,5 +12,13 @@ namespace Durak.Client.Infrastructure.SceneFlow
             autoRun = false;
             base.Awake();
         }
+
+        protected sealed override void Configure(IContainerBuilder builder)
+        {
+            builder.RegisterScopeLifetime();
+            ConfigureScene(builder);
+        }
+
+        protected abstract void ConfigureScene(IContainerBuilder builder);
     }
 }

@@ -1,0 +1,23 @@
+{
+    "name": "Durak.Client.UI",
+    "rootNamespace": "Durak.Client.UI",
+    "references": [
+        "Durak.Client.Infrastructure",
+        "Durak.Client.Core",
+        "VContainer",
+        "UniTask",
+        "R3.Unity",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Durak.Contracts"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
