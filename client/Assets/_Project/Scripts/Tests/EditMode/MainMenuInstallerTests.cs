@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Assets;
+using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.MainMenu;
@@ -54,6 +55,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<ISettingsModel>(new FakeSettings());
             builder.RegisterInstance<IBackButton>(new FakeBackButton());
             builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());
+            builder.RegisterInstance<IAudioService>(new FakeAudio());
             builder.RegisterInstance(new ManualMotionDispatcher().Scheduler);
             builder.InstallMainMenu(
                 canvas.GetComponentInChildren<HeaderView>(true),
@@ -96,6 +98,24 @@ namespace Durak.Client.Tests.EditMode
                         roots.Any(root => widget.transform.IsChildOf(root.transform)),
                         Is.True,
                         widget.name);
+                }
+            });
+        }
+
+        [Test]
+        public void MainMenuScope_PlaysAPlaylistOfAddressableTracks()
+        {
+            WithMainMenuScene(scene =>
+            {
+                var scope = scene.GetRootGameObjects().Select(root => root.GetComponent<MainMenuLifetimeScope>()).Single(found => found);
+                var playlist = (MusicPlaylist)new SerializedObject(scope).FindProperty("_music").objectReferenceValue;
+
+                Assert.That(playlist, Is.Not.Null);
+                Assert.That(playlist.Tracks, Is.Not.Empty);
+                var addressables = UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings;
+                foreach (var track in playlist.Tracks)
+                {
+                    Assert.That(addressables.FindAssetEntry(track.AssetGUID), Is.Not.Null, track.AssetGUID);
                 }
             });
         }

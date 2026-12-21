@@ -42,6 +42,7 @@ namespace Durak.Client.Tests.EditMode
         private ScopeLifetime _lifetime;
         private ManualMotionDispatcher _motion;
         private RecordingLogHandler _log;
+        private FakeAudio _audio;
         private IObjectResolver _container;
         private IWindowService _windows;
 
@@ -62,6 +63,7 @@ namespace Durak.Client.Tests.EditMode
             _lifetime = new ScopeLifetime();
             _motion = new ManualMotionDispatcher();
             _log = new RecordingLogHandler();
+            _audio = new FakeAudio();
 
             var builder = new ContainerBuilder();
             builder.RegisterInstance<ISettingsModel>(_settings);
@@ -69,7 +71,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IBackButton>(_back);
             builder.RegisterInstance<IAssetProvider>(_assets);
             builder.RegisterInstance<IScopeLifetime>(_lifetime);
-            builder.RegisterInstance<IAudioService>(new FakeAudio());
+            builder.RegisterInstance<IAudioService>(_audio);
             builder.RegisterInstance<IHapticsService>(new FakeHaptics());
             builder.RegisterInstance(_motion.Scheduler);
             builder.RegisterInstance<ILogger>(new Logger(_log));
@@ -110,8 +112,13 @@ namespace Durak.Client.Tests.EditMode
         {
             Open<SettingsPresenter>();
             var window = SingleWindow();
+            var prefabSounds = new[] { window.OpenSound, window.CloseSound };
             window.transform.Find("Panel/Top/Button_Close").GetComponent<Button>().onClick.Invoke();
             Assert.That(window.IsShown, Is.False);
+            var frame = new SerializedObject(window);
+            frame.FindProperty("_openSound").intValue = (int)SoundId.Click;
+            frame.FindProperty("_closeSound").intValue = (int)SoundId.Tab;
+            frame.ApplyModifiedPropertiesWithoutUndo();
 
             _settings.Music.Value = 0.9f;
             Assert.That(MusicSlider(window).value, Is.EqualTo(0.3f), "a closed window stops listening");
@@ -122,6 +129,7 @@ namespace Durak.Client.Tests.EditMode
             window.transform.Find("Scrim").GetComponent<Button>().onClick.Invoke();
             Assert.That(window.IsShown, Is.False);
             Assert.That(_assets.Loads, Has.Count.EqualTo(1));
+            Assert.That(_audio.Played, Is.EqualTo(prefabSounds.Concat(new[] { SoundId.Click, SoundId.Tab })));
         }
 
         [Test]
@@ -294,6 +302,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance(_motion.Scheduler);
             builder.RegisterInstance<ILogger>(new Logger(_log));
+            builder.RegisterInstance<IAudioService>(_audio);
             builder.RegisterWindowService(_root);
             builder.RegisterWindow<ISettingsView, SettingsView, SecondPresenter>(SecondAddress);
             builder.RegisterWindow<SettingsView, SettingsView, SecondPresenter>(ThrowingAddress);

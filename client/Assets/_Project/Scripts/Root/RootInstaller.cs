@@ -1,3 +1,4 @@
+using Durak.Client.Core.Randomness;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
@@ -24,6 +25,7 @@ namespace Durak.Client.Root
             this IContainerBuilder builder,
             LifetimeScope root,
             SceneCatalog scenes,
+            SoundCatalog sounds,
             LoadingScreen loadingScreen)
         {
             builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
@@ -43,6 +45,7 @@ namespace Durak.Client.Root
 
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
 
             builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();
             builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
@@ -51,7 +54,12 @@ namespace Durak.Client.Root
             builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
             builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();
             builder.RegisterEntryPoint<FrameRatePolicy>();
+            builder.RegisterInstance(sounds);
+            builder.Register<SystemRandom>(Lifetime.Singleton).As<IRandom>();
+            builder.Register<AddressablesAudioClipLoader>(Lifetime.Singleton).As<IAudioClipLoader>();
+            builder.Register<DspAudioClock>(Lifetime.Singleton).As<IAudioClock>();
             builder.RegisterEntryPoint<AudioService>().WithParameter(root.transform);
+            builder.RegisterEntryPoint<MusicPlayer>().WithParameter(root.transform);
 #if UNITY_ANDROID && !UNITY_EDITOR
             builder.Register<AndroidVibrator>(Lifetime.Singleton).As<IVibrator>();
 #else

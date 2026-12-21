@@ -15,6 +15,30 @@ MonoBehaviour:
   m_GroupName: Core
   m_GUID: 2b683b67a022844849eee795cb07513d
   m_SerializeEntries:
+  - m_GUID: 07ce1cd4d120f44f6b3df22a2d700bf8
+    m_Address: Sfx_Click
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 44efa9834419d4f00a60a66ca8000000
+    m_Address: Sfx_Toggle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4e807d368618f42fc9ddd0095ce8d8c1
+    m_Address: Sfx_WindowOpen
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 52005b13ffbc54b93a32b49784fc1a2a
+    m_Address: Sfx_Tab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: bc4459d3d78eb4d4b869339773fbdc0b
     m_Address: UI_Common
     m_ReadOnly: 0
@@ -23,6 +47,12 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d0a1980ed5afe4bfbb3f58292e5d11b9
     m_Address: Window_Settings
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f9ca3773d87aa4591b4025ca24e5705f
+    m_Address: Sfx_WindowClose
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

@@ -1452,6 +1452,7 @@ MonoBehaviour:
   autoRun: 1
   autoInjectGameObjects:
   - {fileID: 731746841}
+  _music: {fileID: 11400000, guid: 648323fc65d1146bfa59bcfc706ba8b1, type: 2}
   _header: {fileID: 1034478318}
   _wallet: {fileID: 839788529}
   _tabBar: {fileID: 1410910873}

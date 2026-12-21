@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52deb708c7fd140b39dd9223cc48c758, type: 3}
+  m_Name: Music_MainMenu
+  m_EditorClassIdentifier: Durak.Client.Infrastructure::Durak.Client.Infrastructure.Audio.MusicPlaylist
+  _tracks:
+  - m_AssetGUID: 1b9fa08ac93ad42dc8d6fff34f915f38
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  _crossfadeSeconds: 2

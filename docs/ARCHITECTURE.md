@@ -210,7 +210,7 @@ Each assembly also references everything below it directly. `Durak.Client.Editor
 
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
 - Anything both scopes need lives in `Root` or below. Shared UI (widgets, the window service, safe area, theme) lives in `UI`. `UI`, `MainMenu` and `Gameplay` reference uGUI and TextMeshPro (`Infrastructure` references TextMeshPro only to load its settings and fonts): a feature view holds its own `Image` and `TMP_Text` fields next to shared widgets.
-- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `UI` and `Root` reference `LitMotion` (`UI` also `LitMotion.Extensions` for its uGUI bindings).
+- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `Infrastructure`, `UI` and `Root` reference `LitMotion` (`UI` also `LitMotion.Extensions` for its uGUI bindings).
 - Addressables (`Unity.Addressables`, `Unity.ResourceManager`, `UniTask.Addressables`) are referenced only by `Infrastructure`, which implements `IAssetProvider`. Scope assemblies load assets through that interface, so a raw `Addressables.LoadAssetAsync` outside `Infrastructure` doesn't compile.
 
 ### 4.2 DI Scopes (VContainer)
@@ -232,7 +232,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAppRestarter`, `IAudioService`, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAppRestarter`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`, `IToastService`, `IServerClock`. Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, `IPushService`. Network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`. Player data: `IProfileModel`, `IWalletModel`, `IInventoryModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
 | **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
 | **Gameplay** | One match | `IAssetProvider`, `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
 
@@ -242,8 +242,8 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 
 #### How a Scope Is Created and Destroyed
 
-1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes) and the loading screen prefab. Everything else is created from code. A child scene builds nothing on its own, so in the Editor `PlayFromBootstrap` (`Durak.Client.Editor`) sets `EditorSceneManager.playModeStartScene` to Bootstrap: Play starts the whole app whichever scene is open.
-2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Addressables, the TextMeshPro assets and a local guest profile today; Firebase, sign-in and the WebSocket connection as they arrive), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
+1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes), the `SoundCatalog` and the loading screen prefab. Everything else is created from code. A child scene builds nothing on its own, so in the Editor `PlayFromBootstrap` (`Durak.Client.Editor`) sets `EditorSceneManager.playModeStartScene` to Bootstrap: Play starts the whole app whichever scene is open.
+2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Addressables, the TextMeshPro assets, the UI sounds and a local guest profile today; Firebase, sign-in and the WebSocket connection as they arrive), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. A step whose work the game can do without catches its own failure instead: `UiSoundsStep` logs it and the app starts silent. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
 3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`, and data for the new scope, such as `MatchEntry`, goes in through `LifetimeScope.Enqueue(...)` around the same call. Parent and extra bindings are set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
 4. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
 5. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
@@ -252,16 +252,17 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 public sealed class RootLifetimeScope : LifetimeScope
 {
     [SerializeField] private SceneCatalog _scenes;
+    [SerializeField] private SoundCatalog _sounds;
     [SerializeField] private LoadingScreen _loadingScreen;
 
     protected override void Configure(IContainerBuilder builder) =>
-        builder.InstallRoot(this, _scenes, _loadingScreen);
+        builder.InstallRoot(this, _scenes, _sounds, _loadingScreen);
 }
 
 public static class RootInstaller
 {
     // Excerpt: RootInstaller.cs has the full list.
-    public static void InstallRoot(this IContainerBuilder builder, LifetimeScope root, SceneCatalog scenes, LoadingScreen loadingScreen)
+    public static void InstallRoot(this IContainerBuilder builder, LifetimeScope root, SceneCatalog scenes, SoundCatalog sounds, LoadingScreen loadingScreen)
     {
         builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
         builder.RegisterScopeLifetime();
@@ -277,6 +278,7 @@ public static class RootInstaller
 
         builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
+        builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
 
         builder.RegisterInstance(UnityFrameProvider.Update);
         builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
@@ -284,7 +286,12 @@ public static class RootInstaller
         builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
         builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();
         builder.RegisterEntryPoint<FrameRatePolicy>();
+        builder.RegisterInstance(sounds);
+        builder.Register<SystemRandom>(Lifetime.Singleton).As<IRandom>();
+        builder.Register<AddressablesAudioClipLoader>(Lifetime.Singleton).As<IAudioClipLoader>();
+        builder.Register<DspAudioClock>(Lifetime.Singleton).As<IAudioClock>();
         builder.RegisterEntryPoint<AudioService>().WithParameter(root.transform);
+        builder.RegisterEntryPoint<MusicPlayer>().WithParameter(root.transform);
         builder.Register<HapticsService>(Lifetime.Singleton).As<IHapticsService>();
         builder.Register<BackButton>(Lifetime.Singleton).As<IBackButton>();
 
@@ -296,6 +303,8 @@ public static class RootInstaller
 ```csharp
 public abstract class SceneLifetimeScope : LifetimeScope
 {
+    [SerializeField] private MusicPlaylist _music;
+
     protected override void Awake()
     {
         // SceneFlow builds the scope after the scene has loaded, with Root as its parent.
@@ -307,6 +316,11 @@ public abstract class SceneLifetimeScope : LifetimeScope
     {
         builder.RegisterScopeLifetime();
         builder.Register<ScopedAssetProvider>(Lifetime.Singleton).As<IAssetProvider>();
+        if (_music)
+        {
+            builder.RegisterSceneMusic(_music);
+        }
+
         ConfigureScene(builder);
     }
 
@@ -621,15 +635,22 @@ Content directories don't support remote loading or a CDN, so **all content ship
 |---|---|
 | `Scenes` | Child scenes loaded by `SceneFlow`: `MainMenu`, later `Gameplay`. The default group |
 | `Boot` | `TMP Settings` (address `TMP Settings`) and every game font asset under `_Project` (address = asset name, label `tmp_font`), loaded before the menu. The loading screen is referenced directly by the Bootstrap scene, not loaded through Addressables |
-| `Core` | The `UI_Common` sprite atlas (address `UI_Common`) and window prefabs (address = prefab name, `Window_Settings`); later the base deck and table |
+| `Core` | The `UI_Common` sprite atlas (address `UI_Common`), window prefabs (address = prefab name, `Window_Settings`) and the UI sound effects (address = clip name, `Sfx_Click`), loaded by GUID through the `SoundCatalog`; later the base deck and table |
+| `Music` | Background music tracks (address = clip name, `Music_MainMenu`), loaded by `MusicPlayer` one track at a time and released when the track stops |
 | `Cosmetics` *(planned)* | Card backs, tables, avatars |
 | `Events` *(planned)* | Themed live-ops event content (label `event_<id>`) |
 
+- The UI sound effects are explicit entries of `Core` because the `SoundCatalog` loads them by GUID through `AssetReference`s, and an `AssetReference` resolves only to an Addressable entry.
 - The `UI_Common` sprite atlas is an explicit entry of `Core`, so the MainMenu scene (`Scenes`) and the window prefabs (`Core`) share one copy instead of each pulling it in as a dependency. The loading screen, which is built into the player, must not use its sprites, or the atlas would ship twice.
 - A themed event ships in the APK ahead of time and stays hidden until Remote Config switches it on. Content for an event nobody planned needs a new APK.
 - There is no catalog update on start and no download step.
 - If downloadable content becomes necessary, it needs AssetBundle-based remote groups served from Cloud Storage behind Cloud CDN. That is a new decision and gets its own ADR. Code above `IAssetProvider` doesn't change: it loads by address or label either way.
 - Assets are accessed only through `IAssetProvider`. Each scene scope registers its own `ScopedAssetProvider`, which keeps every handle it loads and releases them all when the scope is disposed; Addressables counts the references.
+- Some Root services call Addressables directly, because what they load doesn't follow a scope's lifetime; all of them live in `Infrastructure`:
+  - `AddressablesInitializationStep` initializes Addressables before anything loads.
+  - `SceneFlow` loads each child scene and unloads it on the next switch, since the scene's own scope cannot release the scene it lives in.
+  - `TextMeshProAssetsStep` loads the fonts and keeps them for the app's lifetime.
+  - `AddressablesAudioClipLoader` holds one handle per clip: a music track is released when it stops, a sound group when its handle is disposed.
 
 ### 4.8 Firebase on the Client
 
@@ -667,7 +688,7 @@ The UI is standard uGUI with TextMeshPro. Screens and windows are assembled from
 - Input only reports intent. `TabBar.TabClicked`, `UiSlider.ValueChanged` and `UiSwitch.Changed` fire for the player's input; the presenter writes the model, and the model drives `Select`, `SetValue` or `SetOn`, which change the widget without raising its event. A widget therefore needs no `Awake` and keeps no state of its own beyond what it shows. A presenter that declines an input calls the setter again with the model's value; the switch shows nothing of a tap until then, while a dragged slider handle snaps back.
 - Prefabs live in `Prefabs/UI/Widgets`: buttons (`Button_Primary`, `Button_Secondary`, `Button_Round` and its `Button_Close` variant, `Button_GoldSquare`), `Panel` and `Panel_Inset`, `Badge`, `ProgressBar`, `CurrencyPill`, `PlayerHeader`, `TabButton` and `TabBar`, `UiSlider`, `UiSwitch`, `SettingsRow_Slider` and `SettingsRow_Switch`, `Card`, and the text presets `Text_Title`, `Text_Body`, `Text_Label` and `Text_Caption`. Larger widgets nest smaller ones, so a change to `Button_GoldSquare` reaches every pill. The text presets stand in for a TMP style sheet: a new label starts as an instance of one of them.
 - A widget gets its own presenter, created by a factory from its parent presenter, only when it has its own logic and is used in more than one place (the gold pill's "+" opens the shop).
-- `ButtonFeedback` sits next to the `Selectable` of every tappable widget (`Button_*`, `TabButton`, `UiSwitch`). On a click of an interactable control it taps `IHapticsService` and plays its click clip through `IAudioService` if one is assigned; there are no sound assets yet. It receives both by method injection: widgets in a window get them from `IObjectResolver.Instantiate`, and the MainMenu scope injects its scene canvas through `autoInjectGameObjects`.
+- `ButtonFeedback` sits next to the `Selectable` of every tappable widget (`Button_*`, `TabButton`, `UiSwitch`). On a click of an interactable control it taps `IHapticsService` and plays its `SoundId` through `IAudioService`: `Click` on buttons, `Tab` on tabs, `Toggle` on the switch, `None` for silence. It receives both by method injection: widgets in a window get them from `IObjectResolver.Instantiate`, and the MainMenu scope injects its scene canvas through `autoInjectGameObjects`.
 - `ISwitchView.SetOn(on, animate)` slides the knob with LitMotion (0.15 s). A hidden switch, or one told not to animate, jumps straight to its place, so a window paints its initial state without motion; the settings presenter passes `animate: false` in performance mode.
 
 **Main menu.**
@@ -680,9 +701,25 @@ The UI is standard uGUI with TextMeshPro. Screens and windows are assembled from
 - `SettingsService` (Infrastructure, registered in Root) owns the settings and implements both `ISettingsModel` (read-only reactive properties: music and effects volume from 0 to 1, vibration, performance mode) and `ISettingsService` (the setters, which clamp volumes). Readers depend on the model; only the settings window writes through the service.
 - They live on the device, not in the player's profile: `PlayerPrefsSettingsStore` (`ISettingsStore`) loads them when the service is built. A slider reports every frame of a drag, so the service saves once nothing has changed for 30 frames (`DebounceFrame` on the injected `FrameProvider`). It also saves unsaved changes when the app loses focus (`IAppLifecycle.Backgrounded`), because Android may kill a backgrounded app without quitting it, and on dispose.
 - `SettingsPresenter` binds `ISettingsView` (two `ISliderView`s, two `ISwitchView`s) to the model and the service. The window is `Window_Settings`, opened from the header's settings button.
-- `AudioService` (Root) keeps two `AudioSource`s on a child of the Root object, music (looping) and effects (one-shots), whose volumes follow the model.
 - `HapticsService` (Root) taps only while vibration is on, through `IVibrator`: `AndroidVibrator` calls `Vibrator.vibrate(VibrationEffect.createOneShot(…))` over JNI on a device (API 26 is the minimum SDK), and `SilentVibrator` stands in for it in the Editor. `VibratePermission` (an `IPostGenerateGradleAndroidProject` callback in `Durak.Client.Editor`) adds `android.permission.VIBRATE` to the generated manifest.
 - Performance mode lowers `Application.targetFrameRate` from 60 to 30 (`FrameRatePolicy`, Root) and turns off window and switch animations. Effects added later (card flights, particles) read the same flag.
+
+**Sound effects.**
+- Every sound effect has a `SoundId` and one entry in the `SoundCatalog` asset (`Configs/Audio/SoundCatalog.asset`, given to Root by the Bootstrap scene). An entry lists its variants (an Addressable clip with its own volume and pitch), a minimum interval between two plays, and a `SoundGroup`. Code and prefabs name sounds, never clips: `ButtonFeedback` and `WindowFrame` serialize a `SoundId`, so a designer changes, adds or rebalances clips in one asset. `SoundId` and `SoundGroup` are serialized by value: append only.
+- `IAudioService.Play(SoundId)` (`AudioService`, Root) picks a variant through `IRandom`, skips a repeat that comes sooner than the entry's minimum interval on `IAudioClock` (a clock that went back never holds a sound), and plays it on the next of eight `AudioSource`s under the Root object, so overlapping sounds don't cut each other off and each keeps its own pitch. The voices' volume is the variant's volume times the effects volume. `None` plays nothing; a sound whose group isn't loaded logs a warning and plays nothing. A catalog that names a sound twice fails when Root is built.
+- Clips load per group through `ISoundBank.LoadAsync(group)` (the same `AudioService`), which returns a handle that releases the group's clips and stops the voices still playing them. Loading a group that is loaded or still loading is an error; a load that fails or is cancelled releases what it loaded. `UiSoundsStep`, an initialization step after the fonts, loads `Ui` and keeps it for the app's lifetime. If that load fails, the step logs it and the app starts without UI sounds rather than staying on the loading screen. The Gameplay scope will load `Gameplay` when it is built and dispose of the handle with the scope.
+- An EditMode test fails if a `SoundId` other than `None` has no entry or more than one, if a variant's clip isn't Addressable, if a widget prefab or the popup window plays no sound or one outside the `Ui` group, if a `Ui` clip doesn't preload its audio data on Android, or if the Bootstrap scene doesn't give Root the catalog. `Ui` clips preload their audio data, so the first click doesn't decode on the main thread.
+- `WindowFrame` plays its `WindowOpen` and `WindowClose` sounds through `WindowService` as the window starts to show and to hide.
+- Clips: `Sfx_Click`, `Sfx_Tab` and `Sfx_Toggle` come from Kenney Interface Sounds (CC0, licence in `Audio/UI/Kenney`); `Sfx_WindowOpen` and `Sfx_WindowClose` from Pixabay (Pixabay Content License, source and licence in `Audio/UI/License.txt`).
+
+**Music.**
+- Each scene picks its music in a `MusicPlaylist` asset (`Configs/Audio`, `Music_MainMenu`): Addressable tracks in play order and a crossfade length. A designer changes or reorders tracks in the asset; the player only sets the music volume. `Music_MainMenu.mp3` comes from Pixabay (Pixabay Content License, source and licence in `Audio/Music/License.txt`).
+- `SceneLifetimeScope` has a `_music` field. When it is set, the scope registers `SceneMusic`, an entry point that hands the playlist to `IMusicPlayer` once the scope is built, so `MainMenu` and the future `Gameplay` scope get music the same way, without code of their own.
+- `MusicPlayer` (Root) outlives scenes, so music crossfades across a scene change instead of stopping with the old scope. It owns two `AudioSource`s and crossfades between them on the `IMotionScheduler`: the new track fades in while the old one fades out, then the old one stops and its Addressables handle is released. One track loops; several play in order and wrap around. An empty playlist fades the music out.
+- `Play` copies the playlist into a `PlaylistContent` (track keys and crossfade length), so Root keeps no reference to the scene's asset after the scene unloads. A playlist with the same content as the one playing changes nothing, even when it is another instance, as after reloading the same scene.
+- The next track's crossfade starts a crossfade length before the current track ends, timed on `IAudioClock` (`AudioSettings.dspTime`), which follows the audio output rather than frame time, so a frame-time jump after the app returns from the background doesn't cut a track short. The player checks the clock every 0.1 s (`ClockPollSeconds`). The DSP clock can restart when the audio output device changes; a clock that has gone back since the current track started counts as overdue, so the next track starts instead of the music running out.
+- A new playlist that arrives during a crossfade first fades the quieter channel out over 0.15 s (`InterruptFadeSeconds`) instead of cutting it, then crossfades from the louder one.
+- Tracks load through `IAudioClipLoader` (`AddressablesAudioClipLoader`), one at a time, as streaming Vorbis, so only the playing tracks stay in memory. Effects are mono ADPCM, decompressed on load. A track that fails to load is logged and skipped. If no track of a playlist loads, the louder track keeps playing, looped, at full volume, and the same playlist can be requested again. A track that finishes loading, or fails, after the player moved on is released at once and changes nothing; so is a track that was loaded while the quieter channel was still fading out.
 
 **Theme.**
 - Colours are tokens (`ThemeColor`) resolved by a `UiTheme` asset (`Configs/UI/UiTheme.asset`). A `ThemeGraphic` component applies a token to any `Graphic`, text included. At runtime it applies on enable, and again when `SetToken` switches the token (tab selection). In the Editor, editing the theme reapplies it at once to graphics that own their colour in open scenes and in Prefab Mode, through Undo. A graphic inside a prefab instance is left alone unless the instance already differs from its source (its colour, token or theme is overridden, or the `ThemeGraphic` was added on the instance): it takes the colour from its prefab asset, and `ThemePrefabUpdater` updates the prefab assets that use the theme when the theme asset is saved, skipping the prefab open in Prefab Mode, which the live reapply covers; that prefab is brought up to date when its stage closes, so discarding its edits doesn't leave old colours behind. Known limit: only the current stage is skipped, so an outer prefab still open behind a nested one opened in context can be rewritten by a theme save while it holds unsaved edits. A colour override is therefore written only where the token or theme is already overridden. A token missing from the theme shows magenta in the Editor. `ThemeColor` is serialized by value: append only.

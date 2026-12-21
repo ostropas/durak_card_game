@@ -1,0 +1,10 @@
+Sfx_WindowOpen.mp3
+"UI Open SFX" by LitUpSubway, from Pixabay (https://pixabay.com).
+
+Sfx_WindowClose.mp3
+"UI Close SFX" by LitUpSubway, from Pixabay (https://pixabay.com).
+
+License: Pixabay Content License
+https://pixabay.com/service/license-summary/
+
+The clips in Kenney/ have their own licence (CC0) next to them.

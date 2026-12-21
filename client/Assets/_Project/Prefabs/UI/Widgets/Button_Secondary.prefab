@@ -461,4 +461,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.ButtonFeedback
   _target: {fileID: 4007170881137757113}
-  _click: {fileID: 0}
+  _sound: 1

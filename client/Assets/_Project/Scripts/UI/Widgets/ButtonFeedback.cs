@@ -12,7 +12,7 @@ namespace Durak.Client.UI.Widgets
     public sealed class ButtonFeedback : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField] private Selectable _target;
-        [SerializeField] private AudioClip _click;
+        [SerializeField] private SoundId _sound = SoundId.Click;
 
         private IAudioService _audio;
         private IHapticsService _haptics;
@@ -32,10 +32,7 @@ namespace Durak.Client.UI.Widgets
             }
 
             _haptics.Tap();
-            if (_click)
-            {
-                _audio.PlayEffect(_click);
-            }
+            _audio.Play(_sound);
         }
 
         private void Reset() => _target = GetComponent<Selectable>();

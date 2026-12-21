@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Durak.Client.Core.Randomness;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
@@ -24,6 +25,7 @@ namespace Durak.Client.Tests.EditMode
         private GameObject _rootObject;
         private GameObject _loadingScreenObject;
         private SceneCatalog _scenes;
+        private SoundCatalog _sounds;
 
         [SetUp]
         public void SetUp()
@@ -37,6 +39,7 @@ namespace Durak.Client.Tests.EditMode
             _loadingScreenObject.AddComponent<LoadingScreen>();
 
             _scenes = ScriptableObject.CreateInstance<SceneCatalog>();
+            _sounds = SoundCatalog.Create();
         }
 
         [TearDown]
@@ -45,13 +48,14 @@ namespace Durak.Client.Tests.EditMode
             Object.DestroyImmediate(_rootObject);
             Object.DestroyImmediate(_loadingScreenObject);
             Object.DestroyImmediate(_scenes);
+            Object.DestroyImmediate(_sounds);
         }
 
         [Test]
         public void InstallRoot_ResolvesInitializationLogicAndItsSteps()
         {
             var builder = new ContainerBuilder();
-            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _loadingScreenObject.GetComponent<LoadingScreen>());
+            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _sounds, _loadingScreenObject.GetComponent<LoadingScreen>());
 
             using var container = builder.Build();
 
@@ -59,6 +63,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<AddressablesInitializationStep>());
             Assert.That(container.Resolve<ILoadingScreen>(), Is.InstanceOf<LoadingScreen>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<GuestProfileStep>());
+            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
             Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
             Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
             Assert.That(container.Resolve<ISettingsModel>(), Is.InstanceOf<SettingsService>());
@@ -67,6 +72,13 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<AudioService>());
             Assert.That(container.Resolve<IAudioService>(), Is.SameAs(initializables.OfType<AudioService>().Single()));
+            Assert.That(container.Resolve<ISoundBank>(), Is.SameAs(container.Resolve<IAudioService>()));
+            Assert.That(container.Resolve<SoundCatalog>(), Is.SameAs(_sounds));
+            Assert.That(container.Resolve<IRandom>(), Is.InstanceOf<SystemRandom>());
+            Assert.That(initializables, Has.Exactly(1).InstanceOf<MusicPlayer>());
+            Assert.That(container.Resolve<IMusicPlayer>(), Is.SameAs(initializables.OfType<MusicPlayer>().Single()));
+            Assert.That(container.Resolve<IAudioClipLoader>(), Is.InstanceOf<AddressablesAudioClipLoader>());
+            Assert.That(container.Resolve<IAudioClock>(), Is.InstanceOf<DspAudioClock>());
             Assert.That(container.Resolve<IHapticsService>(), Is.InstanceOf<HapticsService>());
             Assert.That(container.Resolve<IBackButton>(), Is.InstanceOf<BackButton>());
             Assert.That(container.Resolve<IAppLifecycle>(), Is.InstanceOf<AppLifecycle>());

@@ -1,5 +1,6 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Durak.Client.Infrastructure.Audio;
 using Durak.Client.UI.Widgets;
 using LitMotion;
 using LitMotion.Extensions;
@@ -23,12 +24,17 @@ namespace Durak.Client.UI.Windows
         [SerializeField] private Button _scrim;
         [SerializeField] private RectTransform _panel;
         [SerializeField] private UiButton _close;
+        [SerializeField] private SoundId _openSound = SoundId.WindowOpen;
+        [SerializeField] private SoundId _closeSound = SoundId.WindowClose;
 
         private MotionHandle _fade;
         private MotionHandle _scale;
 
         public Observable<Unit> CloseRequested =>
             _scrim.onClick.AsObservable(destroyCancellationToken).Merge(_close.Clicked);
+
+        public SoundId OpenSound => _openSound;
+        public SoundId CloseSound => _closeSound;
 
         public bool IsShown => gameObject.activeSelf;
 

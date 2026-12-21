@@ -30,7 +30,7 @@
 - **MVP:** the View is a `MonoBehaviour` with UI references that implements an interface and exposes input as `Observable<T>`. The Presenter is plain C#. Models expose `ReadOnlyReactiveProperty<T>`; only their owner (`MatchEventApplier`, a service) writes them
 - **Thin client:** no game rules on the client. What is playable comes from the server's `AvailableActions`. The client never decides an outcome, a reward or a balance
 - **Async:** UniTask with the scope's `CancellationToken`. No `async void`. `.Forget()` only at a fire-and-forget boundary, never to drop an error you should handle
-- Addressables go through `IAssetProvider`; a scope releases its handles when it is disposed
+- Addressables go through `IAssetProvider`; a scope releases its handles when it is disposed. Root services whose loads don't follow a scope (Addressables initialization, scene loading, fonts, audio clips) call Addressables directly; `docs/ARCHITECTURE.md` §4.7 lists them
 - No allocations in hot paths (`Update`, `LateUpdate`, tight loops): no LINQ, closures, boxing, string interpolation or concatenation
 - Log through the injected `ILogger` (`UnityEngine.ILogger`, registered in Root), never `Debug.Log`. Caught `OperationCanceledException` is not logged
 

@@ -146,10 +146,8 @@ namespace Durak.Client.Tests.EditMode
 
     internal sealed class FakeAudio : IAudioService
     {
-        public readonly List<AudioClip> Effects = new();
-        public readonly List<AudioClip> Music = new();
+        public readonly List<SoundId> Played = new();
 
-        public void PlayEffect(AudioClip clip) => Effects.Add(clip);
-        public void PlayMusic(AudioClip clip) => Music.Add(clip);
+        public void Play(SoundId sound) => Played.Add(sound);
     }
 }

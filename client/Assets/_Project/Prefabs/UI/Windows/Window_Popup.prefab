@@ -112,6 +112,8 @@ MonoBehaviour:
   _scrim: {fileID: 4454782184132437281}
   _panel: {fileID: 7668226498066724230}
   _close: {fileID: 4098159184189055441}
+  _openSound: 4
+  _closeSound: 5
 --- !u!1 &5505313362363569229
 GameObject:
   m_ObjectHideFlags: 0

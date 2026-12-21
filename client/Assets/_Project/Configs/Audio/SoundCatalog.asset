@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa0aecbea0a504ad3a449f01dfb07dd0, type: 3}
+  m_Name: SoundCatalog
+  m_EditorClassIdentifier: Durak.Client.Infrastructure::Durak.Client.Infrastructure.Audio.SoundCatalog
+  _sounds:
+  - _id: 1
+    _group: 0
+    _minIntervalSeconds: 0.05
+    _variants:
+    - _clip:
+        m_AssetGUID: 07ce1cd4d120f44f6b3df22a2d700bf8
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 1
+      _pitch: 1
+  - _id: 2
+    _group: 0
+    _minIntervalSeconds: 0.05
+    _variants:
+    - _clip:
+        m_AssetGUID: 52005b13ffbc54b93a32b49784fc1a2a
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 1
+      _pitch: 1
+  - _id: 3
+    _group: 0
+    _minIntervalSeconds: 0.05
+    _variants:
+    - _clip:
+        m_AssetGUID: 44efa9834419d4f00a60a66ca8000000
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 1
+      _pitch: 1
+  - _id: 4
+    _group: 0
+    _minIntervalSeconds: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: 4e807d368618f42fc9ddd0095ce8d8c1
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 1
+      _pitch: 1
+  - _id: 5
+    _group: 0
+    _minIntervalSeconds: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: f9ca3773d87aa4591b4025ca24e5705f
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 1
+      _pitch: 1

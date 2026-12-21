@@ -4,6 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Assets;
+using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Settings;
 using LitMotion;
@@ -27,6 +28,7 @@ namespace Durak.Client.UI.Windows
         private readonly TransitionGate _transitions = new();
         private readonly IObjectResolver _resolver;
         private readonly IAssetProvider _assets;
+        private readonly IAudioService _audio;
         private readonly IBackButton _backButton;
         private readonly ISettingsModel _settings;
         private readonly IMotionScheduler _motion;
@@ -38,6 +40,7 @@ namespace Durak.Client.UI.Windows
             IReadOnlyList<WindowDefinition> definitions,
             IObjectResolver resolver,
             IAssetProvider assets,
+            IAudioService audio,
             IBackButton backButton,
             ISettingsModel settings,
             IMotionScheduler motion,
@@ -55,6 +58,7 @@ namespace Durak.Client.UI.Windows
 
             _resolver = resolver;
             _assets = assets;
+            _audio = audio;
             _backButton = backButton;
             _settings = settings;
             _motion = motion;
@@ -169,6 +173,7 @@ namespace Durak.Client.UI.Windows
                     .Subscribe((Windows: this, Window: window), static (_, state) => state.Windows.LogFailure(state.Windows.CloseAsync(state.Window)).Forget())
                     .AddTo(window.UntilClosed);
                 window.Presenter.Open(window.UntilClosed);
+                _audio.Play(window.Frame.OpenSound);
                 await window.Frame.ShowAsync(order, Animate, _motion, cancellation);
             }
             catch
@@ -243,6 +248,7 @@ namespace Durak.Client.UI.Windows
             }
             finally
             {
+                _audio.Play(window.Frame.CloseSound);
                 await window.Frame.HideAsync(Animate, _motion, _lifetime.Token);
             }
         }

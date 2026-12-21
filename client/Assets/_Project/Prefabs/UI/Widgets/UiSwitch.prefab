@@ -235,7 +235,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.ButtonFeedback
   _target: {fileID: 3524958325801317600}
-  _click: {fileID: 0}
+  _sound: 3
 --- !u!1 &7683232071930029007
 GameObject:
   m_ObjectHideFlags: 0
