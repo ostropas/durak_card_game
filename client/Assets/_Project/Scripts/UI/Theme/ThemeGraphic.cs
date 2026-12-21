@@ -21,6 +21,17 @@ namespace Durak.Client.UI.Theme
                 return;
             }
 #endif
+            ApplyTheme();
+        }
+
+        public void SetToken(ThemeColor token)
+        {
+            _color = token;
+            ApplyTheme();
+        }
+
+        private void ApplyTheme()
+        {
             if (_theme && _theme.TryGet(_color, out var color))
             {
                 GetComponent<Graphic>().color = color;

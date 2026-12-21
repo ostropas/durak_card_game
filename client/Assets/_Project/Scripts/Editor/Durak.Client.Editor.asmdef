@@ -3,7 +3,9 @@
     "rootNamespace": "Durak.Client.Editor",
     "references": [
         "Durak.Client.UI",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Durak.Client.Infrastructure",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

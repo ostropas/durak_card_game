@@ -2,6 +2,7 @@ using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Scopes;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
+using Durak.Client.Infrastructure.Text;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -29,6 +30,7 @@ namespace Durak.Client.Root
                 .WithParameter<LifetimeScope>(root);
 
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.RegisterEntryPoint<InitializationLogic>();
         }
     }

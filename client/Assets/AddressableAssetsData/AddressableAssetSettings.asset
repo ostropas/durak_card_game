@@ -72,6 +72,7 @@ MonoBehaviour:
   m_overridePlayerVersion: '[UnityEditor.PlayerSettings.bundleVersion]'
   m_GroupAssets:
   - {fileID: 11400000, guid: 50b6992041b9849a4ac3e55121abac81, type: 2}
+  - {fileID: 11400000, guid: 41e8691d5406a43279d8962f8a52e15b, type: 2}
   m_BuildSettings:
     m_LogResourceManagerExceptions: 1
     m_BundleBuildPath: Temp/com.unity.addressables/AssetBundles
@@ -111,6 +112,7 @@ MonoBehaviour:
   m_LabelTable:
     m_LabelNames:
     - default
+    - tmp_font
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: 8cecf290644b442d0b02c4c517c25b10, type: 2}

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Boot
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Boot
+  m_GUID: 72f16644fcc1446749c33778549ed030
+  m_SerializeEntries:
+  - m_GUID: 3f5b5dff67a942289a9defa416b206f3
+    m_Address: TMP Settings
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5f9d3ee431675466d83321b0d14e47f7
+    m_Address: Rubik-Bold SDF
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - tmp_font
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c913f89f8cd0140baba330e0cd324151
+    m_Address: Rubik-Medium SDF
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - tmp_font
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d6e8525b00ef84978843619fbc563097
+    m_Address: Rubik-Regular SDF
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - tmp_font
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f310782723bd2404985e3810f94fc800
+    m_Address: LilitaOne-Regular SDF
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - tmp_font
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 00632836497104d33be1b60b69dfc87f, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 9bf3c76ad3be54cfb98b773c0f77a034, type: 2}
+    m_SchemaDisplayOrder:
+    - Boot_ContentDirectoryGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1
