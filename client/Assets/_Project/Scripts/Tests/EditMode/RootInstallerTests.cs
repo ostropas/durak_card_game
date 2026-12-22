@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Randomness;
 using Durak.Client.Infrastructure.Audio;
+using Durak.Client.Infrastructure.Firebase;
 using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Input;
@@ -60,6 +61,7 @@ namespace Durak.Client.Tests.EditMode
             using var container = builder.Build();
 
             Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<InitializationLogic>());
+            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>()[0], Is.InstanceOf<FirebaseStep>(), "crash reporting has to cover every later step");
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<AddressablesInitializationStep>());
             Assert.That(container.Resolve<ILoadingScreen>(), Is.InstanceOf<LoadingScreen>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<GuestProfileStep>());

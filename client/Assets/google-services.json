@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "805214557048",
+    "project_id": "durak-cards-46509",
+    "storage_bucket": "durak-cards-46509.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:805214557048:android:a8b2c557abaa925e35ae8d",
+        "android_client_info": {
+          "package_name": "com.ostropas.durakgame"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCocVzp4mg9Q5fDubJwqbMrm5Lv4HFSoqw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,5 +1,6 @@
 using Durak.Client.Core.Randomness;
 using Durak.Client.Infrastructure.Audio;
+using Durak.Client.Infrastructure.Firebase;
 using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Input;
@@ -43,6 +44,7 @@ namespace Durak.Client.Root
                 .As<ISceneFlow>()
                 .WithParameter<LifetimeScope>(root);
 
+            builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
