@@ -2,16 +2,16 @@
 
 [![server](https://github.com/ostropas/durak_card_game/actions/workflows/server.yml/badge.svg)](https://github.com/ostropas/durak_card_game/actions/workflows/server.yml)
 
-Server-authoritative multiplayer Durak: a thin Unity client for Android, a .NET/Orleans backend on Google Cloud, Firebase, live-ops tournaments and chat.
+Server-authoritative multiplayer Durak for Android: a thin Unity client and a .NET game server on Google Cloud, with Firebase.
 
-> Work in progress. The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> Work in progress. The rules engine, the bots and the client's menu shell are built; a match over the network is next. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the design, what is built so far and the roadmap.
 
 ## Repository Layout
 
 | Path | Contents |
 |---|---|
 | `client/` | Unity 6 project (Android) |
-| `server/` | .NET 10 solution: host, rules engine, bots, grains, persistence, tests |
+| `server/` | .NET 10 solution: host, rules engine, bots, persistence, tests |
 | `shared/Durak.Contracts/` | Protocol messages shared by client and server; a UPM package for Unity, compiled into `server/src/Durak.Contracts` for .NET |
 | `tools/` | Console runner where two bots play a game |
 | `docs/` | Architecture and ADRs |

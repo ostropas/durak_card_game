@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review client, server and contract changes in this repo against AGENTS.md, in the conversation or as comments on a GitHub pull request. Use after a feature, refactor, multi-file bug fix, new or changed LifetimeScope registration, a Durak.Contracts change, or any grain, endpoint or persistence change.
+description: Review client, server and contract changes in this repo against AGENTS.md, in the conversation or as comments on a GitHub pull request. Use after a feature, refactor, multi-file bug fix, new or changed LifetimeScope registration, a Durak.Contracts change, or any match host, endpoint or persistence change.
 ---
 
 Review the change against the repo's rules and report rule violations and real defects only. Advice a competent Unity or .NET developer already follows is noise.
@@ -25,7 +25,7 @@ Areas that need extra care:
 - **Scopes (client):** a registration in a wider scope than it needs; MainMenu or Gameplay code reaching into the other through Root
 - **Thin client:** game rules, reward amounts or legality checks computed on the client
 - **Authority (server):** a client value trusted beyond intent; a command applied without validation; another player's cards in a per-player message
-- **Grains:** blocking calls, reentrancy assumptions, timers where a reminder is needed, state persisted before the transaction that justifies it
+- **Match loop:** a blocking call or long CPU work inside the loop; match state touched from outside the loop; a timer callback that does more than post to the mailbox; a stale command applied; an event sent before its command is in the log
 - **Idempotency:** a grant, purchase or match result that double-applies when retried or re-run after a crash halfway through
 - **Contracts:** a reused or reordered MessagePack key, a reordered enum, a breaking change without a `ProtocolVersion` bump
 - **Speculative code:** an interface with none of the reasons `AGENTS.md` lists; handling for a state no caller reaches; an `Infrastructure`, `UI` or `Editor` type no feature uses
@@ -55,7 +55,7 @@ Fixed severities:
 - A schema change without an EF Core migration: **Major**
 - A subscription with no owner that disposes it: **Major**
 - Game rules on the client: **Major**
-- A blocking call inside a grain: **Major**
+- A blocking call inside a match loop, or match state touched from outside it: **Major**
 - A registration in a wider scope than it needs: **Minor**
 - Speculative code: **Minor**, Consider. The fix is deletion, never more handling
 - A comment outside the AGENTS.md list in a changed method: **Minor**, one per file at most, naming what replaces it (a rename, an extracted method, an assert, a test). Never suggest adding a comment

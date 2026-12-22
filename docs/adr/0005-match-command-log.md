@@ -1,13 +1,13 @@
 # 0005. A running match is its seed and a command log
 
-- Status: accepted
+- Status: accepted; amended on 2026-12-22 (see Amendments)
 - Date: 2026-12-22
 
 ## Context
 
-A match lives in the memory of one `MatchGrain` (ADR 0002). When the silo that holds it dies, the deck, the hands and the turn timer are gone, and ADR 0002 left open how the match continues.
+A match lives in the memory of one server process (ADR 0006). When that process stops, the deck, the hands and the turn timers are gone.
 
-A planned shutdown is the easy case: the grain is told in advance and can hand its state over. A crash gives no warning, so only what was already written outside the process survives.
+A stop is routine, not an accident. Cloud Run can stop an instance at any time with ten seconds' notice, and every deploy replaces the process (ADR 0003). Ten seconds is not enough to finish a match and there is no other process to hand it to, so a planned stop is handled exactly like a crash: only what was already written outside the process survives.
 
 Two facts about the design make a cheap answer possible:
 
@@ -19,36 +19,53 @@ Two facts about the design make a cheap answer possible:
 The durable form of a running match is its header and an append-only log of accepted commands. The game state itself is never stored.
 
 - The header is written once: match id, rules, rules version, seats and the shuffle seed.
-- Every accepted command adds one row: match id, sequence number, player, command, `CorrelationId` and the deadline of the next turn. `(match_id, seq)` is unique.
+- Every accepted command adds one row: match id, sequence number, player and command. `(match_id, seq)` is unique. The sequence number is the match's state version: 0 for a new match, one more with every row (`docs/ARCHITECTURE.md` §5.5).
 - A command is handled in this order: validate, append and wait for the write, apply in memory, send events. A player never sees a move that is not in the log.
-- Moves the server makes are commands too: the automatic take when a turn timer expires and every bot move are logged like a player's. Recovery replays the log and never asks a bot or a timer to decide again.
-- A grain that activates for a match with a log rebuilds the game by creating it from the header and executing the commands, discarding the events. It then starts the turn timer for what is left of the stored deadline and serves snapshots to reconnecting clients.
-- A reminder per running match wakes its grain if no client call does, so a match abandoned by both players still ends.
+- Moves the server makes are commands too: the move played for a seat whose turn time ran out and every bot move are logged like a player's. Recovery replays the log and never asks a bot or a timer to decide again.
+- Recovery is lazy. When a player connects to a process that does not hold their unfinished match, the process creates the game from the header and executes the logged commands, discarding their events.
+- Before a rebuilt match sends its first snapshot, the process appends a row of its own, a takeover, which changes nothing in the game. The row takes the next sequence number, so a process that still holds an older copy of the match fails its next append, drops the copy and tells its players to reconnect. The process that rebuilt a match last is the one that owns it.
+- A rebuilt match starts with fresh turn time and a fresh reconnect window for every absent player. Deadlines are not stored: the players were cut off by the server, and a deadline on the wall clock would make them pay for it.
+- Nothing wakes a match up. If its process stops while none of its players is connected, the match stands still until one of them returns.
+- A match whose rules version differs from the running engine's is not replayed. It is voided.
+- If the append fails, the command is not applied and its sender gets an error.
 - Rejected commands are not logged.
 
-Until the server has a database, a match that loses its silo is voided: no rating change, stakes returned.
+Until the server has a database, a match that loses its process is voided: no rating change, stakes returned.
 
 ## Alternatives
 
-**Void the match.** Nothing to build beyond finding orphaned matches and returning stakes. Acceptable for one local silo; in the cloud every rolling update or crash would cost players their games.
+**Void the match.** Nothing to build beyond finding orphaned matches and returning stakes. Acceptable for local runs; in the cloud every deploy and every stopped instance would cost players their games.
 
 **Store a snapshot of the state after every move.** One write per move as well, and recovery is a single read. It stores what can be computed, needs a serialized form of the whole state that has to stay compatible, and gives nothing for replays.
 
 **Store a snapshot at trick boundaries.** Fewer writes, but a crash rolls the match back past moves the players have already seen.
 
-**`JournaledGrain` from Orleans.** The same idea with the framework's event-sourcing model and providers. One grain type with two operations, append and read, does not need it.
+**Store the turn deadlines and resume the clocks.** A match abandoned by everyone would then end by itself. It needs something to wake the match while no process holds it, and it charges players for time the server was down.
+
+**An event-sourcing framework.** `JournaledGrain` was the candidate while a match was an Orleans grain. Two operations, append and read, do not need a framework.
 
 ## Consequences
 
 Easier:
 
-- A match survives a crash without losing a move.
-- A repeated command is recognised after recovery, because the `CorrelationId`s are in the log.
-- If a network split activates one match on two silos, the unique `(match_id, seq)` makes the second writer fail instead of forking the game.
+- A match survives a stop of its process without losing a move.
+- A repeated command needs no bookkeeping of its own. A command names the state version it answers, and once it is applied the version has moved on (`docs/ARCHITECTURE.md` §5.5).
+- Two processes can hold the same match for a while: after a deploy the previous revision still serves its open connections, while a player who reconnects lands on the new one (ADR 0003). The unique `(match_id, seq)` makes the second writer fail instead of forking the game, and the takeover row decides which of the two that is.
 - Recovery has one property to test: a game rebuilt from its log after any number of moves equals the original.
 
 Harder:
 
-- Every move waits for a database write.
-- A change to the rules engine changes how old logs replay. Running matches last minutes, so a deployment can let them finish on the version they started with; the stored rules version says which one that is. Replays do not read this log: they use the event log written when the match ends.
+- Every move waits for a database write, and so does every timeout and every bot move. A database outage stops every match; it never forks or loses one.
+- A change to the rules engine changes how old logs replay. Matches last minutes, so a deploy that changes the rules version voids the few in flight, and a deploy that does not change it lets them continue. Replays do not read this log: they use the event log written when the match ends.
+- A match nobody returns to stays unfinished in the database.
 - The log and the seed reveal every hidden card. Only the server reads these tables.
+
+## Amendments
+
+2026-12-22, after ADR 0006 replaced the Orleans grain with a match host inside one process and ADR 0003 chose Cloud Run:
+
+- A planned stop is no longer "the easy case". The first version assumed a grain could hand its state over; a stop is now treated as a crash.
+- A log row no longer holds a `CorrelationId` or the deadline of the next turn. Commands are bound to the state version instead of being deduplicated by id, and a rebuilt match gets fresh turn time.
+- Recovery is lazy, started by a returning player. The first version woke each running match with an Orleans reminder so that an abandoned match would still end.
+- A change of the rules version voids the matches in flight. The first version let them finish on the version they started with, which a deploy that replaces the process cannot do.
+- Added: what a failed append and a database outage mean, and the takeover row that settles which process owns a match when two hold it.

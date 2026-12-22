@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review client, server and contract changes against this repo's rules (AGENTS.md), in the conversation or as comments on a GitHub pull request. Use after a feature, refactor, multi-file bug fix, new or changed LifetimeScope registration, a Durak.Contracts change, or any grain, endpoint or persistence change.
+description: Review client, server and contract changes against this repo's rules (AGENTS.md), in the conversation or as comments on a GitHub pull request. Use after a feature, refactor, multi-file bug fix, new or changed LifetimeScope registration, a Durak.Contracts change, or any match host, endpoint or persistence change.
 context: fork
 agent: code-review
 ---
