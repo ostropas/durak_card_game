@@ -14,7 +14,7 @@ internal sealed class Playthrough
     {
         var seatCount = MinSeats + (int)((uint)seed % SeatCountVariants);
         Seats = [.. Enumerable.Range(1, seatCount).Select(number => new PlayerId(new Guid(number, 0, 0, new byte[8])))];
-        Game = DurakGame.Create(Seats, new SeededRandomSource(seed));
+        Game = DurakGame.Create(Seats, new TestRandomSource(seed));
         _choices = new Random(~seed);
     }
 

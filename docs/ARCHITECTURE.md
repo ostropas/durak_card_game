@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build and test). `Durak.Server` answers `/health`. `Durak.Domain` holds the rules engine for the throw-in mode, with its tests. The other projects are empty.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test and a coverage summary). `Durak.Server` answers `/health`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. The other projects are empty.
 - **Contracts, built:** `ProtocolVersion`.
-- **Not started:** the transfer mode, bots, protocol messages, client networking, the Gameplay scope, Firebase, persistence and cloud infrastructure.
+- **Not started:** the transfer mode, `HardBot`, protocol messages, client networking, the Gameplay scope, Firebase, persistence and cloud infrastructure.
 - **ADRs, written:** 0001 and 0002 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, and the scope table in §4.2 lists planned registrations separately.
@@ -180,10 +180,11 @@ durak/
 │  │  └─ Durak.LiveOps.Admin/       # (planned) Blazor console (stretch goal)
 │  └─ tests/
 │     ├─ Durak.Domain.Tests/        # xUnit, property-based (FsCheck)
+│     ├─ Durak.Bots.Tests/          # xUnit, FsCheck: bots play whole games
 │     ├─ Durak.Grains.Tests/        # (planned) Orleans TestCluster
 │     └─ Durak.Server.IntegrationTests/  # (planned) WebApplicationFactory + Testcontainers
 ├─ tools/
-│  ├─ Durak.BotRunner/              # (planned) console: bots play a game, replayed from its seed
+│  ├─ Durak.BotRunner/              # Console: bots play a game, replayed from its seed
 │  └─ Durak.LoadTest/               # (planned) NBomber: N bot clients over WebSocket
 ├─ infra/
 │  └─ terraform/                    # (planned) GCP project, GKE, Cloud SQL, Memorystore, GCS, IAM, Pub/Sub, BigQuery
@@ -864,12 +865,12 @@ public sealed class DurakGame
 - An available action is the command itself: `GetAvailableActions` returns `GameCommand` values.
 - Events carry only what every player may know; a drawn card appears as a count. A player's own cards come from `GetViewFor`.
 - The second `Create` deals a given deck. Rule tests use it to set up a position; the server always deals a shuffled standard deck.
-- The server shuffles with a cryptographic RNG. The seed is stored with the match for replays and dispute review.
+- The shuffle draws from `SeededRandomSource`, a SHA-256 counter stream over a 32-byte seed: the deck order cannot be worked out from the cards a player has seen, and a seed deals the same game on any .NET version. The server takes the seed from the system's cryptographic RNG and stores it with the match for replays and dispute review.
 - The state is immutable or cheaply copyable, which suits tests, bots (simulations) and replays.
 
 ### 6.2 Durak.Bots — AI
 
-- `EasyBot` — heuristic: defend with the lowest card that beats, save trumps.
+- `EasyBot` — heuristic: attack and defend with the lowest card that does the job, save trumps. It is a stateless function of a `PlayerView` and the available actions, so a bot knows only what a player in that seat knows.
 - `HardBot` — **ISMCTS** (Information Set Monte Carlo Tree Search): samples possible deals of the hidden cards and simulates games on `Durak.Domain`.
 - A bot takes the seat of a player who left and fills the lobby when matchmaking waits longer than X seconds (and is labelled as a bot).
 
@@ -1053,7 +1054,7 @@ The load test result (chart + configuration) goes in the README, along with proo
 ## 11. CI/CD and Releases
 
 **`server.yml`** (GitHub Actions):
-`dotnet build` → `dotnet test` (+ coverage) → GCP auth via `google-github-actions/auth` with **Workload Identity Federation** (no keys) → Docker build → push to Artifact Registry → `terraform plan` (on PRs) / `apply` (on main) → `helm upgrade` to GKE → smoke test on `/health`.
+`dotnet build` → `dotnet test` (+ coverage: a summary on the run page, the HTML report as an artifact) → GCP auth via `google-github-actions/auth` with **Workload Identity Federation** (no keys) → Docker build → push to Artifact Registry → `terraform plan` (on PRs) / `apply` (on main) → `helm upgrade` to GKE → smoke test on `/health`.
 
 **`client.yml`**:
 GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → APK (the Addressables content build runs as part of the player build) as an artifact and in **GitHub Releases** on a `v*` tag.

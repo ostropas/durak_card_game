@@ -6,12 +6,14 @@ on:
     paths:
       - server/**
       - shared/**
+      - tools/**
       - global.json
       - .github/workflows/server.yml
   pull_request:
     paths:
       - server/**
       - shared/**
+      - tools/**
       - global.json
       - .github/workflows/server.yml
 
@@ -36,4 +38,15 @@ jobs:
         run: dotnet build server/Durak.slnx --configuration Release
 
       - name: Test
-        run: dotnet test server/Durak.slnx --configuration Release --no-build
+        run: dotnet test server/Durak.slnx --configuration Release --no-build --collect "XPlat Code Coverage" --results-directory coverage/raw
+
+      - name: Coverage summary
+        run: |
+          dotnet tool install dotnet-reportgenerator-globaltool --version 5.6.3 --tool-path coverage/tool
+          coverage/tool/reportgenerator "-reports:coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report "-reporttypes:Html;MarkdownSummaryGithub"
+          cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage/report
