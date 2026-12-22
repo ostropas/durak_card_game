@@ -10,7 +10,7 @@
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test and a coverage summary). `Durak.Server` answers `/health`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. The other projects are empty.
 - **Contracts, built:** `ProtocolVersion`.
 - **Not started:** the transfer mode, `HardBot`, protocol messages, client networking, the Gameplay scope, Firebase, persistence and cloud infrastructure.
-- **ADRs, written:** 0001 and 0002 in `docs/adr/`.
+- **ADRs, written:** 0001, 0002 and 0005 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, and the scope table in §4.2 lists planned registrations separately.
 
@@ -193,7 +193,7 @@ durak/
 ├─ docs/
 │  ├─ ARCHITECTURE.md
 │  ├─ PROTOCOL.md                   # (planned)
-│  └─ adr/                          # 0001-server-authoritative.md, 0002-orleans.md; (planned) 0003-gke-vs-cloud-run.md, 0004-postgres-vs-firestore.md, ...
+│  └─ adr/                          # 0001-server-authoritative.md, 0002-orleans.md, 0005-match-command-log.md; (planned) 0003-gke-vs-cloud-run.md, 0004-postgres-vs-firestore.md, ...
 ├─ AGENTS.md                        # Rules for AI agents and the code-review spec entry point
 ├─ global.json                      # pins the .NET SDK for every dotnet command in the repo
 ├─ docker-compose.yml               # (planned) postgres, redis, firebase emulators, pubsub emulator
@@ -930,6 +930,7 @@ wallets(player_id, coins, version)
 player_stats(player_id, games, wins, durak_count, rating, rating_deviation)
 inventory_items(player_id, item_id, acquired_at, source)
 matches(id, mode, started_at, ended_at, seed, result_json)
+match_commands(match_id, seq, player_id, command, correlation_id, turn_deadline)  -- UNIQUE(match_id, seq); ADR 0005
 match_participants(match_id, player_id, place, rating_delta)
 reward_grants(id, player_id, source_type, source_id, payload, granted_at)  -- UNIQUE(source_type, source_id, player_id)
 tournaments(id, type, starts_at, ends_at, config_json, status)
