@@ -2,10 +2,13 @@
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <!-- Test names read Subject_Behaviour, as in the client tests. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="FsCheck.Xunit" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />

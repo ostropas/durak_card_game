@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build and test). `Durak.Server` answers `/health`; the other projects are empty.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build and test). `Durak.Server` answers `/health`. `Durak.Domain` holds the rules engine for the throw-in mode, with its tests. The other projects are empty.
 - **Contracts, built:** `ProtocolVersion`.
-- **Not started:** the rules engine, protocol messages, client networking, the Gameplay scope, Firebase, persistence and cloud infrastructure.
+- **Not started:** the transfer mode, bots, protocol messages, client networking, the Gameplay scope, Firebase, persistence and cloud infrastructure.
 - **ADRs, written:** 0001 and 0002 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, and the scope table in §4.2 lists planned registrations separately.
@@ -183,6 +183,7 @@ durak/
 │     ├─ Durak.Grains.Tests/        # (planned) Orleans TestCluster
 │     └─ Durak.Server.IntegrationTests/  # (planned) WebApplicationFactory + Testcontainers
 ├─ tools/
+│  ├─ Durak.BotRunner/              # (planned) console: bots play a game, replayed from its seed
 │  └─ Durak.LoadTest/               # (planned) NBomber: N bot clients over WebSocket
 ├─ infra/
 │  └─ terraform/                    # (planned) GCP project, GKE, Cloud SQL, Memorystore, GCS, IAM, Pub/Sub, BigQuery
@@ -850,15 +851,19 @@ A pure library with no I/O. It's the easiest part to cover with tests and the on
 ```csharp
 public sealed class DurakGame
 {
-    public static DurakGame Create(GameRules rules, IReadOnlyList<PlayerId> seats, IRandomSource rng);
+    public static DurakGame Create(IReadOnlyList<PlayerId> seats, IRandomSource rng);
+    public static DurakGame Create(IReadOnlyList<PlayerId> seats, IReadOnlyList<Card> deck, IRandomSource rng);
 
-    public Result<IReadOnlyList<GameEvent>> Execute(PlayerId player, GameCommand command);
-    public IReadOnlyList<GameAction> GetAvailableActions(PlayerId player);
+    public CommandResult Execute(PlayerId player, GameCommand command);   // the events, or why the command was rejected
+    public IReadOnlyList<GameCommand> GetAvailableActions(PlayerId player);
     public PlayerView GetViewFor(PlayerId player);   // projection with hidden information removed
 }
 ```
 
-- Modes: throw-in (podkidnoy) and transfer (perevodnoy), 2–6 players, 36-card deck, throw-in limit (6, or the defender's card count).
+- Modes: throw-in (podkidnoy) and transfer (perevodnoy), 2–6 players, 36-card deck, throw-in limit (6, or the defender's card count). `Create` takes a `GameRules` argument once the transfer mode gives it something to choose.
+- An available action is the command itself: `GetAvailableActions` returns `GameCommand` values.
+- Events carry only what every player may know; a drawn card appears as a count. A player's own cards come from `GetViewFor`.
+- The second `Create` deals a given deck. Rule tests use it to set up a position; the server always deals a shuffled standard deck.
 - The server shuffles with a cryptographic RNG. The seed is stored with the match for replays and dispute review.
 - The state is immutable or cheaply copyable, which suits tests, bots (simulations) and replays.
 
@@ -1032,7 +1037,7 @@ The $300 GCP sign-up credit covers the start. After a demo, the cluster can scal
 
 | Level | What | Tools |
 |---|---|---|
-| Domain unit | Every Durak rule and edge case (transfer, throw-in limit, empty deck, draw) | xUnit, FluentAssertions, **FsCheck** (properties: "36 cards are always in play", "a defender can't beat with a lower card") |
+| Domain unit | Every Durak rule and edge case (transfer, throw-in limit, empty deck, draw) | xUnit, **FsCheck** (properties: "36 cards are always in play", "a defender can't beat with a lower card") |
 | Grains | A whole match, timeouts, reconnect, idempotent rewards | Orleans `TestCluster` |
 | Integration | REST + WebSocket end to end, migrations | `WebApplicationFactory`, Testcontainers (PostgreSQL, Redis, Pub/Sub emulator) |
 | Contract | Serialization matches on client and server | MessagePack round-trip tests in both projects |
@@ -1088,7 +1093,7 @@ GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, I
 | Milestone | Outcome | Demonstrates |
 |---|---|---|
 | **M0. Foundations** | Monorepo, `Durak.Contracts` as a UPM package, CI for both sides, ADRs 0001–0003 | Architecture, CI |
-| **M1. Domain + Bots** | Rules engine with tests, EasyBot, a console bot-vs-bot runner | Pure C#, testing, AI |
+| **M1. Domain + Bots** | Rules engine with tests, EasyBot, a console bot-vs-bot runner that replays a game from its seed, test coverage in server CI | Pure C#, testing, AI |
 | **M2. Realtime match** | 1v1 over WebSocket locally: single-silo Orleans, MVP client, animations, reconnect | **Server-side game logic** |
 | **M3. Accounts & Progress** | Firebase Auth, profile, wallet, rating, rewards, PostgreSQL | Progress sync, **Firebase** |
 | **M4. Cloud** | Terraform, GKE Autopilot, Cloud SQL, Gateway, Workload Identity, OpenTelemetry | **GCP**, DevOps |
