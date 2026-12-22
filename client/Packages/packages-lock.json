@@ -31,7 +31,9 @@
       "version": "file:../../shared/Durak.Contracts",
       "depth": 0,
       "source": "local",
-      "dependencies": {}
+      "dependencies": {
+        "org.nuget.messagepack": "4.1.2"
+      }
     },
     "com.google.external-dependency-manager": {
       "version": "1.2.190",
@@ -286,8 +288,23 @@
       "dependencies": {},
       "url": "https://package.openupm.com"
     },
+    "org.nuget.messagepack": {
+      "version": "4.1.2",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {
+        "org.nuget.microsoft.bcl.asyncinterfaces": "8.0.0",
+        "org.nuget.serializerfoundation": "1.4.2",
+        "org.nuget.system.collections.immutable": "8.0.0",
+        "org.nuget.system.io.pipelines": "8.0.0",
+        "org.nuget.system.memory": "4.6.3",
+        "org.nuget.system.runtime.compilerservices.unsafe": "6.1.2",
+        "org.nuget.system.text.json": "8.0.5"
+      },
+      "url": "https://unitynuget-registry.openupm.com"
+    },
     "org.nuget.microsoft.bcl.asyncinterfaces": {
-      "version": "6.0.0",
+      "version": "8.0.0",
       "depth": 2,
       "source": "registry",
       "dependencies": {
@@ -318,11 +335,31 @@
       },
       "url": "https://unitynuget-registry.openupm.com"
     },
+    "org.nuget.serializerfoundation": {
+      "version": "1.4.2",
+      "depth": 2,
+      "source": "registry",
+      "dependencies": {
+        "org.nuget.system.memory": "4.6.3",
+        "org.nuget.system.runtime.compilerservices.unsafe": "6.1.2"
+      },
+      "url": "https://unitynuget-registry.openupm.com"
+    },
     "org.nuget.system.buffers": {
-      "version": "4.5.1",
-      "depth": 1,
+      "version": "4.6.1",
+      "depth": 3,
       "source": "registry",
       "dependencies": {},
+      "url": "https://unitynuget-registry.openupm.com"
+    },
+    "org.nuget.system.collections.immutable": {
+      "version": "8.0.0",
+      "depth": 2,
+      "source": "registry",
+      "dependencies": {
+        "org.nuget.system.memory": "4.5.5",
+        "org.nuget.system.runtime.compilerservices.unsafe": "6.0.0"
+      },
       "url": "https://unitynuget-registry.openupm.com"
     },
     "org.nuget.system.componentmodel.annotations": {
@@ -332,29 +369,65 @@
       "dependencies": {},
       "url": "https://unitynuget-registry.openupm.com"
     },
-    "org.nuget.system.memory": {
-      "version": "4.5.5",
-      "depth": 1,
+    "org.nuget.system.io.pipelines": {
+      "version": "8.0.0",
+      "depth": 2,
       "source": "registry",
       "dependencies": {
         "org.nuget.system.buffers": "4.5.1",
-        "org.nuget.system.numerics.vectors": "4.4.0",
-        "org.nuget.system.runtime.compilerservices.unsafe": "4.5.3"
+        "org.nuget.system.memory": "4.5.5",
+        "org.nuget.system.threading.tasks.extensions": "4.5.4"
+      },
+      "url": "https://unitynuget-registry.openupm.com"
+    },
+    "org.nuget.system.memory": {
+      "version": "4.6.3",
+      "depth": 2,
+      "source": "registry",
+      "dependencies": {
+        "org.nuget.system.buffers": "4.6.1",
+        "org.nuget.system.numerics.vectors": "4.6.1",
+        "org.nuget.system.runtime.compilerservices.unsafe": "6.1.2"
       },
       "url": "https://unitynuget-registry.openupm.com"
     },
     "org.nuget.system.numerics.vectors": {
-      "version": "4.4.0",
-      "depth": 2,
+      "version": "4.6.1",
+      "depth": 3,
       "source": "registry",
       "dependencies": {},
       "url": "https://unitynuget-registry.openupm.com"
     },
     "org.nuget.system.runtime.compilerservices.unsafe": {
-      "version": "6.0.0",
-      "depth": 1,
+      "version": "6.1.2",
+      "depth": 2,
       "source": "registry",
       "dependencies": {},
+      "url": "https://unitynuget-registry.openupm.com"
+    },
+    "org.nuget.system.text.encodings.web": {
+      "version": "8.0.0",
+      "depth": 3,
+      "source": "registry",
+      "dependencies": {
+        "org.nuget.system.buffers": "4.5.1",
+        "org.nuget.system.memory": "4.5.5",
+        "org.nuget.system.runtime.compilerservices.unsafe": "6.0.0"
+      },
+      "url": "https://unitynuget-registry.openupm.com"
+    },
+    "org.nuget.system.text.json": {
+      "version": "8.0.5",
+      "depth": 2,
+      "source": "registry",
+      "dependencies": {
+        "org.nuget.microsoft.bcl.asyncinterfaces": "8.0.0",
+        "org.nuget.system.text.encodings.web": "8.0.0",
+        "org.nuget.system.buffers": "4.5.1",
+        "org.nuget.system.memory": "4.5.5",
+        "org.nuget.system.runtime.compilerservices.unsafe": "6.0.0",
+        "org.nuget.system.threading.tasks.extensions": "4.5.4"
+      },
       "url": "https://unitynuget-registry.openupm.com"
     },
     "org.nuget.system.threading.channels": {

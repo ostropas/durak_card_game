@@ -13,4 +13,8 @@
     <Compile Include="..\..\..\shared\Durak.Contracts\Runtime\**\*.cs" LinkBase="Runtime" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="MessagePack" />
+  </ItemGroup>
+
 </Project>
