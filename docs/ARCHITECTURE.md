@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test and a coverage summary). `Durak.Server` answers `/health`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. The other projects are empty; `Durak.Grains.Abstractions` and `Durak.Grains` are left from the Orleans plan and go away when `Durak.Matches` arrives.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health` and echoes every envelope sent to `/ws`, within tight limits because the address is public. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. The other projects are empty; `Durak.Grains.Abstractions` and `Durak.Grains` are left from the Orleans plan and go away when `Durak.Matches` arrives.
 - **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `Hello` and `ProtocolSerializer`.
-- **Not started:** the transfer mode, `HardBot`, the other protocol messages, the match host, client networking, the Gameplay scope, persistence and cloud infrastructure.
+- **Not started:** the transfer mode, `HardBot`, the other protocol messages, the match host, client networking, the Gameplay scope, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -177,11 +177,11 @@ durak/
 │     ├─ Durak.Bots.Tests/          # xUnit, FsCheck: bots play whole games
 │     ├─ Durak.Contracts.Tests/     # xUnit: the bytes of protocol messages, also pinned by the client tests
 │     ├─ Durak.Matches.Tests/       # (planned) Whole matches in-process on FakeTimeProvider
-│     └─ Durak.Server.IntegrationTests/  # (planned) WebApplicationFactory + Testcontainers
+│     └─ Durak.Server.IntegrationTests/  # WebApplicationFactory: `/ws` so far; (planned) Testcontainers
 ├─ tools/
 │  ├─ Durak.BotRunner/              # Console: bots play a game, replayed from its seed
 │  └─ Durak.LoadTest/               # (planned) NBomber: N bot clients over WebSocket
-├─ infra/                           # (planned) gcloud setup script for the cloud resources; Terraform later (§9.2)
+├─ infra/setup-gcp.sh               # gcloud setup script for the cloud resources; Terraform later (§9.2)
 ├─ docs/
 │  ├─ ARCHITECTURE.md
 │  ├─ PROTOCOL.md                   # (planned)
@@ -190,7 +190,7 @@ durak/
 ├─ global.json                      # pins the .NET SDK for every dotnet command in the repo
 ├─ docker-compose.yml               # (planned) PostgreSQL for local runs
 └─ .github/workflows/
-   ├─ server.yml                    # dotnet build + test; image and Cloud Run deploy steps planned (§11)
+   ├─ server.yml                    # dotnet build + test; image and Cloud Run deploy from main (§11)
    └─ client.yml                    # EditMode tests; PlayMode tests and the APK build planned (§11)
 ```
 
@@ -1076,7 +1076,7 @@ Added later, each with the feature that needs it: Cloud Storage (match replays),
 
 **Keyless identity.** The service runs under its own service account. The Cloud SQL connection uses it, and so does the Firebase Admin SDK once a feature needs it (Application Default Credentials). GitHub Actions authenticates with Workload Identity Federation. There are no JSON keys anywhere, CI included.
 
-**Setup.** A `gcloud` script in `infra/` creates the project's resources and can be run again safely. Terraform replaces it when a second environment appears.
+**Setup.** `infra/setup-gcp.sh` creates the project's resources, holds the settings of the Cloud Run service and can be run again safely. A deploy from GitHub Actions changes the image only. Everything is in `europe-west1`: close to the players and in Cloud Run's cheaper price tier. The database is added to the script with the feature that needs it. Terraform replaces the script when a second environment appears.
 
 The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert is set on the first day; it notifies and does not cap spending. The database can be stopped for a period in which the demo does not have to be reachable: a stopped instance is billed for its storage only, and the game does not work without it.
 
@@ -1104,7 +1104,7 @@ The load test belongs to the scale-out step (§14): its result (chart + configur
 ## 11. CI/CD and Releases
 
 **`server.yml`** (GitHub Actions):
-`dotnet build` → `dotnet test` (+ coverage: a summary on the run page, the HTML report as an artifact) → GCP auth via `google-github-actions/auth` with **Workload Identity Federation** (no keys) → container image → push to Artifact Registry → deploy to Cloud Run → smoke test on `/health`. Today the workflow ends after the coverage report.
+`dotnet build` → `dotnet test` (+ coverage: a summary on the run page, the HTML report as an artifact) → GCP auth via `google-github-actions/auth` with **Workload Identity Federation** (no keys) → container image → push to Artifact Registry → deploy to Cloud Run → smoke test on `/health`. The .NET SDK builds the image, so there is no Dockerfile. Only a run on `main` can get Google credentials: the identity provider checks the repository and the branch.
 
 A schema migration must leave the previous revision working: after a deploy that revision still serves its open connections ([ADR 0003](adr/0003-cloud-run.md)).
 
