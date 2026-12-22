@@ -17,7 +17,7 @@ public sealed class DealTests
     {
         var seats = Seats(seatCount);
 
-        var game = DurakGame.Create(seats, new SeededRandomSource(7));
+        var game = DurakGame.Create(seats, new TestRandomSource(7));
 
         var views = seats.Select(game.GetViewFor).ToList();
         Assert.All(views, view => Assert.Equal(6, view.Hand.Count));
@@ -29,11 +29,23 @@ public sealed class DealTests
     {
         var seats = Seats(6);
 
-        var game = DurakGame.Create(seats, new SeededRandomSource(7));
+        var game = DurakGame.Create(seats, new TestRandomSource(7));
 
         var dealt = seats.SelectMany(seat => game.GetViewFor(seat).Hand).ToList();
         Assert.Equal(Cards.StandardDeck().Count, dealt.Count);
         Assert.Equal(Cards.StandardDeck().ToHashSet(), dealt.ToHashSet());
+    }
+
+    [Fact]
+    public void Create_DealsTheGameFixedForASeed()
+    {
+        byte[] seed = [.. Enumerable.Range(0, SeededRandomSource.SeedLength).Select(index => (byte)index)];
+
+        var game = DurakGame.Create([Duel.Alice, Duel.Bob], new SeededRandomSource(seed));
+
+        Assert.Equal(Cards.Hand("J♠ 7♦ 8♣ 10♦ 6♣ 9♣"), game.GetViewFor(Duel.Alice).Hand);
+        Assert.Equal(Cards.Hand("7♥ A♣ J♥ 7♣ 10♣ 6♥"), game.GetViewFor(Duel.Bob).Hand);
+        Assert.Equal(Cards.Card("6♦"), game.GetViewFor(Duel.Alice).Trump);
     }
 
     [Fact]
@@ -76,13 +88,13 @@ public sealed class DealTests
     [InlineData(7)]
     public void Create_RejectsASeatCountOutsideTwoToSix(int seatCount)
     {
-        Assert.Throws<ArgumentException>(() => DurakGame.Create(Seats(seatCount), new SeededRandomSource(7)));
+        Assert.Throws<ArgumentException>(() => DurakGame.Create(Seats(seatCount), new TestRandomSource(7)));
     }
 
     [Fact]
     public void Create_RejectsAPlayerSeatedTwice()
     {
-        Assert.Throws<ArgumentException>(() => DurakGame.Create([Duel.Alice, Duel.Alice], new SeededRandomSource(7)));
+        Assert.Throws<ArgumentException>(() => DurakGame.Create([Duel.Alice, Duel.Alice], new TestRandomSource(7)));
     }
 
     [Fact]

@@ -34,6 +34,6 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.underscore_camel_case.required_prefix = _
 dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 
-# Unity compiles C# 9, which has no file-scoped namespaces; only server code uses them.
-[server/**/*.cs]
+# Unity compiles C# 9, which has no file-scoped namespaces; only server and tools code uses them.
+[{server,tools}/**/*.cs]
 csharp_style_namespace_declarations = file_scoped:suggestion

@@ -4,6 +4,7 @@
 bin/
 obj/
 TestResults/
+coverage/
 *.user
 *.DotSettings.user
 .vs/

@@ -13,6 +13,7 @@ Server-authoritative multiplayer Durak: a thin Unity client for Android, a .NET/
 | `client/` | Unity 6 project (Android) |
 | `server/` | .NET 10 solution: host, rules engine, bots, grains, persistence, tests |
 | `shared/Durak.Contracts/` | Protocol messages shared by client and server; a UPM package for Unity, compiled into `server/src/Durak.Contracts` for .NET |
+| `tools/` | Console runner where two bots play a game |
 | `docs/` | Architecture and ADRs |
 
 ## Getting Started
@@ -25,6 +26,12 @@ dotnet build server/Durak.slnx && dotnet test server/Durak.slnx
 
 ```bash
 dotnet run --project server/src/Durak.Server
+```
+
+Two bots play a game in the console; `--seed <hex>` replays one:
+
+```bash
+dotnet run --project tools/Durak.BotRunner
 ```
 
 Client: open `client/` in Unity Hub with the editor version from `client/ProjectSettings/ProjectVersion.txt`.

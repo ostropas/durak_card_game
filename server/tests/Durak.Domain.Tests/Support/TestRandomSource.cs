@@ -1,6 +1,6 @@
 namespace Durak.Domain.Tests.Support;
 
-internal sealed class SeededRandomSource(int seed) : IRandomSource
+internal sealed class TestRandomSource(int seed) : IRandomSource
 {
     private readonly Random _random = new(seed);
 
