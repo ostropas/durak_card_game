@@ -12,6 +12,7 @@
     <Project Path="tests/Durak.Bots.Tests/Durak.Bots.Tests.csproj" />
     <Project Path="tests/Durak.Contracts.Tests/Durak.Contracts.Tests.csproj" />
     <Project Path="tests/Durak.Domain.Tests/Durak.Domain.Tests.csproj" />
+    <Project Path="tests/Durak.Server.IntegrationTests/Durak.Server.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="../tools/Durak.BotRunner/Durak.BotRunner.csproj" />

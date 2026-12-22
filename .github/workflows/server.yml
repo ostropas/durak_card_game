@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: server-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
@@ -50,3 +50,46 @@ jobs:
         with:
           name: coverage-report
           path: coverage/report
+
+  deploy:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: durak-cards-46509
+      REGION: europe-west1
+      SERVICE: durak-server
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/805214557048/locations/global/workloadIdentityPools/github/providers/durak-card-game
+          service_account: github-deploy@durak-cards-46509.iam.gserviceaccount.com
+
+      - name: Publish the image
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          dotnet publish server/src/Durak.Server --configuration Release --os linux --arch x64 -t:PublishContainer \
+            -p:ContainerRegistry="$REGION-docker.pkg.dev" \
+            -p:ContainerRepository="$PROJECT/durak/$SERVICE" \
+            -p:ContainerImageTag="$GITHUB_SHA"
+
+      - name: Deploy
+        run: |
+          gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --quiet \
+            --image "$REGION-docker.pkg.dev/$PROJECT/durak/$SERVICE:$GITHUB_SHA"
+          # After a rollback the traffic stays on the old revision until it is moved.
+          gcloud run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" --quiet --to-latest
+
+      - name: Smoke test
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "$url/health"
