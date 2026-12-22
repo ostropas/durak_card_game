@@ -3,5 +3,8 @@
   "version": "0.1.0",
   "displayName": "Durak Contracts",
   "description": "Client-server protocol messages and DTOs shared by the Unity client and the .NET server.",
-  "unity": "6000.0"
+  "unity": "6000.0",
+  "dependencies": {
+    "org.nuget.messagepack": "4.1.2"
+  }
 }

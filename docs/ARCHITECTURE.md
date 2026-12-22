@@ -8,8 +8,8 @@
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test and a coverage summary). `Durak.Server` answers `/health`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. The other projects are empty; `Durak.Grains.Abstractions` and `Durak.Grains` are left from the Orleans plan and go away when `Durak.Matches` arrives.
-- **Contracts, built:** `ProtocolVersion`.
-- **Not started:** the transfer mode, `HardBot`, protocol messages, the match host, client networking, the Gameplay scope, persistence and cloud infrastructure.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `Hello` and `ProtocolSerializer`.
+- **Not started:** the transfer mode, `HardBot`, the other protocol messages, the match host, client networking, the Gameplay scope, persistence and cloud infrastructure.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -155,8 +155,8 @@ durak/
 │  └─ .gitignore                    # Unity ignore rules, anchored to client/
 ├─ shared/
 │  └─ Durak.Contracts/              # UPM package: package.json + Runtime/ (asmdef + sources, C# 9)
-│     └─ Runtime/                   # ProtocolVersion, IsExternalInit polyfill
-│        ├─ Messages/               # (planned) C2S / S2C messages
+│     └─ Runtime/                   # Envelope, ProtocolSerializer, ProtocolVersion, IsExternalInit polyfill
+│        ├─ Messages/               # C2S / S2C messages: Hello so far
 │        └─ Dto/                    # (planned) REST DTOs
 ├─ server/
 │  ├─ Durak.slnx
@@ -175,6 +175,7 @@ durak/
 │  └─ tests/
 │     ├─ Durak.Domain.Tests/        # xUnit, property-based (FsCheck)
 │     ├─ Durak.Bots.Tests/          # xUnit, FsCheck: bots play whole games
+│     ├─ Durak.Contracts.Tests/     # xUnit: the bytes of protocol messages, also pinned by the client tests
 │     ├─ Durak.Matches.Tests/       # (planned) Whole matches in-process on FakeTimeProvider
 │     └─ Durak.Server.IntegrationTests/  # (planned) WebApplicationFactory + Testcontainers
 ├─ tools/
@@ -600,7 +601,7 @@ public sealed class HandPresenter : IInitializable
 | An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
 | `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
 
-**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`), R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) and LitMotion (`com.annulusgames.lit-motion`), the tween library behind window and widget animations. The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. So far that means no NuGetForUnity and no DLLs committed under `Assets/`; versions are pinned in `packages-lock.json`. The Firebase SDK is the exception to the registries: Google publishes it only as tarballs, so `client/GooglePackages/` holds them in Git LFS and the manifest points at the files. All Firebase packages stay on one version. Their dependency, the External Dependency Manager, comes from OpenUPM. MessagePack is not installed yet; M2 (§14) installs it and proves both on a device before anything depends on them. MessagePack-CSharp's documented Unity setup goes through NuGetForUnity and a git URL, not a registry, and the library has two live major versions with different APIs (v3 in maintenance, v4 current). M2 picks the version and the install path; if it can't come from a registry, the exception is recorded here.
+**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`), R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) and LitMotion (`com.annulusgames.lit-motion`), the tween library behind window and widget animations. The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`), MessagePack (`org.nuget.messagepack`, a dependency of the contracts package itself) and what they depend on. So far that means no NuGetForUnity and no DLLs committed under `Assets/`; versions are pinned in `packages-lock.json`. The Firebase SDK is the exception to the registries: Google publishes it only as tarballs, so `client/GooglePackages/` holds them in Git LFS and the manifest points at the files. All Firebase packages stay on one version. Their dependency, the External Dependency Manager, comes from OpenUPM. MessagePack-CSharp is on v4: v3 is in maintenance, and v4 has a formatter set meant for IL2CPP. Its documented Unity setup goes through NuGetForUnity, but the registry package works too and brings the source generator with it; a round trip under IL2CPP was checked on a device. The server and the contracts package pin the same version.
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
@@ -762,12 +763,14 @@ Both are served by the same process at the Cloud Run service's own address (§9)
 ```csharp
 [MessagePackObject]
 public sealed record Envelope(
-    [property: Key(0)] ushort Type,       // MessageType enum
+    [property: Key(0)] MessageType Type,  // ushort, append-only
     [property: Key(1)] uint RequestId,    // chosen by the client for a request and echoed in its reply; 0 otherwise
     [property: Key(2)] byte[] Payload);
 ```
 
 Positional records compile in Unity and on netstandard2.1 because `shared/Durak.Contracts/Runtime/IsExternalInit.cs` provides the compiler type they need.
+
+Both sides read and write messages through `ProtocolSerializer`. It allows only the formatters MessagePack generates at compile time, so a type IL2CPP could not serialize fails in the server tests already.
 
 The envelope has no sequence numbers. TCP already orders what is sent on one connection, and nothing is resumed across connections: a reconnect always starts from a snapshot (§5.6). What has to stay ordered across connections is the state of a match, and that is the `StateVersion` inside the match messages (§5.5).
 
