@@ -142,7 +142,7 @@ durak/
 │  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
 │  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
-│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the VIBRATE manifest callback and the Android build hooks; (planned) the recorded-match player
+│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the Android manifest and build callbacks; (planned) the recorded-match player
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
 │  │  │  ├─ Art/UI/                 # Generated sprites, felt textures and icon PNGs, the UI_Common sprite atlas, fonts
@@ -674,7 +674,7 @@ Products are added one at a time, each proven by a build on a device, starting w
 - **No Google Play services, no Firebase.** The step only checks for them. The SDK's repair dialog can wait forever behind the loading screen, so it is not used while the game runs without sign-in.
 - **Two API keys.** The key in `google-services.json` is restricted to the package name and the release certificate. The Editor cannot sign its requests, so there Firebase starts with a key of its own from `client/UserSettings/firebase-editor-key.txt`, which is not committed.
 - **Android libraries.** The External Dependency Manager writes the Firebase dependencies into the committed Gradle templates and resolves them during a build, not in the background. What it unpacks from the tarballs, and the files the Firebase plugins generate, are not committed. The build hooks of both plugins fail for scenes in a Content Directory, so `ContentSceneBuildHooks` skips them there.
-- The Android dependencies of the SDK include Google Analytics, although the Analytics package is not installed.
+- The Android dependencies of the SDK include Google Analytics, although the Analytics package is not installed. Its advertising permissions are removed from the APK (`AdPermissions`).
 
 ### 4.9 UI (uGUI)
 
