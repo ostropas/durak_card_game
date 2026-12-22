@@ -669,7 +669,7 @@ Products are added one at a time, each proven by a build on a device, starting w
 
 ### 4.9 UI (uGUI)
 
-The UI is standard uGUI with TextMeshPro. Screens and windows are assembled from shared widget prefabs, so a new window is mostly composition.
+The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows are assembled from shared widget prefabs, so a new window is mostly composition.
 
 **Canvases.**
 - Each child scene has one Screen Space – Camera canvas for its main screen, at sort order 0.
