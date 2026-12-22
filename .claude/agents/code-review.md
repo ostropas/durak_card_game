@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Reviews client, server and contract changes against this repo's rules (AGENTS.md). Use proactively after a feature, refactor, multi-file bug fix, new or changed LifetimeScope registration, a Durak.Contracts change, any grain, endpoint or persistence change, and whenever AGENTS.md calls for the code-review agent."
+description: "Reviews client, server and contract changes against this repo's rules (AGENTS.md). Use proactively after a feature, refactor, multi-file bug fix, new or changed LifetimeScope registration, a Durak.Contracts change, any match host, endpoint or persistence change, and whenever AGENTS.md calls for the code-review agent."
 model: opus
 color: purple
 ---

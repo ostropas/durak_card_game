@@ -2,7 +2,7 @@
 
 ## Stack & Targets
 - Client: Unity 6 (`client/ProjectSettings/ProjectVersion.txt`), C#, IL2CPP, URP 2D. Android only, shipped as an APK. VContainer, R3, UniTask, Addressables, MVP, uGUI, LitMotion, Input System, Firebase SDK
-- Server: .NET 10, ASP.NET Core (REST + WebSocket), Microsoft Orleans, EF Core + PostgreSQL, Redis. Runs on GCP (GKE Autopilot); Firebase lives in the same GCP project
+- Server: .NET 10, ASP.NET Core (REST + WebSocket), EF Core + PostgreSQL. One process holds every running match in memory (`docs/adr/0006-single-process-match-host.md`). Runs on GCP (Cloud Run, Cloud SQL); Firebase lives in the same GCP project
 - Shared: `Durak.Contracts` (netstandard2.1, MessagePack), referenced by the server and by Unity as a UPM package
 - The design is in `docs/ARCHITECTURE.md`. Read the section for a system before changing it, and update the doc in the same change when the design moves
 - The doc records decisions, boundaries and data ownership. Behaviour a test already pins (timings, fallbacks, edge cases) stays out of it
@@ -14,7 +14,7 @@
 - When a request leaves a design choice open, ask once, listing the options and your pick, before creating or restructuring files
 - Build for the feature in the request. No service, option or failure path for a case no current feature reaches; list what you left out in the report
 - Before adding a type to `Infrastructure`, `UI` or `Editor`, name the MainMenu, Gameplay or server feature that needs it now
-- **After a feature, a refactor, a multi-file bug fix, a new or changed `LifetimeScope` registration, a change to `Durak.Contracts`, or any change to a grain, endpoint or persistence code, run the `code-review` agent before reporting the work as done** (`## Tool Bindings`). Show its findings to the user; never apply them unasked
+- **After a feature, a refactor, a multi-file bug fix, a new or changed `LifetimeScope` registration, a change to `Durak.Contracts`, or any change to the match host, an endpoint or persistence code, run the `code-review` agent before reporting the work as done** (`## Tool Bindings`). Show its findings to the user; never apply them unasked
 - Server: run `dotnet test` for the projects you touched. Client: no Unity builds or Editor test runs unless asked
 - Commit only when asked. Short commit messages; PR descriptions say what changed for the player first, internals after
 
@@ -22,7 +22,7 @@
 - Explicit access modifiers, `var`, early returns, no redundant `this.`. Unity objects are null-checked with `if (obj)`
 - Comments only for what code can't say: a quirk forced by an SDK, engine or platform; code that looks wrong but is deliberate; tool directives. Everything else goes into a name, a type, a smaller method, an assert or a test. XML doc comments only on public types of `Durak.Contracts`
 - KISS and SOLID: composition over inheritance, immutable data, no hidden shared state, constructor injection
-- An interface needs a reason: a second implementation, a test that fakes it, a narrower surface than its class (a read-only model), a dependency that points up the assembly graph, or a framework that requires it (grains). Otherwise register the concrete class
+- An interface needs a reason: a second implementation, a test that fakes it, a narrower surface than its class (a read-only model), a dependency that points up the assembly graph, or a framework that requires it. Otherwise register the concrete class
 - Interfaces in their own files unless trivial or private
 - Model the domain: enums, state machines and lookup tables instead of parallel booleans
 
@@ -42,9 +42,11 @@
 - **Server-authoritative:** validate every client command (whose turn, card in hand, beats the attack). Never trust a value the client sends beyond its intent
 - **Hidden information:** a message to a player contains only that player's cards; opponents appear as card counts. Per-player data is built with `DurakGame.GetViewFor`, never by filtering a full state at the edge
 - `Durak.Domain` is pure: no I/O, no `DateTime.Now`, no `Random`. Inject `IRandomSource` and `TimeProvider`. The shuffle uses a cryptographic RNG and its seed is stored with the match
-- **Grains:** no blocking (`.Result`, `.Wait()`, `Thread.Sleep`), no long CPU work in a grain turn. Turn timers use grain timers; anything that must survive a restart uses reminders
+- **Match loop:** a match is touched only by its own loop (`docs/ARCHITECTURE.md` §6.3). Commands, timer expiries, bot moves and connection changes are posted to its mailbox. No blocking (`.Result`, `.Wait()`, `Thread.Sleep`) and no long CPU work inside the loop: a search bot computes outside it and posts its move. Timers come from `TimeProvider`
+- **Commands name their state:** a match command carries the `StateVersion` its sender saw. The server applies it only at that version and never re-interprets a stale one
+- **Restarts:** a running match survives a restart only through its command log (`docs/adr/0005-match-command-log.md`): append and await before applying, and send nothing that is not in the log
 - **Idempotent side effects:** reward grants, purchases and match results reach the same end state when retried or re-run after a crash halfway through. Use the unique keys on `reward_grants` and the `Idempotency-Key` header
-- Coins, XP and rating change only through the `PlayerGrain` result path, inside one database transaction
+- Coins, XP and rating change only through the grant path (`docs/ARCHITECTURE.md` §7.3), inside one database transaction
 - Structured logging with message templates. No personal data beyond the player id
 
 ## Contracts & Protocol
@@ -59,7 +61,7 @@
 - Tests build their own fixtures and assert what they supplied, not literals copied from config
 - If the subject reacts to change, change something after construction
 - Test through the public surface; no reflection on private members
-- Game rules: xUnit, plus FsCheck properties for invariants (36 cards in play, a defender can't beat with a lower card). Grains: Orleans `TestCluster`. Time: `FakeTimeProvider`, never real waits
+- Game rules: xUnit, plus FsCheck properties for invariants (36 cards in play, a defender can't beat with a lower card). Match host: whole matches in-process, without sockets. Time: `FakeTimeProvider`, never real waits
 
 ## Project Reference
 "Durak Online": a server-authoritative multiplayer Durak card game for Android, built as a portfolio project.

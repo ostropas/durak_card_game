@@ -1,7 +1,14 @@
 # 0002. Orleans for match and player state
 
-- Status: accepted
+- Status: superseded by [ADR 0006](0006-single-process-match-host.md) on 2026-12-22
 - Date: 2026-12-21
+
+> Superseded before any grain was written: one process holds every running match (ADR 0006), and it runs on Cloud Run (ADR 0003). The text below is kept as the record of the earlier decision, and Orleans stays the first candidate for running several server processes.
+>
+> Three notes for whoever reads it later:
+> - `TestCluster`: the Orleans documentation now recommends `InProcessTestCluster` for tests.
+> - "That rules out Cloud Run for the game server (ADR 0003)": ADR 0003 was planned as "GKE, not Cloud Run" and ended up recording the opposite choice.
+> - Timers and reminders: a grain timer stops with its silo, and a reminder is meant for periods of minutes and longer. After a crash a match would have waited for its next command or reminder tick before its turn timer ran again.
 
 ## Context
 
