@@ -6,10 +6,10 @@
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
-- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, and EditMode tests for all of it, run by `.github/workflows/client.yml`.
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test and a coverage summary). `Durak.Server` answers `/health`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. The other projects are empty; `Durak.Grains.Abstractions` and `Durak.Grains` are left from the Orleans plan and go away when `Durak.Matches` arrives.
 - **Contracts, built:** `ProtocolVersion`.
-- **Not started:** the transfer mode, `HardBot`, protocol messages, the match host, client networking, the Gameplay scope, Firebase, persistence and cloud infrastructure.
+- **Not started:** the transfer mode, `HardBot`, protocol messages, the match host, client networking, the Gameplay scope, persistence and cloud infrastructure.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -142,13 +142,15 @@ durak/
 │  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
 │  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
-│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the VIBRATE manifest callback; (planned) the recorded-match player
+│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the VIBRATE manifest callback and the Android build hooks; (planned) the recorded-match player
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
 │  │  │  ├─ Art/UI/                 # Generated sprites, felt textures and icon PNGs, the UI_Common sprite atlas, fonts
 │  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), UI/UiTheme
 │  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs; UI/Windows: Window_Popup and its variants
 │  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu (Addressable); Gameplay planned
+│  │  ├─ Plugins/Android/           # Gradle templates patched by the External Dependency Manager
+│  ├─ GooglePackages/               # Firebase SDK tarballs, in Git LFS (§4.4)
 │  ├─ Packages/manifest.json        # "com.durak.contracts": "file:../../shared/Durak.Contracts"
 │  └─ .gitignore                    # Unity ignore rules, anchored to client/
 ├─ shared/
@@ -246,7 +248,7 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 #### How a Scope Is Created and Destroyed
 
 1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes), the `SoundCatalog` and the loading screen prefab. Everything else is created from code. A child scene builds nothing on its own, so in the Editor `PlayFromBootstrap` (`Durak.Client.Editor`) sets `EditorSceneManager.playModeStartScene` to Bootstrap: Play starts the whole app whichever scene is open.
-2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Addressables, the TextMeshPro assets, the UI sounds and a local guest profile today; Firebase, sign-in and the WebSocket connection as they arrive), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. A step whose work the game can do without catches its own failure instead: `UiSoundsStep` logs it and the app starts silent. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
+2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Firebase first, so that Crashlytics covers the steps after it, then Addressables, the TextMeshPro assets, the UI sounds and a local guest profile; the WebSocket connection as it arrives), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. A step whose work the game can do without catches its own failure instead: `UiSoundsStep` logs it and the app starts silent, and `FirebaseStep` logs it and the app starts signed out, until signing in is what the server connection needs (M4). Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
 3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`, and data for the new scope, such as `MatchEntry`, goes in through `LifetimeScope.Enqueue(...)` around the same call. Parent and extra bindings are set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
 4. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
 5. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
@@ -279,6 +281,7 @@ public static class RootInstaller
             .As<ISceneFlow>()
             .WithParameter<LifetimeScope>(root);
 
+        builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
@@ -386,7 +389,7 @@ public sealed class GameplayLifetimeScope : SceneLifetimeScope
 
 `Lifetime.Singleton` in a child scope means "one instance per this scope": a new match gets a new `MatchModel`.
 
-As Firebase, networking and player data arrive, each registers through an extension method on `IContainerBuilder` (`InstallFirebase()`, `InstallNetworking()`), one per feature, which keeps `Configure` short. Their startup work becomes `IInitializationStep`s.
+As networking and player data arrive, each registers through an extension method on `IContainerBuilder` (`InstallNetworking()`), one per feature, which keeps `Configure` short. Their startup work becomes `IInitializationStep`s.
 
 **Why scope building is manual.** The Zenject habit is to let each scene's context build itself and to point it at its parent with a static "next parent" that stays set while the scene loads. VContainer supports that (`EnqueueParent` around `LoadSceneAsync`), but the static stays set across frames, and anything else that builds during the load would pick it up. Building by hand after the load keeps the static override to one synchronous call. It also makes the order testable: the scene and its views exist before any constructor runs.
 
@@ -497,7 +500,7 @@ If switching accounts without a restart is ever needed, an intermediate `Session
 | `PlaceholderFactory` | `Func<TParam, T>` via `RegisterFactory` |
 | `MessageBroker` (UniRx) | No global bus: a service exposes `Observable<T>` and consumers inject it; server messages are dispatched by `IMessageRouter` |
 
-For IL2CPP builds, the VContainer Source Generator can wire dependencies with generated code instead of reflection. It is not installed. The first device build (M2, §14) shows whether reflection-based injection survives IL2CPP at the project's managed stripping level, and that decides whether the generator is needed.
+For IL2CPP builds, the VContainer Source Generator can wire dependencies with generated code instead of reflection. It is not installed: the first device build showed that reflection-based injection survives IL2CPP at the project's managed stripping level (Minimal). A higher level reopens the question.
 
 ### 4.3 App Flow (State Machine)
 
@@ -597,7 +600,7 @@ public sealed class HandPresenter : IInitializable
 | An exception in a subscriber completes the stream | It doesn't: it goes to `OnErrorResume` and the stream keeps going |
 | `Scheduler` | `TimeProvider` and `FrameProvider`. In tests, `FakeTimeProvider` checks the turn timer without real waiting |
 
-**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`), R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) and LitMotion (`com.annulusgames.lit-motion`), the tween library behind window and widget animations. The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. So far that means no NuGetForUnity and no DLLs committed under `Assets/`; versions are pinned in `packages-lock.json`. The Firebase SDK and MessagePack are not installed yet. M2 (§14) installs both and proves them on a device before anything depends on them. MessagePack-CSharp's documented Unity setup goes through NuGetForUnity and a git URL, not a registry, and the library has two live major versions with different APIs (v3 in maintenance, v4 current). M2 picks the version and the install path; if either package can't come from a registry, the exception is recorded here.
+**Installation.** Everything comes through the Unity Package Manager. Addressables (`com.unity.addressables`) comes from the Unity registry; `client/Packages/manifest.json` declares two scoped registries. OpenUPM (`package.openupm.com`) serves VContainer (`jp.hadashikick.vcontainer`), UniTask (`com.cysharp.unitask`), R3's Unity integration (`com.cysharp.r3`: `FrameProvider`, Observable Tracker, `AddTo(Component)`) and LitMotion (`com.annulusgames.lit-motion`), the tween library behind window and widget animations. The UnityNuGet registry (`unitynuget-registry.openupm.com`, scope `org.nuget`) serves NuGet packages as UPM packages: the R3 core (`org.nuget.r3`) and its dependencies. So far that means no NuGetForUnity and no DLLs committed under `Assets/`; versions are pinned in `packages-lock.json`. The Firebase SDK is the exception to the registries: Google publishes it only as tarballs, so `client/GooglePackages/` holds them in Git LFS and the manifest points at the files. All Firebase packages stay on one version. Their dependency, the External Dependency Manager, comes from OpenUPM. MessagePack is not installed yet; M2 (§14) installs it and proves both on a device before anything depends on them. MessagePack-CSharp's documented Unity setup goes through NuGetForUnity and a git URL, not a registry, and the library has two live major versions with different APIs (v3 in maintenance, v4 current). M2 picks the version and the install path; if it can't come from a registry, the exception is recorded here.
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
@@ -666,6 +669,12 @@ Content directories don't support remote loading or a CDN, so **all content ship
 | Cloud Messaging (later) | Push: "tournament starts in 10 minutes", "a friend messaged you". It needs Google Play services on the device |
 
 Products are added one at a time, each proven by a build on a device, starting with Auth and Crashlytics in M2 (§14).
+
+- **Exceptions are non-fatals.** Crashlytics reports what reaches the Unity log, and the client logs the exceptions it handles through `ILogger.LogException`. Counting them as crashes would make the crash-free rate meaningless.
+- **No Google Play services, no Firebase.** The step only checks for them. The SDK's repair dialog can wait forever behind the loading screen, so it is not used while the game runs without sign-in.
+- **Two API keys.** The key in `google-services.json` is restricted to the package name and the release certificate. The Editor cannot sign its requests, so there Firebase starts with a key of its own from `client/UserSettings/firebase-editor-key.txt`, which is not committed.
+- **Android libraries.** The External Dependency Manager writes the Firebase dependencies into the committed Gradle templates and resolves them during a build, not in the background. What it unpacks from the tarballs, and the files the Firebase plugins generate, are not committed. The build hooks of both plugins fail for scenes in a Content Directory, so `ContentSceneBuildHooks` skips them there.
+- The Android dependencies of the SDK include Google Analytics, although the Analytics package is not installed.
 
 ### 4.9 UI (uGUI)
 
