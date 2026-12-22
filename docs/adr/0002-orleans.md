@@ -47,4 +47,4 @@ Harder:
 - Grains have rules of their own: no blocking calls and no long CPU work inside a grain call. A search-based bot has to run its simulations outside the grain's turn.
 - Silos talk to each other directly, so the hosting platform must allow instance-to-instance traffic. That rules out Cloud Run for the game server (ADR 0003).
 - Observers are best-effort and expire. The instance holding a socket has to renew its subscription, and a client that missed an event recovers with a snapshot, not by relying on delivery.
-- A grain's in-memory state is gone when its silo dies. How a running match survives that is not decided here and has to be settled before matches run on more than one instance.
+- A grain's in-memory state is gone when its silo dies. A running match survives that through its command log (ADR 0005).
