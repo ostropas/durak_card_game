@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.WebSockets;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using Durak.Client.Core.Randomness;
+using Durak.Client.Infrastructure.Network;
+using Durak.Contracts;
+using R3;
+
+namespace Durak.Client.Tests.EditMode
+{
+    internal sealed class FakeConnectionStatus : IConnectionStatusModel
+    {
+        public readonly ReactiveProperty<ConnectionStatus> Value;
+
+        public FakeConnectionStatus(ConnectionStatus start) => Value = new ReactiveProperty<ConnectionStatus>(start);
+
+        public ReadOnlyReactiveProperty<ConnectionStatus> Status => Value;
+    }
+
+    internal sealed class FakeIdTokenSource : IIdTokenSource
+    {
+        public readonly List<bool> Refreshes = new();
+        public Exception Failure;
+        public UniTaskCompletionSource<string> Pending;
+
+        public UniTask<string> GetAsync(bool forceRefresh, CancellationToken cancellation)
+        {
+            Refreshes.Add(forceRefresh);
+            if (Pending != null)
+            {
+                return Pending.Task.AttachExternalCancellation(cancellation);
+            }
+
+            return Failure == null ? UniTask.FromResult($"token {Refreshes.Count}") : UniTask.FromException<string>(Failure);
+        }
+    }
+
+    internal sealed class ExtremeRandom : IRandom
+    {
+        public bool Lowest;
+
+        public int Next(int maxExclusive) => Lowest ? 0 : maxExclusive - 1;
+    }
+
+    internal sealed class FakeTransport : IRealtimeTransport
+    {
+        public readonly List<FakeConnection> Connections = new();
+        public bool Unreachable;
+        public UniTaskCompletionSource Pending;
+        public int Attempts;
+
+        public FakeConnection Last => Connections[^1];
+
+        public async UniTask<IRealtimeConnection> ConnectAsync(CancellationToken cancellation)
+        {
+            Attempts++;
+            if (Pending != null)
+            {
+                await Pending.Task.AttachExternalCancellation(cancellation);
+            }
+
+            if (Unreachable)
+            {
+                throw new WebSocketException("unreachable");
+            }
+
+            Connections.Add(new FakeConnection());
+            return Last;
+        }
+    }
+
+    internal sealed class FakeConnection : IRealtimeConnection
+    {
+        public readonly List<Envelope> Sent = new();
+        public bool Disposed;
+
+        private readonly Queue<Envelope> _incoming = new();
+        private UniTaskCompletionSource<Envelope> _receiving;
+
+        public WebSocketCloseStatus? CloseStatus { get; private set; }
+
+        public int Pings => Sent.Count(envelope => envelope.Type == MessageType.Ping);
+
+        public UniTask SendAsync(Envelope envelope, CancellationToken cancellation)
+        {
+            Sent.Add(envelope);
+            return UniTask.CompletedTask;
+        }
+
+        public UniTask<Envelope> ReceiveOrNullWhenClosedAsync(CancellationToken cancellation)
+        {
+            if (_incoming.Count > 0)
+            {
+                return UniTask.FromResult(_incoming.Dequeue());
+            }
+
+            _receiving = new UniTaskCompletionSource<Envelope>();
+            return _receiving.Task.AttachExternalCancellation(cancellation);
+        }
+
+        public void Receive(MessageType type) => Receive(type, Array.Empty<byte>());
+
+        public void Receive<T>(MessageType type, T message) => Receive(type, ProtocolSerializer.Serialize(message));
+
+        public void Receive(MessageType type, byte[] payload) => Deliver(new Envelope(type, 0, payload));
+
+        public void Close(WebSocketCloseStatus status)
+        {
+            CloseStatus = status;
+            Deliver(null);
+        }
+
+        public void Dispose() => Disposed = true;
+
+        private void Deliver(Envelope envelope)
+        {
+            if (_receiving == null)
+            {
+                _incoming.Enqueue(envelope);
+                return;
+            }
+
+            var receiving = _receiving;
+            _receiving = null;
+            receiving.TrySetResult(envelope);
+        }
+    }
+}

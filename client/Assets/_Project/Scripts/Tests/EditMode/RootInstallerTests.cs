@@ -7,6 +7,7 @@ using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Lifecycle;
+using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Performance;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
@@ -27,6 +28,7 @@ namespace Durak.Client.Tests.EditMode
         private GameObject _loadingScreenObject;
         private SceneCatalog _scenes;
         private SoundCatalog _sounds;
+        private ServerConfig _server;
 
         [SetUp]
         public void SetUp()
@@ -41,6 +43,7 @@ namespace Durak.Client.Tests.EditMode
 
             _scenes = ScriptableObject.CreateInstance<SceneCatalog>();
             _sounds = SoundCatalog.Create();
+            _server = ScriptableObject.CreateInstance<ServerConfig>();
         }
 
         [TearDown]
@@ -50,13 +53,14 @@ namespace Durak.Client.Tests.EditMode
             Object.DestroyImmediate(_loadingScreenObject);
             Object.DestroyImmediate(_scenes);
             Object.DestroyImmediate(_sounds);
+            Object.DestroyImmediate(_server);
         }
 
         [Test]
         public void InstallRoot_ResolvesInitializationLogicAndItsSteps()
         {
             var builder = new ContainerBuilder();
-            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _sounds, _loadingScreenObject.GetComponent<LoadingScreen>());
+            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _sounds, _server, _loadingScreenObject.GetComponent<LoadingScreen>());
 
             using var container = builder.Build();
 
@@ -66,6 +70,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<ILoadingScreen>(), Is.InstanceOf<LoadingScreen>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<GuestProfileStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
+            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
             Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
             Assert.That(container.Resolve<ISettingsModel>(), Is.InstanceOf<SettingsService>());

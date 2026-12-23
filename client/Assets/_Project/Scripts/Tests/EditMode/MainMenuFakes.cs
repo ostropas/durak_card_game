@@ -108,6 +108,15 @@ namespace Durak.Client.Tests.EditMode
 
         public Observable<Unit> QuickMatchClicked => QuickMatch;
         public Observable<Unit> ChangeRulesClicked => ChangeRules;
+
+        public string Caption;
+        public bool QuickMatchAvailable;
+
+        public void ShowQuickMatch(string caption, bool available)
+        {
+            Caption = caption;
+            QuickMatchAvailable = available;
+        }
     }
 
     internal sealed class RecordingLogHandler : ILogHandler

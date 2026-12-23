@@ -5,6 +5,7 @@ using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Lifecycle;
+using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Performance;
 using Durak.Client.Infrastructure.Scopes;
 using Durak.Client.Infrastructure.Loading;
@@ -27,11 +28,14 @@ namespace Durak.Client.Root
             LifetimeScope root,
             SceneCatalog scenes,
             SoundCatalog sounds,
+            ServerConfig server,
             LoadingScreen loadingScreen)
         {
             builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
             builder.RegisterInstance(UnityFrameProvider.Update);
             builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
+            // Not UpdateRealtime: in R3 1.3.1 its timers fire on their first frame.
+            builder.RegisterInstance(UnityTimeProvider.UpdateIgnoreTimeScale);
             builder.Register<AppLifecycle>(Lifetime.Singleton).As<IAppLifecycle>();
             builder.RegisterScopeLifetime();
 
@@ -52,6 +56,11 @@ namespace Durak.Client.Root
             builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();
             builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
             builder.Register<GuestProfileStep>(Lifetime.Singleton).As<IInitializationStep>();
+
+            builder.RegisterInstance(server);
+            builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
+            builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
+            builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel>();
 
             builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
             builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();

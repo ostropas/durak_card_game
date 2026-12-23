@@ -953,6 +953,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Home.HomeView
   _quickMatch: {fileID: 614977902}
+  _quickMatchCaption: {fileID: 760535966}
   _changeRules: {fileID: 1416484035}
 --- !u!1001 &675716880
 PrefabInstance:
@@ -1247,7 +1248,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Throw-in \xB7 2 players \xB7 100 gold"
+  m_text: "Throw-in \xB7 2 players"
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: c913f89f8cd0140baba330e0cd324151, type: 2}
   m_sharedMaterial: {fileID: -462496888978228049, guid: c913f89f8cd0140baba330e0cd324151, type: 2}
