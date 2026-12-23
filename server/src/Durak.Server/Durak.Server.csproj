@@ -1,7 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <!-- Not used directly: IdentityModel asks for a version with a known vulnerability (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Durak.Contracts\Durak.Contracts.csproj" />
+    <ProjectReference Include="..\Durak.Matches\Durak.Matches.csproj" />
   </ItemGroup>
 
 </Project>

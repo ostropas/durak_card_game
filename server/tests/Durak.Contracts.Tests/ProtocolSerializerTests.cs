@@ -64,6 +64,19 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
+    public void Welcome_MatchesTheAgreedBytes()
+    {
+        const string id = "00112233-4455-6677-8899-aabbccddeeff";
+        AssertBytes("91" + "D924" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(id)), new Welcome(Guid.Parse(id)));
+    }
+
+    [Fact]
+    public void UpdateRequired_MatchesTheAgreedBytes()
+    {
+        AssertBytes("91" + "05", new UpdateRequired(5));
+    }
+
+    [Fact]
     public void Defend_MatchesTheAgreedBytes()
     {
         var defend = new Defend(7, new Card(Rank.Nine, Suit.Clubs), new Card(Rank.Queen, Suit.Spades));
