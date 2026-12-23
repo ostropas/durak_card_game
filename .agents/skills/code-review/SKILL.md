@@ -62,12 +62,12 @@ Fixed severities:
 - A test that cannot fail, or one that asserts a value nothing set: **Major**. Naming, structure and coverage gaps: **Minor**
 
 ## Report
-Post to the PR only when the request says to; otherwise report in the conversation. A suspected finding says "Suspected:" right after its label.
+A review of a PR is posted to that PR, and the conversation gets its summary. Any other target is reported in the conversation only. A suspected finding says "Suspected:" right after its label.
 
 **In the conversation:** no praise, no recap of the diff. Findings most severe first, one line each:
 
 `**<Severity> · <Action>** path:line — [Suspected:] the problem. Trigger: what reaches it. Fix: the concrete change.`
 
-**On a PR:** one review comment per finding on the line it concerns: label, the problem in one sentence, what reaches it, the concrete fix. Findings with no line (a missing migration, a removed line) and Noted items go in the review summary. The summary is posted on every review, even with no findings: counts by label (e.g. "1 Major · Fix, 2 Minor · Consider"), then the findings with no line, then Noted items.
+**On a PR:** one review comment per finding on the line it concerns: label, the problem in one sentence, what reaches it, the concrete fix. Findings with no line (a missing migration, a removed line) and Noted items go in the review summary. The summary is posted on every review, even with no findings: the head commit reviewed (short SHA), counts by label (e.g. "1 Major · Fix, 2 Minor · Consider"), then the findings with no line, then Noted items. On a repeat review of the same PR, read the earlier review comments first: a finding that is still open is listed in the summary as still open, not posted again, and the summary says which earlier findings the new commits resolved.
 
 Both forms end with one line, **Cleared:**, naming the risky areas you checked and why they are safe (e.g. "per-player view built with GetViewFor; grant keyed by match id"). No findings: say so, plus the Cleared line.

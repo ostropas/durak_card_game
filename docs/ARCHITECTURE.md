@@ -1090,6 +1090,8 @@ A schema migration must leave the previous revision working: after a deploy that
 **`client.yml`**:
 GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → APK (the Addressables content build runs as part of the player build) as an artifact and in **GitHub Releases** on a `v*` tag. Until that build runs in CI, a release carries an APK built locally from the tagged commit.
 
+**Merge gate:** `main` takes a change only through a pull request whose `build-and-test` and `editmode-tests` jobs passed (the `Protect main` ruleset). Both jobs report on every pull request, because a required check that never starts blocks the merge; `editmode-tests` skips its work when the pull request leaves `client/` and `shared/` alone.
+
 **Release management (even for an APK):**
 - SemVer, `CHANGELOG.md`, tags.
 - `ProtocolVersion` and `min_client_version`, with a demonstrable force-update scenario.
