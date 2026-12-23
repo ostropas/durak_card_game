@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Durak.Client.Core.Lifetime;
+using Durak.Client.Gameplay;
+using Durak.Client.Gameplay.ActionBar;
+using Durak.Client.Gameplay.Connection;
+using Durak.Client.Gameplay.Hand;
+using Durak.Client.Gameplay.Match;
+using Durak.Client.Gameplay.Menu;
+using Durak.Client.Gameplay.Opponent;
+using Durak.Client.Gameplay.Result;
+using Durak.Client.Gameplay.Table;
+using Durak.Client.Infrastructure.Assets;
+using Durak.Client.Infrastructure.Audio;
+using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Network;
+using Durak.Client.Infrastructure.Settings;
+using Durak.Client.Root.Navigation;
+using Durak.Client.UI.Widgets;
+using LitMotion;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using VContainer;
+using VContainer.Unity;
+using Object = UnityEngine.Object;
+
+namespace Durak.Client.Tests.EditMode
+{
+    public sealed class GameplayInstallerTests
+    {
+        private const string ScenePath = "Assets/_Project/Scenes/Gameplay.unity";
+
+        private Scene _preview;
+
+        [SetUp]
+        public void SetUp() => _preview = EditorSceneManager.NewPreviewScene();
+
+        [TearDown]
+        public void TearDown() => EditorSceneManager.ClosePreviewScene(_preview);
+
+        [Test]
+        public void InstallGameplay_InitializesAPresenterForEveryViewOfTheScene()
+        {
+            var canvas = CopyCanvas();
+            var errors = new List<Exception>();
+            var builder = new ContainerBuilder();
+            builder.RegisterEntryPointExceptionHandler(errors.Add);
+            builder.RegisterInstance<IRealtimeClient>(new FakeRealtimeClient());
+            builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Connected));
+            builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
+            builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
+            builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
+            var settings = new FakeSettings();
+            builder.RegisterInstance<ISettingsModel>(settings);
+            builder.RegisterInstance<ISettingsService>(settings);
+            builder.RegisterInstance<IBackButton>(new FakeBackButton());
+            builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());
+            builder.RegisterInstance<IAudioService>(new FakeAudio());
+            builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
+            builder.RegisterInstance(new ManualMotionDispatcher().Scheduler);
+            builder.InstallGameplay(
+                canvas.GetComponentInChildren<OpponentView>(true),
+                canvas.GetComponentInChildren<DeckView>(true),
+                canvas.GetComponentInChildren<TableView>(true),
+                canvas.GetComponentInChildren<HandView>(true),
+                canvas.GetComponentInChildren<ActionBarView>(true),
+                canvas.GetComponentInChildren<ResultView>(true),
+                canvas.GetComponentInChildren<ConnectionOverlay>(true),
+                canvas.transform.Find("SafeArea/Button_Menu").GetComponent<UiButton>(),
+                (RectTransform)canvas.transform.Find("Windows"));
+
+            using var container = builder.Build();
+
+            Assert.That(errors, Is.Empty);
+            var entryPoints = container.Resolve<IReadOnlyList<IInitializable>>();
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<OpponentPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<DeckPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TablePresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<HandPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ActionBarPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ResultPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ConnectionOverlayPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<MatchMenuOpener>());
+            Assert.That(container.Resolve<IMatchModel>(), Is.SameAs(entryPoints.OfType<MatchService>().Single()));
+            Assert.That(container.Resolve<IMatchService>(), Is.SameAs(container.Resolve<IMatchModel>()));
+            Assert.That(container.Resolve<CardPlay>(), Is.SameAs(entryPoints.OfType<CardPlay>().Single()));
+        }
+
+        // A copy in a preview scene, so painting it never dirties the scene the Editor has open.
+        private GameObject CopyCanvas()
+        {
+            var wasLoaded = SceneManager.GetSceneByPath(ScenePath).isLoaded;
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try
+            {
+                var canvas = Object.Instantiate(scene.GetRootGameObjects().First(root => root.GetComponent<Canvas>()));
+                SceneManager.MoveGameObjectToScene(canvas, _preview);
+                return canvas;
+            }
+            finally
+            {
+                if (!wasLoaded)
+                {
+                    EditorSceneManager.CloseScene(scene, true);
+                }
+            }
+        }
+    }
+}

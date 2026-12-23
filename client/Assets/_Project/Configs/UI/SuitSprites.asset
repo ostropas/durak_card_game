@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5450431b4a8f4145ba613bf0139f5d1, type: 3}
+  m_Name: SuitSprites
+  m_EditorClassIdentifier: Durak.Client.Gameplay::Durak.Client.Gameplay.Cards.SuitSprites
+  _clubs: {fileID: 21300000, guid: 42769653f0d9c40bdb73768fa62f59d7, type: 3}
+  _diamonds: {fileID: 21300000, guid: fb8e16660be954ca78407e1887c9133f, type: 3}
+  _hearts: {fileID: 21300000, guid: fb4a0c3c69d67466d8eadb7f9a18ad87, type: 3}
+  _spades: {fileID: 21300000, guid: 9ba5bcfc299bb4595ae6ece98832fbbd, type: 3}

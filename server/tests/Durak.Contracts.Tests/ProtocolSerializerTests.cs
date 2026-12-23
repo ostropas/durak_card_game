@@ -66,8 +66,20 @@ public sealed class ProtocolSerializerTests
     [Fact]
     public void Welcome_MatchesTheAgreedBytes()
     {
-        const string id = "00112233-4455-6677-8899-aabbccddeeff";
-        AssertBytes("91" + "D924" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(id)), new Welcome(Guid.Parse(id)));
+        const string player = "00112233-4455-6677-8899-aabbccddeeff";
+        const string match = "ffeeddcc-bbaa-9988-7766-554433221100";
+        AssertBytes("92" + GuidBytes(player) + GuidBytes(match), new Welcome(Guid.Parse(player), Guid.Parse(match)));
+        AssertBytes("92" + GuidBytes(player) + "C0", new Welcome(Guid.Parse(player), null));
+    }
+
+    [Fact]
+    public void Welcome_ReadsAnOlderServersMessageWithoutAMatch()
+    {
+        const string player = "00112233-4455-6677-8899-aabbccddeeff";
+
+        var welcome = ProtocolSerializer.Deserialize<Welcome>(Convert.FromHexString("91" + GuidBytes(player)));
+
+        Assert.Equal(new Welcome(Guid.Parse(player), null), welcome);
     }
 
     [Fact]
@@ -81,7 +93,7 @@ public sealed class ProtocolSerializerTests
     {
         const string id = "00112233-4455-6677-8899-aabbccddeeff";
         AssertBytes(
-            "92" + "D924" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(id)) + "92" + "91C2" + "91C3",
+            "92" + GuidBytes(id) + "92" + "91C2" + "91C3",
             new MatchFound(Guid.Parse(id), [new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)]));
     }
 
@@ -142,6 +154,11 @@ public sealed class ProtocolSerializerTests
     public void Hello_KeepsTheIdTokenOutOfItsText()
     {
         Assert.DoesNotContain("token-value", new Hello(3, "token-value").ToString(), StringComparison.Ordinal);
+    }
+
+    private static string GuidBytes(string id)
+    {
+        return "D924" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(id));
     }
 
     private static void AssertBytes<T>(string bytes, T message)

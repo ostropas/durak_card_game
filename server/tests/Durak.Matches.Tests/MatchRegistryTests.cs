@@ -66,6 +66,18 @@ public sealed class MatchRegistryTests
     }
 
     [Fact]
+    public async Task FinishedMatch_IsNoLongerThePlayersMatch()
+    {
+        _matches.JoinQuickMatch(Alice);
+        var running = _matches.FindMatch(Alice);
+
+        var (match, _) = await Client(Alice).PlayAsync();
+
+        Assert.Equal(match.MatchId, running);
+        Assert.Null(_matches.FindMatch(Alice));
+    }
+
+    [Fact]
     public async Task EveryPlayer_HasAMatchOfTheirOwn()
     {
         _matches.JoinQuickMatch(Alice);

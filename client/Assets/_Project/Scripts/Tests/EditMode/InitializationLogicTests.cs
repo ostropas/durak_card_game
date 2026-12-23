@@ -142,6 +142,12 @@ namespace Durak.Client.Tests.EditMode
 
             public float[] ProgressToReport { get; set; } = Array.Empty<float>();
 
+            public UniTask GoToGameplay(IProgress<float> progress, CancellationToken cancellation)
+            {
+                _log.Add("gameplay");
+                return UniTask.CompletedTask;
+            }
+
             public UniTask GoToMainMenu(IProgress<float> progress, CancellationToken cancellation)
             {
                 _log.Add("main menu");

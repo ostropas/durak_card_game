@@ -16,5 +16,7 @@ namespace Durak.Client.UI.Theme
         CardInk = 10,
         Divider = 11,
         Scrim = 12,
+        CardFace = 13,
+        CardFaceDimmed = 14,
     }
 }

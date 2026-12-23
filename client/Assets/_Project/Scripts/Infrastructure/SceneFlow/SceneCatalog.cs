@@ -7,7 +7,9 @@ namespace Durak.Client.Infrastructure.SceneFlow
     public sealed class SceneCatalog : ScriptableObject
     {
         [SerializeField] private AssetReference _mainMenu;
+        [SerializeField] private AssetReference _gameplay;
 
         public AssetReference MainMenu => _mainMenu;
+        public AssetReference Gameplay => _gameplay;
     }
 }

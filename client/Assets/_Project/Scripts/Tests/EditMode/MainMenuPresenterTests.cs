@@ -22,6 +22,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeWalletModel _wallet;
         private FakeConnectionStatus _connection;
         private FakeWindowService _windows;
+        private FakeSceneNavigation _scenes;
         private RecordingLogHandler _log;
         private Logger _logger;
 
@@ -34,6 +35,7 @@ namespace Durak.Client.Tests.EditMode
             _wallet = new FakeWalletModel(2350);
             _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
             _windows = new FakeWindowService();
+            _scenes = new FakeSceneNavigation();
             _log = new RecordingLogHandler();
             _logger = new Logger(_log);
         }
@@ -159,16 +161,16 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void Home_QuickMatchAndChangeRulesTaps_AreEachLogged()
+        public void Home_QuickMatchOpensTheTableAndChangeRulesIsLogged()
         {
             var view = new FakeHomeView();
-            new HomePresenter(view, _connection, _logger, _lifetime).Initialize();
+            new HomePresenter(view, _connection, _scenes, _logger, _lifetime).Initialize();
 
             view.QuickMatch.OnNext(Unit.Default);
-            Assert.That(_log.Messages, Has.Count.EqualTo(1));
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
             view.ChangeRules.OnNext(Unit.Default);
 
-            Assert.That(_log.Messages, Has.Count.EqualTo(2));
+            Assert.That(_log.Messages, Has.Count.EqualTo(1));
             Assert.That(_log.Messages, Has.All.StartWith(nameof(HomePresenter)));
         }
 
@@ -176,7 +178,7 @@ namespace Durak.Client.Tests.EditMode
         public void Home_QuickMatchIsAvailableOnlyWhileConnected()
         {
             var view = new FakeHomeView();
-            new HomePresenter(view, _connection, _logger, _lifetime).Initialize();
+            new HomePresenter(view, _connection, _scenes, _logger, _lifetime).Initialize();
             var rules = view.Caption;
             Assert.That(view.QuickMatchAvailable, Is.True);
 
@@ -201,7 +203,7 @@ namespace Durak.Client.Tests.EditMode
             new WalletPresenter(wallet, _profile, _wallet, _navigation, _lifetime).Initialize();
             new TabBarPresenter(tabBar, _navigation, _lifetime).Initialize();
             new ContentPresenter(content, _navigation, _lifetime).Initialize();
-            new HomePresenter(home, _connection, _logger, _lifetime).Initialize();
+            new HomePresenter(home, _connection, _scenes, _logger, _lifetime).Initialize();
 
             _lifetime.Dispose();
             _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);
@@ -223,6 +225,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(home.QuickMatchAvailable, Is.True);
             Assert.That(_log.Messages, Is.Empty);
             Assert.That(_windows.Opened, Is.Empty);
+            Assert.That(_scenes.Opened, Is.Empty);
             Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Tournaments));
         }
     }

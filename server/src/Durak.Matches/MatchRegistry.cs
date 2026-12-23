@@ -10,11 +10,18 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
     private readonly Lock _gate = new();
     private readonly Dictionary<PlayerId, MatchHost> _matches = [];
 
+    public Guid? FindMatch(PlayerId player)
+    {
+        lock (_gate)
+        {
+            return _matches.GetValueOrDefault(player) is { IsOver: false } match ? match.Id : null;
+        }
+    }
+
     public void JoinQuickMatch(PlayerId player)
     {
         MatchHost match;
         MatchHost? previous;
-        var matchId = Guid.NewGuid();
         lock (_gate)
         {
             previous = _matches.GetValueOrDefault(player);
@@ -23,11 +30,11 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
                 return;
             }
 
-            match = CreateAgainstBot(matchId, player);
+            match = CreateAgainstBot(player);
             _matches[player] = match;
         }
 
-        _ = RunAsync(matchId, match, player, previous?.Ended ?? Task.CompletedTask);
+        _ = RunAsync(match, player, previous?.Ended ?? Task.CompletedTask);
     }
 
     public void Execute(PlayerId player, MatchCommand command)
@@ -47,27 +54,27 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
         }
     }
 
-    private MatchHost CreateAgainstBot(Guid matchId, PlayerId player)
+    private MatchHost CreateAgainstBot(PlayerId player)
     {
         var bot = new PlayerId(Guid.NewGuid());
         var random = new SeededRandomSource(RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength));
-        return new MatchHost(matchId, DurakGame.Create([player, bot], random), [bot], messenger);
+        return new MatchHost(Guid.NewGuid(), DurakGame.Create([player, bot], random), [bot], messenger);
     }
 
-    private async Task RunAsync(Guid matchId, MatchHost match, PlayerId player, Task previousEnded)
+    private async Task RunAsync(MatchHost match, PlayerId player, Task previousEnded)
     {
         // The previous match may still be sending its last update.
         await previousEnded;
 
-        LogStarted(matchId, player.Value);
+        LogStarted(match.Id, player.Value);
         try
         {
             await match.RunAsync();
-            LogFinished(matchId, player.Value, match.StateVersion);
+            LogFinished(match.Id, player.Value, match.StateVersion);
         }
         catch (Exception exception)
         {
-            LogFailed(exception, matchId, player.Value, match.StateVersion);
+            LogFailed(exception, match.Id, player.Value, match.StateVersion);
         }
 
         lock (_gate)

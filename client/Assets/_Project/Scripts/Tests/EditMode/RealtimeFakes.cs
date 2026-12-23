@@ -75,6 +75,7 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeConnection : IRealtimeConnection
     {
         public readonly List<Envelope> Sent = new();
+        public UniTaskCompletionSource PendingSend;
         public bool Disposed;
 
         private readonly Queue<Envelope> _incoming = new();
@@ -87,7 +88,7 @@ namespace Durak.Client.Tests.EditMode
         public UniTask SendAsync(Envelope envelope, CancellationToken cancellation)
         {
             Sent.Add(envelope);
-            return UniTask.CompletedTask;
+            return PendingSend?.Task ?? UniTask.CompletedTask;
         }
 
         public UniTask<Envelope> ReceiveOrNullWhenClosedAsync(CancellationToken cancellation)

@@ -178,6 +178,8 @@ namespace Durak.Client.Editor.UiArt
                 [ThemeColor.Red] = Hex.Parse("#cc1f28"),
                 [ThemeColor.ButtonInk] = Hex.Parse("#231a0c"),
                 [ThemeColor.CardInk] = Hex.Parse("#1b1d24"),
+                [ThemeColor.CardFace] = Hex.Parse("#ffffff"),
+                [ThemeColor.CardFaceDimmed] = Hex.Parse("#b3bdbc"),
             };
 
             var added = false;

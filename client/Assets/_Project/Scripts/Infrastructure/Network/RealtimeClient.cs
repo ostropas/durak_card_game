@@ -11,10 +11,10 @@ using UnityEngine;
 
 namespace Durak.Client.Infrastructure.Network
 {
-    public sealed class RealtimeClient : IInitializationStep, IConnectionStatusModel, IDisposable
+    public sealed class RealtimeClient : IInitializationStep, IConnectionStatusModel, IRealtimeClient, IDisposable
     {
         private const string Tag = "Realtime";
-        private const uint NoReply = 0;
+        private const uint NoRequest = 0;
         private const int FirstRetryMilliseconds = 1_000;
         private const int LongestRetryMilliseconds = 30_000;
 
@@ -22,11 +22,13 @@ namespace Durak.Client.Infrastructure.Network
         private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(15);
 
         private readonly ReactiveProperty<ConnectionStatus> _status = new(ConnectionStatus.Connecting);
+        private readonly Subject<Envelope> _received = new();
         private readonly IRealtimeTransport _transport;
         private readonly IIdTokenSource _idTokens;
         private readonly TimeProvider _time;
         private readonly IRandom _random;
         private readonly ILogger _logger;
+        private ChannelWriter<Envelope> _outgoing;
 
         public RealtimeClient(IRealtimeTransport transport, IIdTokenSource idTokens, TimeProvider time, IRandom random, ILogger logger)
         {
@@ -46,6 +48,7 @@ namespace Durak.Client.Infrastructure.Network
         }
 
         public ReadOnlyReactiveProperty<ConnectionStatus> Status => _status;
+        public Observable<Envelope> Received => _received;
 
         public UniTask Run(CancellationToken cancellation)
         {
@@ -53,7 +56,14 @@ namespace Durak.Client.Infrastructure.Network
             return UniTask.CompletedTask;
         }
 
-        public void Dispose() => _status.Dispose();
+        public void SendIfConnected<T>(MessageType type, T message) =>
+            _outgoing?.TryWrite(new Envelope(type, NoRequest, ProtocolSerializer.Serialize(message)));
+
+        public void Dispose()
+        {
+            _status.Dispose();
+            _received.Dispose();
+        }
 
         private async UniTaskVoid StayConnectedAsync(CancellationToken cancellation)
         {
@@ -113,7 +123,7 @@ namespace Durak.Client.Infrastructure.Network
                 using var connection = await _transport.ConnectAsync(session.Token);
                 silence.Change(SilenceLimit, Timeout.InfiniteTimeSpan);
                 var hello = ProtocolSerializer.Serialize(new Hello(ProtocolVersion.Current, idToken));
-                await connection.SendAsync(new Envelope(MessageType.Hello, NoReply, hello), session.Token);
+                await connection.SendAsync(new Envelope(MessageType.Hello, NoRequest, hello), session.Token);
                 return await ReceiveUntilTheEndAsync(connection, silence, session.Token);
             }
             catch (MessagePackSerializationException exception)
@@ -128,6 +138,7 @@ namespace Durak.Client.Infrastructure.Network
             }
             finally
             {
+                _outgoing = null;
                 session.Cancel();
             }
         }
@@ -142,34 +153,53 @@ namespace Durak.Client.Infrastructure.Network
                     case MessageType.Welcome:
                         var welcome = ProtocolSerializer.Deserialize<Welcome>(envelope.Payload);
                         _logger.Log(Tag, $"Connected as player {welcome.PlayerId}");
+                        StartSending(connection, cancellation);
                         _status.Value = ConnectionStatus.Connected;
-                        PingAsync(connection, cancellation).Forget();
                         break;
                     case MessageType.UpdateRequired:
                         return SessionEnd.UpdateRequired;
                     case MessageType.SessionReplaced:
                         return SessionEnd.Replaced;
                 }
+
+                _received.OnNext(envelope);
             }
 
             _logger.LogWarning(Tag, $"The server closed the connection: {connection.CloseStatus}");
             return connection.CloseStatus == WebSocketCloseStatus.PolicyViolation ? SessionEnd.Refused : SessionEnd.Lost;
         }
 
-        private async UniTaskVoid PingAsync(IRealtimeConnection connection, CancellationToken cancellation)
+        private void StartSending(IRealtimeConnection connection, CancellationToken cancellation)
+        {
+            var outgoing = Channel.CreateSingleConsumerUnbounded<Envelope>();
+            _outgoing = outgoing.Writer;
+            SendAsync(connection, outgoing.Reader, cancellation).Forget();
+            PingAsync(outgoing.Writer, cancellation).Forget();
+        }
+
+        // One loop sends everything, because a WebSocket allows one send at a time.
+        private static async UniTaskVoid SendAsync(IRealtimeConnection connection, ChannelReader<Envelope> outgoing, CancellationToken cancellation)
         {
             try
             {
-                var ping = new Envelope(MessageType.Ping, NoReply, Array.Empty<byte>());
                 while (true)
                 {
-                    await DelayAsync(PingInterval, cancellation);
-                    await connection.SendAsync(ping, cancellation);
+                    await connection.SendAsync(await outgoing.ReadAsync(cancellation), cancellation);
                 }
             }
             catch (Exception)
             {
-                // A failed ping means a dead connection, and the receiving side ends the session and says why.
+                // A failed send means a dead connection, and the receiving side ends the session and says why.
+            }
+        }
+
+        private async UniTaskVoid PingAsync(ChannelWriter<Envelope> outgoing, CancellationToken cancellation)
+        {
+            var ping = new Envelope(MessageType.Ping, NoRequest, Array.Empty<byte>());
+            while (true)
+            {
+                await DelayAsync(PingInterval, cancellation);
+                outgoing.TryWrite(ping);
             }
         }
 

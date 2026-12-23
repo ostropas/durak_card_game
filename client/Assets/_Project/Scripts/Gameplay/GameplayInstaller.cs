@@ -1,0 +1,48 @@
+using Durak.Client.Gameplay.ActionBar;
+using Durak.Client.Gameplay.Connection;
+using Durak.Client.Gameplay.Hand;
+using Durak.Client.Gameplay.Match;
+using Durak.Client.Gameplay.Menu;
+using Durak.Client.Gameplay.Opponent;
+using Durak.Client.Gameplay.Result;
+using Durak.Client.Gameplay.Table;
+using Durak.Client.Infrastructure.Mvp;
+using Durak.Client.UI.Widgets;
+using Durak.Client.UI.Windows;
+using UnityEngine;
+using VContainer;
+using VContainer.Unity;
+
+namespace Durak.Client.Gameplay
+{
+    public static class GameplayInstaller
+    {
+        public static void InstallGameplay(
+            this IContainerBuilder builder,
+            OpponentView opponent,
+            DeckView deck,
+            TableView table,
+            HandView hand,
+            ActionBarView actionBar,
+            ResultView result,
+            ConnectionOverlay connectionOverlay,
+            UiButton menuButton,
+            RectTransform windows)
+        {
+            builder.RegisterEntryPoint<MatchService>();
+            builder.RegisterEntryPoint<CardPlay>().AsSelf();
+
+            builder.RegisterWindowService(windows);
+            builder.RegisterWindow<MatchMenuView, MatchMenuView, MatchMenuPresenter>(MatchMenuPresenter.Address);
+            builder.RegisterEntryPoint<MatchMenuOpener>().WithParameter(menuButton);
+
+            builder.RegisterViewPresenter<OpponentView, OpponentView, OpponentPresenter>(opponent);
+            builder.RegisterViewPresenter<DeckView, DeckView, DeckPresenter>(deck);
+            builder.RegisterViewPresenter<ITableView, TableView, TablePresenter>(table);
+            builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(hand);
+            builder.RegisterViewPresenter<IActionBarView, ActionBarView, ActionBarPresenter>(actionBar);
+            builder.RegisterViewPresenter<IResultView, ResultView, ResultPresenter>(result);
+            builder.RegisterViewPresenter<ConnectionOverlay, ConnectionOverlay, ConnectionOverlayPresenter>(connectionOverlay);
+        }
+    }
+}

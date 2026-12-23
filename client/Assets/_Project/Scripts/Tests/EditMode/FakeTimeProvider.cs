@@ -11,6 +11,8 @@ namespace Durak.Client.Tests.EditMode
         private readonly List<Timer> _timers = new();
         private TimeSpan _now;
 
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
         public void Advance(TimeSpan time)
         {
             var end = _now + time;
@@ -22,6 +24,8 @@ namespace Durak.Client.Tests.EditMode
 
             _now = end;
         }
+
+        public override long GetTimestamp() => _now.Ticks;
 
         public override ITimer CreateTimer(TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period)
         {

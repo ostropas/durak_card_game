@@ -29,15 +29,17 @@ public sealed class QuickMatchTests
     public async Task Player_ReturnsToTheMatchAfterADisconnect()
     {
         using var server = new TestServer();
-        var (lost, _) = await server.SignInAsync("alice");
+        var (lost, first) = await server.ReceiveWelcomeAsync("alice");
         await lost.SendAsync(QuickMatch);
         var before = await ReceiveMatchAsync(lost);
         lost.Dispose();
 
-        var (client, _) = await server.SignInAsync("alice");
+        var (client, second) = await server.ReceiveWelcomeAsync("alice");
         using var _1 = client;
         await client.SendAsync(QuickMatch);
 
+        Assert.Null(first.ActiveMatchId);
+        Assert.Equal(before, second.ActiveMatchId);
         Assert.Equal(before, await ReceiveMatchAsync(client));
     }
 

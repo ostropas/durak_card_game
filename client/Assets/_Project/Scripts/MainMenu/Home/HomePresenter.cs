@@ -1,6 +1,7 @@
 using System;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Network;
+using Durak.Client.Root.Navigation;
 using R3;
 using UnityEngine;
 using VContainer.Unity;
@@ -11,13 +12,15 @@ namespace Durak.Client.MainMenu.Home
     {
         private readonly IHomeView _view;
         private readonly IConnectionStatusModel _connection;
+        private readonly ISceneNavigation _navigation;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
-        public HomePresenter(IHomeView view, IConnectionStatusModel connection, ILogger logger, IScopeLifetime lifetime)
+        public HomePresenter(IHomeView view, IConnectionStatusModel connection, ISceneNavigation navigation, ILogger logger, IScopeLifetime lifetime)
         {
             _view = view;
             _connection = connection;
+            _navigation = navigation;
             _logger = logger;
             _lifetime = lifetime;
         }
@@ -29,7 +32,7 @@ namespace Durak.Client.MainMenu.Home
                 .AddTo(_lifetime);
 
             _view.QuickMatchClicked
-                .Subscribe(_logger, static (_, logger) => logger.Log(nameof(HomePresenter), "Quick match: matchmaking is not implemented yet"))
+                .Subscribe(_navigation, static (_, navigation) => navigation.OpenGameplay())
                 .AddTo(_lifetime);
 
             _view.ChangeRulesClicked
