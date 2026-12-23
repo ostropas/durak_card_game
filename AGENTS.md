@@ -17,7 +17,7 @@
 - **After a feature, a refactor, a multi-file bug fix, a new or changed `LifetimeScope` registration, a change to `Durak.Contracts`, or any change to the match host, an endpoint or persistence code, run the `code-review` agent before reporting the work as done** (`## Tool Bindings`). Show its findings to the user; never apply them unasked
 - Server: run `dotnet test` for the projects you touched. Client: no Unity builds or Editor test runs unless asked
 - Commit only when asked. Short commit messages; PR descriptions say what changed for the player first, internals after
-- A PR holds code or assets, not both. Scripts with their `.meta` files and tests go first; the scenes, prefabs, `.asset` files, art and audio that use them follow in a PR of their own, together with the tests that load those assets. Each PR leaves `main` building and CI green
+- A PR holds code or assets, not both. Scripts with their `.meta` files and tests go first; the scenes, prefabs, `.asset` files, art and audio that use them follow in a PR of their own, together with the tests that load those assets. Each PR leaves `main` building and CI green: when an existing test needs the code and the asset in step (a catalog entry for every enum value), both go in one PR, and the test stays as it is
 - Every PR carries its review. When you open a PR or push to one, have the `code-review` agent review the PR: it posts its findings and its summary there (`## Tool Bindings`). What a review in the conversation found before the PR existed, and what changed because of it, goes in the PR description under `Review`
 
 ## Coding Style

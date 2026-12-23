@@ -29,8 +29,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [ -z "$PULL_REQUEST" ]; then
+          # Moving a pull request to another base does not start the job again, so a skip decided
+          # against any other base could stand as a green check on the default branch.
+          if [ -z "$PULL_REQUEST" ] || [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
             echo "client=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
