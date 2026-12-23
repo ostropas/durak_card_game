@@ -81,6 +81,8 @@ public sealed class DurakGame
         return new DurakGame([.. seats], [.. deck], rng);
     }
 
+    public IReadOnlyList<PlayerId> Seats => _seats;
+
     public CommandResult Execute(PlayerId player, GameCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);

@@ -11,6 +11,48 @@ namespace Durak.Client.Tests.EditMode
             0x93, 0x01, 0x07, 0xC4, 0x08, 0x92, 0x03, 0xA5, 0x74, 0x6F, 0x6B, 0x65, 0x6E
         };
 
+        // Neighbouring fields of one type hold different values, so a swapped key changes the result. The server tests hold the same bytes.
+        private static readonly byte[] UpdateBytes =
+        {
+            0x94, 0x05,
+            0x91, 0x95, 0x01, 0x03, 0x92, 0x0C, 0x00, 0x92, 0x09, 0x00, 0x09,
+            0x9B, 0x02, 0x91, 0x92, 0x0C, 0x02, 0x94, 0x01, 0x06, 0x05, 0x04, 0x91, 0x92, 0x92, 0x09, 0x00, 0xC0, 0x92, 0x0E, 0x01, 0x07, 0x08, 0x03, 0x00, 0x01, 0xC0,
+            0x91, 0x93, 0x01, 0x92, 0x0C, 0x03, 0x92, 0x09, 0x00
+        };
+
+        [Test]
+        public void MatchUpdate_ReadsTheAgreedBytes()
+        {
+            var nineOfClubs = new Card(Rank.Nine, Suit.Clubs);
+
+            var update = ProtocolSerializer.Deserialize<MatchUpdate>(UpdateBytes);
+
+            Assert.That(update.StateVersion, Is.EqualTo(5));
+            Assert.That(update.Events, Is.EqualTo(new[] { new MatchEvent(MatchEventKind.CardDefended, 3, new Card(Rank.Queen, Suit.Clubs), nineOfClubs, 9) }));
+            Assert.That(update.AvailableActions, Is.EqualTo(new[] { new MatchAction(MatchActionKind.Defend, new Card(Rank.Queen, Suit.Spades), nineOfClubs) }));
+
+            var view = update.View;
+            Assert.That(view.Seat, Is.EqualTo(2));
+            Assert.That(view.Hand, Is.EqualTo(new[] { new Card(Rank.Queen, Suit.Hearts) }));
+            Assert.That(view.CardCounts, Is.EqualTo(new[] { 1, 6, 5, 4 }));
+            Assert.That(view.Table, Is.EqualTo(new[] { new TableSlot(nineOfClubs, null) }));
+            Assert.That(view.Trump, Is.EqualTo(new Card(Rank.Ace, Suit.Diamonds)));
+            Assert.That(view.DeckCount, Is.EqualTo(7));
+            Assert.That(view.DiscardCount, Is.EqualTo(8));
+            Assert.That(view.Attacker, Is.EqualTo(3));
+            Assert.That(view.Defender, Is.EqualTo(0));
+            Assert.That(view.Phase, Is.EqualTo(MatchPhase.Taking));
+            Assert.That(view.Loser, Is.Null);
+        }
+
+        [Test]
+        public void Defend_WritesTheAgreedBytes()
+        {
+            var defend = new Defend(7, new Card(Rank.Nine, Suit.Clubs), new Card(Rank.Queen, Suit.Spades));
+
+            Assert.That(ProtocolSerializer.Serialize(defend), Is.EqualTo(new byte[] { 0x93, 0x07, 0x92, 0x09, 0x00, 0x92, 0x0C, 0x03 }));
+        }
+
         [Test]
         public void Serialize_WritesTheAgreedBytes()
         {

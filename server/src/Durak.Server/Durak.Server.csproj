@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Durak.Contracts\Durak.Contracts.csproj" />
-    <ProjectReference Include="..\Durak.Grains\Durak.Grains.csproj" />
   </ItemGroup>
 
 </Project>

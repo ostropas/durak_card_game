@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health` and echoes every envelope sent to `/ws`, within tight limits because the address is public. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. The other projects are empty; `Durak.Grains.Abstractions` and `Durak.Grains` are left from the Orleans plan and go away when `Durak.Matches` arrives.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `Hello` and `ProtocolSerializer`.
-- **Not started:** the transfer mode, `HardBot`, the other protocol messages, the match host, client networking, the Gameplay scope, persistence and the database.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health` and echoes every envelope sent to `/ws`, within tight limits because the address is public. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, tested in-process and not yet reachable through `/ws`. `Durak.Persistence` is empty.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
+- **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the match registry and matchmaker, client networking, the Gameplay scope, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -156,7 +156,8 @@ durak/
 ├─ shared/
 │  └─ Durak.Contracts/              # UPM package: package.json + Runtime/ (asmdef + sources, C# 9)
 │     └─ Runtime/                   # Envelope, ProtocolSerializer, ProtocolVersion, IsExternalInit polyfill
-│        ├─ Messages/               # C2S / S2C messages: Hello so far
+│        ├─ Messages/               # C2S / S2C messages
+│        ├─ Match/                  # What match messages are made of: cards, the view, events, actions
 │        └─ Dto/                    # (planned) REST DTOs
 ├─ server/
 │  ├─ Durak.slnx
@@ -167,16 +168,14 @@ durak/
 │  │  ├─ Durak.Server/              # ASP.NET Core host: REST, /ws, player connections, composition
 │  │  ├─ Durak.Domain/              # Rules engine: pure C#, no I/O
 │  │  ├─ Durak.Bots/                # AI opponents
-│  │  ├─ Durak.Matches/             # (planned) Match host, registry, matchmaker; no web types (§6.3)
-│  │  ├─ Durak.Grains.Abstractions/ # Empty, left from the Orleans plan; removed when Durak.Matches arrives
-│  │  ├─ Durak.Grains/              # Empty, left from the Orleans plan; removed when Durak.Matches arrives
+│  │  ├─ Durak.Matches/             # Match host; (planned) registry, matchmaker; no web types (§6.3)
 │  │  ├─ Durak.Persistence/         # EF Core, migrations, the command log, the grant path
 │  │  └─ Durak.LiveOps.Admin/       # (planned) Blazor console (stretch goal)
 │  └─ tests/
 │     ├─ Durak.Domain.Tests/        # xUnit, property-based (FsCheck)
 │     ├─ Durak.Bots.Tests/          # xUnit, FsCheck: bots play whole games
 │     ├─ Durak.Contracts.Tests/     # xUnit: the bytes of protocol messages, also pinned by the client tests
-│     ├─ Durak.Matches.Tests/       # (planned) Whole matches in-process on FakeTimeProvider
+│     ├─ Durak.Matches.Tests/       # Whole matches in-process, without sockets
 │     └─ Durak.Server.IntegrationTests/  # WebApplicationFactory: `/ws` so far; (planned) Testcontainers
 ├─ tools/
 │  ├─ Durak.BotRunner/              # Console: bots play a game, replayed from its seed
@@ -812,7 +811,8 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `Pong` | — |
 
 - `View` is the match as this player may see it: own hand, opponents' card counts, table, trump, deck and discard sizes, attacker, defender, phase. The server builds it with `DurakGame.GetViewFor`.
-- `Events` say what happened, for animation: `CardAttacked`, `CardDefended`, `TakeDeclared`, `PlayerDone`, `TrickBeaten`, `CardsTaken`, `CardsDrawn`, `TurnChanged`, `GameEnded`. They carry only what every player may know; a drawn card is a count.
+- `Events` say what happened, for animation: `CardAttacked`, `CardDefended`, `TakeDeclared`, `PlayerDone`, `TrickBeaten`, `CardsTaken`, `CardsDrawn`, `TurnChanged`, `GameEnded`. They carry only what every player may know; a drawn card is a count. An event is one flat record with a `Kind`, not a MessagePack union: a client skips a kind it does not know, while an unknown union key would make the whole message unreadable.
+- A player inside a match is a seat: an index into the players in playing order. `MatchFound` says who sits where.
 - `Clocks` lists every seat the game is waiting for with the time it has left (§5.5).
 - **State comes from `View`, never from applying `Events`.** The client replaces its model from the view in every message and uses the events only to animate the change (§4.5). It cannot drift from the server, and it handles a snapshot and an update with the same code.
 
@@ -885,6 +885,8 @@ public sealed class DurakGame
 {
     public static DurakGame Create(IReadOnlyList<PlayerId> seats, IRandomSource rng);
     public static DurakGame Create(IReadOnlyList<PlayerId> seats, IReadOnlyList<Card> deck, IRandomSource rng);
+
+    public IReadOnlyList<PlayerId> Seats { get; }   // in playing order
 
     public CommandResult Execute(PlayerId player, GameCommand command);   // the events, or why the command was rejected
     public IReadOnlyList<GameCommand> GetAvailableActions(PlayerId player);
@@ -1080,7 +1082,7 @@ Added later, each with the feature that needs it: Cloud Storage (match replays),
 
 The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert is set on the first day; it notifies and does not cap spending. The database can be stopped for a period in which the demo does not have to be reachable: a stopped instance is billed for its storage only, and the game does not work without it.
 
-**Local development:** `docker compose up` (PostgreSQL) → `dotnet run` → an Android device over USB + `adb reverse tcp:5000 tcp:5000` → the client connects to `ws://localhost:5000/ws`. Sign-in uses the same Firebase project as the cloud build.
+**Local development:** `docker compose up` (PostgreSQL, from M4 on) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. Sign-in uses the same Firebase project as the cloud build.
 
 ---
 
@@ -1148,9 +1150,9 @@ The order is risk first. M2 proves the whole path from a commit to a device and 
 |---|---|---|---|
 | **M0. Foundations** | Done | Monorepo, `Durak.Contracts` as a UPM package, CI for both sides, the first ADRs | Architecture, CI |
 | **M1. Domain + Bots** | Done | Rules engine with tests, EasyBot, a console bot-vs-bot runner that replays a game from its seed, test coverage in server CI | Pure C#, testing, AI |
-| **M2. Hello, production** | Next | Nothing playable, everything connected. The final application id and release keystore; an Android IL2CPP build with Firebase Auth and Crashlytics, checked on a device together with what is already built (back button, safe area, haptics, audio); a MessagePack round trip on the device; `Durak.Server` on Cloud Run with a WebSocket echo, deployed by GitHub Actions; the device reaches it over `wss://` | The delivery path, end to end |
-| **M3. Match slice** | Planned | 1v1 throw-in against a bot or a player, through the cloud: protocol messages, the match host, turn timers, snapshot and reconnect; the Gameplay scene with table, hand, animation queue, turn timer, result screen and sound; an Editor tool that plays a recorded match into the Gameplay scene | **Server-side game logic**, UI/UX, animation, audio, tools |
-| **M4. Accounts & Progress** | Planned | Anonymous sign-in, token verification on the server, profile, wallet and Elo rating through the idempotent grant path, PostgreSQL on Cloud SQL, the command log (ADR 0005) | Progress sync, **Firebase**, **GCP** |
+| **M2. Hello, production** | Done | Nothing playable, everything connected. The final application id and release keystore; an Android IL2CPP build with Firebase Auth and Crashlytics, checked on a device together with what is already built (back button, safe area, haptics, audio); a MessagePack round trip on the device; `Durak.Server` on Cloud Run with a WebSocket echo, deployed by GitHub Actions; the device reaches it over `wss://` | The delivery path, end to end |
+| **M3. Match slice** | In progress | 1v1 throw-in against a bot or a player, through the cloud: protocol messages, Firebase token verification in `Hello`, the match host, turn timers, snapshot and reconnect; the Gameplay scene with table, hand, animation queue, turn timer, result screen and sound; an Editor tool that plays a recorded match into the Gameplay scene | **Server-side game logic**, UI/UX, animation, audio, tools |
+| **M4. Accounts & Progress** | Planned | Profile, wallet and Elo rating through the idempotent grant path, PostgreSQL on Cloud SQL, the command log (ADR 0005) | Progress sync, **Firebase**, **GCP** |
 | **M5. Showcase** | Planned | The README of §15 with a 60–90 s video, the APK in GitHub Releases, the built / not built table, "How I used AI" | Presentation |
 | **M6. Stronger bot** | Later | `HardBot` on sampled deals, with its win rate against `EasyBot` measured and published | Game AI |
 | **M7. Live ops** | Later | A weekly leaderboard tournament, Remote Config flags and the force update, a themed event (Addressables content in the APK, switched on by Remote Config), emotes | **Live operations** |

@@ -1,0 +1,33 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using Durak.Contracts;
+using Durak.Domain;
+
+namespace Durak.Matches.Tests.Support;
+
+internal sealed class Inboxes : IPlayerMessenger
+{
+    public static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(10);
+
+    private readonly ConcurrentDictionary<PlayerId, Channel<Envelope>> _inboxes = new();
+
+    public void Send(PlayerId player, Envelope envelope)
+    {
+        Inbox(player).Writer.TryWrite(envelope);
+    }
+
+    public async Task<Envelope> NextAsync(PlayerId player)
+    {
+        return await Inbox(player).Reader.ReadAsync().AsTask().WaitAsync(HangGuard);
+    }
+
+    public bool IsEmpty(PlayerId player)
+    {
+        return Inbox(player).Reader.Count == 0;
+    }
+
+    private Channel<Envelope> Inbox(PlayerId player)
+    {
+        return _inboxes.GetOrAdd(player, static _ => Channel.CreateUnbounded<Envelope>());
+    }
+}
