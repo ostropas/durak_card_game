@@ -10,6 +10,11 @@ namespace Durak.Contracts
         Done = 5,
         CommandReply = 6,
         MatchSnapshot = 7,
-        MatchUpdate = 8
+        MatchUpdate = 8,
+        Welcome = 9,
+        UpdateRequired = 10,
+        SessionReplaced = 11,
+        Ping = 12,
+        Pong = 13
     }
 }
