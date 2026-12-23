@@ -1,5 +1,6 @@
 using System;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
@@ -19,6 +20,7 @@ namespace Durak.Client.Tests.EditMode
         private MainMenuNavigation _navigation;
         private FakeProfileModel _profile;
         private FakeWalletModel _wallet;
+        private FakeConnectionStatus _connection;
         private FakeWindowService _windows;
         private RecordingLogHandler _log;
         private Logger _logger;
@@ -30,6 +32,7 @@ namespace Durak.Client.Tests.EditMode
             _navigation = new MainMenuNavigation();
             _profile = new FakeProfileModel(new PlayerProfile("Alice", 7, 0.25f, 1480));
             _wallet = new FakeWalletModel(2350);
+            _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
             _windows = new FakeWindowService();
             _log = new RecordingLogHandler();
             _logger = new Logger(_log);
@@ -159,7 +162,7 @@ namespace Durak.Client.Tests.EditMode
         public void Home_QuickMatchAndChangeRulesTaps_AreEachLogged()
         {
             var view = new FakeHomeView();
-            new HomePresenter(view, _logger, _lifetime).Initialize();
+            new HomePresenter(view, _connection, _logger, _lifetime).Initialize();
 
             view.QuickMatch.OnNext(Unit.Default);
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
@@ -167,6 +170,23 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_log.Messages, Has.Count.EqualTo(2));
             Assert.That(_log.Messages, Has.All.StartWith(nameof(HomePresenter)));
+        }
+
+        [Test]
+        public void Home_QuickMatchIsAvailableOnlyWhileConnected()
+        {
+            var view = new FakeHomeView();
+            new HomePresenter(view, _connection, _logger, _lifetime).Initialize();
+            var rules = view.Caption;
+            Assert.That(view.QuickMatchAvailable, Is.True);
+
+            foreach (ConnectionStatus status in Enum.GetValues(typeof(ConnectionStatus)))
+            {
+                _connection.Value.Value = status;
+
+                Assert.That(view.QuickMatchAvailable, Is.EqualTo(status == ConnectionStatus.Connected), status.ToString());
+                Assert.That(view.Caption, status == ConnectionStatus.Connected ? Is.EqualTo(rules) : Is.Not.EqualTo(rules), status.ToString());
+            }
         }
 
         [Test]
@@ -181,11 +201,12 @@ namespace Durak.Client.Tests.EditMode
             new WalletPresenter(wallet, _profile, _wallet, _navigation, _lifetime).Initialize();
             new TabBarPresenter(tabBar, _navigation, _lifetime).Initialize();
             new ContentPresenter(content, _navigation, _lifetime).Initialize();
-            new HomePresenter(home, _logger, _lifetime).Initialize();
+            new HomePresenter(home, _connection, _logger, _lifetime).Initialize();
 
             _lifetime.Dispose();
             _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);
             _wallet.Value.Value = 99;
+            _connection.Value.Value = ConnectionStatus.Retrying;
             _navigation.Open(MainMenuTab.Tournaments);
             header.Chat.OnNext(Unit.Default);
             header.Settings.OnNext(Unit.Default);
@@ -199,6 +220,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(wallet.GoldView.Amount, Is.EqualTo(2350));
             Assert.That(tabBar.Selected, Is.EqualTo((int)MainMenuTab.Home));
             Assert.That(content.Shown, Is.EqualTo(new[] { "Home" }));
+            Assert.That(home.QuickMatchAvailable, Is.True);
             Assert.That(_log.Messages, Is.Empty);
             Assert.That(_windows.Opened, Is.Empty);
             Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Tournaments));

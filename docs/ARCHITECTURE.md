@@ -6,10 +6,10 @@
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
-- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and starts a match against `EasyBot` on `QueueJoin`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats and the registry of running matches. `Durak.Persistence` is empty.
 - **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome` without `ActiveMatch`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `MatchFound` without `Rules`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
-- **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the matchmaker for two live players, client networking, the Gameplay scope, persistence and the database.
+- **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the matchmaker for two live players, match messages and REST on the client, the Gameplay scope, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -237,7 +237,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`, `IConnectionStatusModel`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel`, with its `IRealtimeTransport` and `IIdTokenSource`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
 | **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
 | **Gameplay** | One match | Planned, with the scope itself: `IAssetProvider`, `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
 
@@ -248,7 +248,7 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 #### How a Scope Is Created and Destroyed
 
 1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes), the `SoundCatalog` and the loading screen prefab. Everything else is created from code. A child scene builds nothing on its own, so in the Editor `PlayFromBootstrap` (`Durak.Client.Editor`) sets `EditorSceneManager.playModeStartScene` to Bootstrap: Play starts the whole app whichever scene is open.
-2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Firebase first, so that Crashlytics covers the steps after it, then Addressables, the TextMeshPro assets, the UI sounds and a local guest profile; the WebSocket connection as it arrives), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. A step whose work the game can do without catches its own failure instead: `UiSoundsStep` logs it and the app starts silent, and `FirebaseStep` logs it and the app starts signed out, until signing in is what the server connection needs (M4). Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
+2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Firebase first, so that Crashlytics covers the steps after it, then Addressables, the TextMeshPro assets, the UI sounds, a local guest profile and the realtime connection), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. A step whose work the game can do without catches its own failure instead: `UiSoundsStep` logs it and the app starts silent, and `FirebaseStep` logs it and the connection keeps retrying. The connection step only starts the connection: the menu opens without waiting for the server, which may take seconds to wake up. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
 3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`, and data for the new scope, such as `MatchEntry`, goes in through `LifetimeScope.Enqueue(...)` around the same call. Parent and extra bindings are set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
 4. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
 5. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
@@ -285,6 +285,7 @@ public static class RootInstaller
         builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
+        builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel>();
 
         builder.RegisterInstance(UnityFrameProvider.Update);
         builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
@@ -472,7 +473,7 @@ MainMenu and Gameplay can't see each other, so data is handed over explicitly on
 
 - **MainMenu → Gameplay:** `MatchmakingService` receives `MatchFound` and calls `ISceneFlow.GoToGameplay(new MatchEntry(matchId, seats, rules))`. `MatchEntry` is registered in the Gameplay container through `LifetimeScope.Enqueue`.
 - **Gameplay → MainMenu:** the match result is already on the server. `IProfileModel` in Root receives `ProfileChanged`, and the menu shows current data when it opens. For a "you won 120 coins" popup, `MatchResult` goes into a Root service, `IPendingRewards`, which the menu reads on start.
-- **Reconnect on launch:** if `Welcome` carries `ActiveMatch`, `InitializationLogic` goes straight to `GoToGameplay`, skipping the menu.
+- **Reconnect on launch:** the menu is already open when `Welcome` arrives; if it carries `ActiveMatch`, the menu goes on to `GoToGameplay` by itself.
 
 #### Why There Is No Savegame Scope
 
@@ -507,21 +508,18 @@ For IL2CPP builds, the VContainer Source Generator can wire dependencies with ge
 ```mermaid
 stateDiagram-v2
     [*] --> Bootstrap
-    Bootstrap --> Auth: Firebase init, Remote Config fetch
-    Auth --> Connect: ID token received
-    Connect --> MainMenu: WebSocket Hello/Welcome
-    Connect --> Gameplay: Welcome.ActiveMatch (reconnect to a running match)
-    MainMenu --> Matchmaking: QueueJoin
+    Bootstrap --> MainMenu: Firebase init, Remote Config fetch
+    MainMenu --> Gameplay: Welcome.ActiveMatch (reconnect to a running match)
+    MainMenu --> Matchmaking: QueueJoin (needs a connection)
     Matchmaking --> Gameplay: MatchFound
     Gameplay --> MainMenu: MatchEnded → Results → exit
-    Connect --> ForceUpdate: protocol version not supported
-    MainMenu --> Connect: connection lost
+    MainMenu --> ForceUpdate: protocol version not supported
     Gameplay --> Reconnecting: connection lost
     Reconnecting --> Gameplay: Snapshot received
     MainMenu --> Bootstrap: account switch (soft restart)
 ```
 
-`Bootstrap`, `Auth` and `Connect` run in Root as `IInitializationStep`s of `InitializationLogic`. `MainMenu` and `Gameplay` are separate child scopes.
+`Bootstrap` runs in Root as the `IInitializationStep`s of `InitializationLogic`. `MainMenu` and `Gameplay` are separate child scopes. Signing in and connecting go on in Root behind them: while there is no connection, the Quick match button is disabled and says why.
 
 ### 4.4 MVP
 
@@ -628,7 +626,7 @@ MatchService / ChatService / NotificationService
 - Serialization: **MessagePack-CSharp** (source generator, AOT-safe). Debug builds can switch to JSON to read the traffic.
 - Every async API is `UniTask` with a `CancellationToken` tied to its scope.
 - REST: `UnityWebRequest` + UniTask, `Authorization: Bearer <Firebase ID token>`, retries on 5xx and timeouts.
-- The client asks the Firebase SDK for a current ID token before every REST call and every connect instead of keeping one: a token lasts an hour.
+- The client asks the Firebase SDK for a current ID token before every REST call and every connect instead of keeping one: a token lasts an hour. The same call signs a new player in anonymously, so a failed sign-in is retried like a failed connection.
 - A local profile cache (JSON + version) gives an instant start; the server remains the source of truth.
 
 ### 4.7 Addressables
@@ -671,7 +669,7 @@ Content directories don't support remote loading or a CDN, so **all content ship
 Products are added one at a time, each proven by a build on a device, starting with Auth and Crashlytics in M2 (§14).
 
 - **Exceptions are non-fatals.** Crashlytics reports what reaches the Unity log, and the client logs the exceptions it handles through `ILogger.LogException`. Counting them as crashes would make the crash-free rate meaningless.
-- **No Google Play services, no Firebase.** The step only checks for them. The SDK's repair dialog can wait forever behind the loading screen, so it is not used while the game runs without sign-in.
+- **No Google Play services, no Firebase.** The step only checks for them, and does not open the SDK's repair dialog, which can wait forever behind the loading screen. Without them the player cannot sign in, so there is no online play. A known limitation: the menu reports this as a lost connection.
 - **Two API keys.** The key in `google-services.json` is restricted to the package name and the release certificate. The Editor cannot sign its requests, so there Firebase starts with a key of its own from `client/UserSettings/firebase-editor-key.txt`, which is not committed.
 - **Android libraries.** The External Dependency Manager writes the Firebase dependencies into the committed Gradle templates and resolves them during a build, not in the background. What it unpacks from the tarballs, and the files the Firebase plugins generate, are not committed. The build hooks of both plugins fail for scenes in a Content Directory, so `ContentSceneBuildHooks` skips them there.
 - The Android dependencies of the SDK include Google Analytics, although the Analytics package is not installed. Its advertising permissions are removed from the APK (`AdPermissions`).
@@ -1084,7 +1082,7 @@ Added later, each with the feature that needs it: Cloud Storage (match replays),
 
 The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert is set on the first day; it notifies and does not cap spending. The database can be stopped for a period in which the demo does not have to be reachable: a stopped instance is billed for its storage only, and the game does not work without it.
 
-**Local development:** `docker compose up` (PostgreSQL, from M4 on) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. Sign-in uses the same Firebase project as the cloud build.
+**Local development:** `docker compose up` (PostgreSQL, from M4 on) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. The Editor and development builds use this address, release builds use the cloud service. Sign-in uses the same Firebase project as the cloud build.
 
 ---
 

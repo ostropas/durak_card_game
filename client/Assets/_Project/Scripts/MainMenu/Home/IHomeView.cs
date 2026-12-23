@@ -6,5 +6,6 @@ namespace Durak.Client.MainMenu.Home
     {
         Observable<Unit> QuickMatchClicked { get; }
         Observable<Unit> ChangeRulesClicked { get; }
+        void ShowQuickMatch(string caption, bool available);
     }
 }

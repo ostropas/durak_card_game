@@ -5,6 +5,7 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Assets;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.MainMenu;
 using Durak.Client.MainMenu.Content;
@@ -50,6 +51,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterEntryPointExceptionHandler(errors.Add);
             builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", 3, 0.5f, 900)));
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
+            builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Retrying));
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance<ISettingsModel>(new FakeSettings());
