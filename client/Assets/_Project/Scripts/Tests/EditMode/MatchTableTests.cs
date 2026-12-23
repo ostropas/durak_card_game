@@ -67,7 +67,7 @@ namespace Durak.Client.Tests.EditMode
         public void HandAndTable_AreEmptyBetweenMatches()
         {
             _match.Value.Value = State(hand: new[] { SixOfClubs }, table: Table(EightOfHearts));
-            Assert.That(_table.Shown, Has.Count.EqualTo(1));
+            Assert.That(_table.Shown, Has.Length.EqualTo(1));
 
             _match.Value.Value = null;
 
