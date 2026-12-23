@@ -1093,6 +1093,8 @@ GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, I
 **`ai-review.yml`**, on pull requests:
 `.github/scripts/ai-review.sh` sends the diff, without Unity's serialized assets, to the Gemini API together with the rules of `AGENTS.md` as they stand on the base branch. It keeps one comment per pull request and updates it on every push with which earlier problems were fixed. It is a second opinion from a model that did not write the code and it sees only the diff, so it does not block a merge unless the `AI_REVIEW_BLOCKING` variable is set. It needs the `GEMINI_API_KEY` secret.
 
+**Merge gate:** `main` takes a change only through a pull request whose `build-and-test` and `editmode-tests` jobs passed (the `Protect main` ruleset). Both jobs report on every pull request, because a required check that never starts blocks the merge; `editmode-tests` skips its work when the pull request leaves `client/` and `shared/` alone.
+
 **Release management (even for an APK):**
 - SemVer, `CHANGELOG.md`, tags.
 - `ProtocolVersion` and `min_client_version`, with a demonstrable force-update scenario.

@@ -9,13 +9,8 @@ on:
       - tools/**
       - global.json
       - .github/workflows/server.yml
+  # No path filter: build-and-test is a required check, and a required check that never starts blocks the merge.
   pull_request:
-    paths:
-      - server/**
-      - shared/**
-      - tools/**
-      - global.json
-      - .github/workflows/server.yml
 
 permissions:
   contents: read
