@@ -15,6 +15,8 @@ namespace Durak.Contracts
         UpdateRequired = 10,
         SessionReplaced = 11,
         Ping = 12,
-        Pong = 13
+        Pong = 13,
+        QueueJoin = 14,
+        MatchFound = 15
     }
 }
