@@ -7,6 +7,71 @@ public sealed class ProtocolSerializerTests
     // [1, 7, bin(8)] around Hello [3, "token"]. The client tests hold the same bytes.
     private const string HelloFrame = "93" + "01" + "07" + "C408" + "92" + "03" + "A5746F6B656E";
 
+    // Neighbouring fields of one type hold different values, so a swapped key changes the bytes. The client tests hold the same bytes.
+    private const string ViewBytes =
+        "9B" + "02" + "91" + "920C02" + "94" + "01060504" + "91" + "92" + "920900" + "C0" + "920E01" + "07" + "08" + "03" + "00" + "01" + "C0";
+
+    private const string ActionsBytes = "91" + "93" + "01" + "920C03" + "920900";
+    private const string UpdateBytes = "94" + "05" + "91" + "95" + "01" + "03" + "920C00" + "920900" + "09" + ViewBytes + ActionsBytes;
+    private const string SnapshotBytes = "93" + "06" + ViewBytes + ActionsBytes;
+
+    private static readonly MatchView View = new(
+        Seat: 2,
+        Hand: [new Card(Rank.Queen, Suit.Hearts)],
+        CardCounts: [1, 6, 5, 4],
+        Table: [new TableSlot(new Card(Rank.Nine, Suit.Clubs), null)],
+        Trump: new Card(Rank.Ace, Suit.Diamonds),
+        DeckCount: 7,
+        DiscardCount: 8,
+        Attacker: 3,
+        Defender: 0,
+        Phase: MatchPhase.Taking,
+        Loser: null);
+
+    private static readonly MatchAction[] Actions =
+        [new(MatchActionKind.Defend, Card: new Card(Rank.Queen, Suit.Spades), AttackCard: new Card(Rank.Nine, Suit.Clubs))];
+
+    [Fact]
+    public void MatchUpdate_MatchesTheAgreedBytes()
+    {
+        MatchEvent[] events =
+            [new(MatchEventKind.CardDefended, Seat: 3, Card: new Card(Rank.Queen, Suit.Clubs), AttackCard: new Card(Rank.Nine, Suit.Clubs), Count: 9)];
+
+        AssertBytes(UpdateBytes, new MatchUpdate(5, events, View, Actions));
+    }
+
+    [Fact]
+    public void MatchSnapshot_MatchesTheAgreedBytes()
+    {
+        AssertBytes(SnapshotBytes, new MatchSnapshot(6, View, Actions));
+    }
+
+    [Fact]
+    public void Attack_MatchesTheAgreedBytes()
+    {
+        AssertBytes("92" + "07" + "920900", new Attack(7, new Card(Rank.Nine, Suit.Clubs)));
+    }
+
+    [Theory]
+    [InlineData(CommandOutcome.Stale, null, "9201C0")]
+    [InlineData(CommandOutcome.Rejected, RejectionReason.DoesNotBeat, "920207")]
+    public void CommandReply_MatchesTheAgreedBytes(CommandOutcome outcome, RejectionReason? reason, string bytes)
+    {
+        var reply = new CommandReply(outcome, reason);
+
+        Assert.Equal(bytes, Convert.ToHexString(ProtocolSerializer.Serialize(reply)));
+        Assert.Equal(reply, ProtocolSerializer.Deserialize<CommandReply>(Convert.FromHexString(bytes)));
+    }
+
+    [Fact]
+    public void Defend_MatchesTheAgreedBytes()
+    {
+        var defend = new Defend(7, new Card(Rank.Nine, Suit.Clubs), new Card(Rank.Queen, Suit.Spades));
+
+        Assert.Equal("9307" + "920900" + "920C03", Convert.ToHexString(ProtocolSerializer.Serialize(defend)));
+        Assert.Equal(defend, ProtocolSerializer.Deserialize<Defend>(Convert.FromHexString("9307" + "920900" + "920C03")));
+    }
+
     [Fact]
     public void Serialize_WritesTheAgreedBytes()
     {
@@ -49,5 +114,11 @@ public sealed class ProtocolSerializerTests
     public void Hello_KeepsTheIdTokenOutOfItsText()
     {
         Assert.DoesNotContain("token-value", new Hello(3, "token-value").ToString(), StringComparison.Ordinal);
+    }
+
+    private static void AssertBytes<T>(string bytes, T message)
+    {
+        Assert.Equal(bytes, Convert.ToHexString(ProtocolSerializer.Serialize(message)));
+        Assert.Equivalent(message, ProtocolSerializer.Deserialize<T>(Convert.FromHexString(bytes)), strict: true);
     }
 }
