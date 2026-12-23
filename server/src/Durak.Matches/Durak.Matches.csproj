@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Durak.Bots\Durak.Bots.csproj" />
     <ProjectReference Include="..\Durak.Contracts\Durak.Contracts.csproj" />
     <ProjectReference Include="..\Durak.Domain\Durak.Domain.csproj" />

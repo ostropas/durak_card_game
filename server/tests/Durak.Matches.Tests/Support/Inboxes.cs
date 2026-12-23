@@ -10,9 +10,24 @@ internal sealed class Inboxes : IPlayerMessenger
     public static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(10);
 
     private readonly ConcurrentDictionary<PlayerId, Channel<Envelope>> _inboxes = new();
+    private bool _fails;
+
+    public event Action<PlayerId, Envelope>? Sending;
+
+    public void FailNextSend()
+    {
+        _fails = true;
+    }
 
     public void Send(PlayerId player, Envelope envelope)
     {
+        if (_fails)
+        {
+            _fails = false;
+            throw new IOException();
+        }
+
+        Sending?.Invoke(player, envelope);
         Inbox(player).Writer.TryWrite(envelope);
     }
 

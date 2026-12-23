@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player and answers `Ping`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, tested in-process and not yet reachable through `/ws`. `Durak.Persistence` is empty.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome` without `ActiveMatch`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
-- **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the match registry and matchmaker, client networking, the Gameplay scope, persistence and the database.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and starts a match against `EasyBot` on `QueueJoin`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats and the registry of running matches. `Durak.Persistence` is empty.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome` without `ActiveMatch`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `MatchFound` without `Rules`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
+- **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the matchmaker for two live players, client networking, the Gameplay scope, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -797,7 +797,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `Welcome` | `PlayerId`, `ActiveMatch?` |
 | `UpdateRequired` | `MinVersion`, `DownloadUrl` |
 | `SessionReplaced` | The player connected somewhere else; this connection is closed |
-| `MatchFound` | `MatchId`, `Seats`, `Rules` |
+| `MatchFound` | `MatchId`, `Seats` (which of them a bot plays), `Rules`. A `MatchSnapshot` follows |
 | `MatchSnapshot` | `StateVersion`, `View`, `AvailableActions`, `Clocks`, the status of every seat. Sent when a player joins or rejoins a match |
 | `MatchUpdate` | `StateVersion`, `Events`, `View`, `AvailableActions`, `Clocks`. Sent to every player after each accepted command |
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
@@ -812,6 +812,8 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 - `View` is the match as this player may see it: own hand, opponents' card counts, table, trump, deck and discard sizes, attacker, defender, phase. The server builds it with `DurakGame.GetViewFor`.
 - `Events` say what happened, for animation: `CardAttacked`, `CardDefended`, `TakeDeclared`, `PlayerDone`, `TrickBeaten`, `CardsTaken`, `CardsDrawn`, `TurnChanged`, `GameEnded`. They carry only what every player may know; a drawn card is a count. An event is one flat record with a `Kind`, not a MessagePack union: a client skips a kind it does not know, while an unknown union key would make the whole message unreadable.
 - A player inside a match is a seat: an index into the players in playing order. `MatchFound` says who sits where.
+- `QueueJoin` has no reply: `MatchFound` comes with `RequestId` 0 when there is a match. A player whose match is still running returns to it and gets the same `MatchFound` with the current snapshot.
+- A new connection may receive messages of the player's running match before `MatchFound`. The client ignores them.
 - `Clocks` lists every seat the game is waiting for with the time it has left (§5.5).
 - **State comes from `View`, never from applying `Events`.** The client replaces its model from the view in every message and uses the events only to animate the change (§4.5). It cannot drift from the server, and it handles a snapshot and an update with the same code.
 
@@ -854,7 +856,7 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 
 - **State messages carry it.** An update's version is the previous one plus one. A client that sees any other number has lost its place: it reports the gap to Crashlytics and reconnects for a snapshot.
 - **Commands name it.** A match command carries the `StateVersion` its sender was looking at, and the server applies it only while that is still the match's version. Otherwise the reply is `Stale` and nothing changes. A `Take` or `Done` that arrives late can therefore never act on a later bout than the one the player saw.
-- **Every command is answered.** `CommandReply` echoes the command's `RequestId` and says accepted, stale, or rejected with the engine's reason.
+- **Every command is answered.** `CommandReply` echoes the command's `RequestId` and says accepted, stale, or rejected with the engine's reason. A command from a player with no running match is rejected as `GameFinished`.
 - **Resending.** After `Stale` the client sends a card command once more only if it still means the same thing: the bout it was played into is still open and the newest `AvailableActions` lists it. That covers a card thrown in at the moment the defender moved. The client never repeats `Take` or `Done` by itself: the player decides again.
 - **No idempotency keys.** A command that was applied has moved the version on, so a duplicate of it is stale. After a reconnect the snapshot shows whether the last command got through.
 - **Turn time.** The server alone measures it. `Clocks` gives the time left for every seat the game is waiting for, and the client counts down from the moment the message arrives. No clocks are compared and no deadline is sent, so a wrong device clock changes nothing.

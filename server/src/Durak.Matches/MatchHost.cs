@@ -11,30 +11,40 @@ public sealed class MatchHost
     private const uint NoRequest = 0;
 
     private readonly Channel<Post> _mailbox = Channel.CreateUnbounded<Post>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DurakGame _game;
+    private readonly Guid _id;
     private readonly ImmutableArray<PlayerId> _bots;
     private readonly ImmutableArray<PlayerId> _humans;
     private readonly IPlayerMessenger _messenger;
 
-    private int _stateVersion;
-
-    public MatchHost(DurakGame game, IReadOnlyCollection<PlayerId> bots, IPlayerMessenger messenger)
+    public MatchHost(Guid id, DurakGame game, IReadOnlyCollection<PlayerId> bots, IPlayerMessenger messenger)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(bots);
         ArgumentNullException.ThrowIfNull(messenger);
 
+        _id = id;
         _game = game;
         _bots = [.. game.Seats.Where(bots.Contains)];
         _humans = [.. game.Seats.Except(_bots)];
         _messenger = messenger;
     }
 
+    public int StateVersion { get; private set; }
+
+    public Task Ended => _ended.Task;
+
     public bool TryPost(PlayerId player, MatchCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        return _mailbox.Writer.TryWrite(new Post(player, command));
+        return _mailbox.Writer.TryWrite(new Post.Command(player, command));
+    }
+
+    public bool TryRejoin(PlayerId player)
+    {
+        return _mailbox.Writer.TryWrite(new Post.Rejoin(player));
     }
 
     public async Task RunAsync()
@@ -43,25 +53,48 @@ public sealed class MatchHost
         {
             foreach (var player in _humans)
             {
-                Send(player, MessageType.MatchSnapshot, NoRequest, new MatchSnapshot(_stateVersion, View(player), Actions(player)));
+                Welcome(player);
             }
 
             PostBotMoves();
 
-            await foreach (var (player, command) in _mailbox.Reader.ReadAllAsync())
+            await foreach (var post in _mailbox.Reader.ReadAllAsync())
             {
-                Handle(player, command);
+                Handle(post);
             }
         }
         finally
         {
             _mailbox.Writer.TryComplete();
+            _ended.SetResult();
         }
     }
 
-    private void Handle(PlayerId player, MatchCommand command)
+    private void Handle(Post post)
     {
-        if (command.StateVersion != _stateVersion)
+        switch (post)
+        {
+            case Post.Command(var player, var command):
+                Execute(player, command);
+                break;
+
+            case Post.Rejoin(var player):
+                Welcome(player);
+                break;
+        }
+    }
+
+    private void Welcome(PlayerId player)
+    {
+        MatchSeat[] seats = [.. _game.Seats.Select(seat => new MatchSeat(_bots.Contains(seat)))];
+
+        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(_id, seats));
+        Send(player, MessageType.MatchSnapshot, NoRequest, new MatchSnapshot(StateVersion, View(player), Actions(player)));
+    }
+
+    private void Execute(PlayerId player, MatchCommand command)
+    {
+        if (command.StateVersion != StateVersion)
         {
             Reply(player, command, new CommandReply(CommandOutcome.Stale, null));
             return;
@@ -74,17 +107,22 @@ public sealed class MatchHost
             return;
         }
 
-        _stateVersion++;
+        StateVersion++;
         Reply(player, command, new CommandReply(CommandOutcome.Accepted, null));
-        SendUpdates(result.Events);
 
-        if (result.Events.OfType<GameEvent.GameEnded>().Any())
+        var ended = result.Events.OfType<GameEvent.GameEnded>().Any();
+        if (ended)
         {
+            // Before the last update: a player who has seen it may ask for a new match at once.
             _mailbox.Writer.Complete();
-            return;
         }
 
-        PostBotMoves();
+        SendUpdates(result.Events);
+
+        if (!ended)
+        {
+            PostBotMoves();
+        }
     }
 
     private void PostBotMoves()
@@ -94,7 +132,7 @@ public sealed class MatchHost
             var move = EasyBot.Choose(_game.GetViewFor(bot), _game.GetAvailableActions(bot));
             if (move is not null)
             {
-                TryPost(bot, new MatchCommand(NoRequest, _stateVersion, move));
+                TryPost(bot, new MatchCommand(NoRequest, StateVersion, move));
             }
         }
     }
@@ -113,7 +151,7 @@ public sealed class MatchHost
 
         foreach (var player in _humans)
         {
-            Send(player, MessageType.MatchUpdate, NoRequest, new MatchUpdate(_stateVersion, events, View(player), Actions(player)));
+            Send(player, MessageType.MatchUpdate, NoRequest, new MatchUpdate(StateVersion, events, View(player), Actions(player)));
         }
     }
 
@@ -132,5 +170,10 @@ public sealed class MatchHost
         _messenger.Send(player, new Envelope(type, requestId, ProtocolSerializer.Serialize(message)));
     }
 
-    private readonly record struct Post(PlayerId Player, MatchCommand Command);
+    private abstract record Post
+    {
+        public sealed record Command(PlayerId Player, MatchCommand Message) : Post;
+
+        public sealed record Rejoin(PlayerId Player) : Post;
+    }
 }

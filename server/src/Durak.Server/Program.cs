@@ -19,6 +19,7 @@ builder.Services.AddSingleton<BaseConfigurationManager>(_ => new ConfigurationMa
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<IdTokenVerifier>(services, firebaseProjectId));
 builder.Services.AddSingleton<PlayerConnections>();
 builder.Services.AddSingleton<IPlayerMessenger>(services => services.GetRequiredService<PlayerConnections>());
+builder.Services.AddSingleton<MatchRegistry>();
 builder.Services.AddSingleton<RealtimeEndpoint>();
 
 var app = builder.Build();

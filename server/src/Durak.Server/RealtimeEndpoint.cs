@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using Durak.Contracts;
 using Durak.Domain;
+using Durak.Matches;
 using MessagePack;
 using Microsoft.Extensions.Options;
 
@@ -8,6 +9,7 @@ namespace Durak.Server;
 
 internal sealed partial class RealtimeEndpoint(
     PlayerConnections connections,
+    MatchRegistry matches,
     IdTokenVerifier verifier,
     IOptions<RealtimeOptions> options,
     TimeProvider time,
@@ -92,19 +94,39 @@ internal sealed partial class RealtimeEndpoint(
         {
             while (await connection.ReceiveAsync(_options.SilenceLimit) is { } envelope)
             {
-                if (envelope.Type != MessageType.Ping)
+                try
+                {
+                    Handle(player, connection, envelope);
+                }
+                catch (MessagePackSerializationException)
                 {
                     connection.Close(WebSocketCloseStatus.InvalidPayloadData);
-                    return;
                 }
-
-                connection.Send(new Envelope(MessageType.Pong, envelope.RequestId, []));
             }
         }
         finally
         {
             connections.Remove(player, connection);
             LogDisconnected(player.Value);
+        }
+    }
+
+    private void Handle(PlayerId player, PlayerConnection connection, Envelope envelope)
+    {
+        switch (envelope.Type)
+        {
+            case MessageType.Ping:
+                connection.Send(new Envelope(MessageType.Pong, envelope.RequestId, []));
+                break;
+
+            case MessageType.QueueJoin:
+                _ = ProtocolSerializer.Deserialize<QueueJoin>(envelope.Payload);
+                matches.JoinQuickMatch(player);
+                break;
+
+            default:
+                matches.Execute(player, MatchCommand.Read(envelope));
+                break;
         }
     }
 

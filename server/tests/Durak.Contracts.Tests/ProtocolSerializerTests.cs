@@ -71,6 +71,21 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
+    public void QueueJoin_MatchesTheAgreedBytes()
+    {
+        AssertBytes("90", new QueueJoin());
+    }
+
+    [Fact]
+    public void MatchFound_MatchesTheAgreedBytes()
+    {
+        const string id = "00112233-4455-6677-8899-aabbccddeeff";
+        AssertBytes(
+            "92" + "D924" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(id)) + "92" + "91C2" + "91C3",
+            new MatchFound(Guid.Parse(id), [new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)]));
+    }
+
+    [Fact]
     public void UpdateRequired_MatchesTheAgreedBytes()
     {
         AssertBytes("91" + "05", new UpdateRequired(5));

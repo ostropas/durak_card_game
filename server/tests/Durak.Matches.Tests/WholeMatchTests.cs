@@ -1,4 +1,5 @@
 using Durak.Contracts;
+using Durak.Domain;
 using Durak.Matches.Tests.Support;
 using FsCheck.Xunit;
 
@@ -11,7 +12,7 @@ public sealed class WholeMatchTests
     {
         var duel = HostedDuel.Shuffle(seed, bots: HostedDuel.Bob);
 
-        var end = await new RandomClient(duel, HostedDuel.Alice, seed).PlayAsync();
+        var (_, end) = await Client(duel, HostedDuel.Alice, seed).PlayAsync();
         await duel.Completion;
 
         Assert.Equal(MatchPhase.Finished, end.Phase);
@@ -24,11 +25,16 @@ public sealed class WholeMatchTests
         var duel = HostedDuel.Shuffle(seed);
 
         var ends = await Task.WhenAll(
-            Task.Run(new RandomClient(duel, HostedDuel.Alice, seed).PlayAsync),
-            Task.Run(new RandomClient(duel, HostedDuel.Bob, ~seed).PlayAsync));
+            Task.Run(Client(duel, HostedDuel.Alice, seed).PlayAsync),
+            Task.Run(Client(duel, HostedDuel.Bob, ~seed).PlayAsync));
         await duel.Completion;
 
-        Assert.Equal(ends[0].Loser, ends[1].Loser);
-        Assert.Equal(ends[0].CardCounts, ends[1].CardCounts);
+        Assert.Equal(ends[0].End.Loser, ends[1].End.Loser);
+        Assert.Equal(ends[0].End.CardCounts, ends[1].End.CardCounts);
+    }
+
+    private static RandomClient Client(HostedDuel duel, PlayerId player, int seed)
+    {
+        return new RandomClient(() => duel.NextAsync(player), envelope => duel.Send(player, envelope), seed);
     }
 }
