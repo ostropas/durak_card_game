@@ -17,6 +17,7 @@ namespace Durak.Contracts
         Ping = 12,
         Pong = 13,
         QueueJoin = 14,
-        MatchFound = 15
+        MatchFound = 15,
+        QueueLeave = 16
     }
 }

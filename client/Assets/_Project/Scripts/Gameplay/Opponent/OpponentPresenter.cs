@@ -33,7 +33,7 @@ namespace Durak.Client.Gameplay.Opponent
             }
 
             var takes = state.View.Phase == MatchPhase.Taking && !state.IsDefending;
-            view.Show(MatchText.Opponent, state.View.CardCounts[state.OpponentSeat], takes);
+            view.Show(MatchText.Opponent(state), state.View.CardCounts[state.OpponentSeat], takes);
         }
     }
 }

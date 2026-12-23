@@ -11,6 +11,7 @@ using Durak.Client.Gameplay.Menu;
 using Durak.Client.Gameplay.Opponent;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Table;
+using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Assets;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Input;
@@ -20,6 +21,7 @@ using Durak.Client.Root.Navigation;
 using Durak.Client.UI.Widgets;
 using LitMotion;
 using NUnit.Framework;
+using R3;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -61,6 +63,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());
             builder.RegisterInstance<IAudioService>(new FakeAudio());
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
+            builder.RegisterInstance<FrameProvider>(new FakeFrameProvider());
             builder.RegisterInstance(new ManualMotionDispatcher().Scheduler);
             builder.InstallGameplay(
                 canvas.GetComponentInChildren<OpponentView>(true),
@@ -68,6 +71,7 @@ namespace Durak.Client.Tests.EditMode
                 canvas.GetComponentInChildren<TableView>(true),
                 canvas.GetComponentInChildren<HandView>(true),
                 canvas.GetComponentInChildren<ActionBarView>(true),
+                canvas.GetComponentInChildren<TurnTimerView>(true),
                 canvas.GetComponentInChildren<ResultView>(true),
                 canvas.GetComponentInChildren<ConnectionOverlay>(true),
                 canvas.transform.Find("SafeArea/Button_Menu").GetComponent<UiButton>(),
@@ -82,6 +86,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TablePresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<HandPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ActionBarPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TurnTimerPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ResultPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ConnectionOverlayPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<MatchMenuOpener>());

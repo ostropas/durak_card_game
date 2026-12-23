@@ -28,7 +28,7 @@ namespace Durak.Client.Tests.EditMode
             _navigation = new FakeSceneNavigation();
             _time = new FakeTimeProvider();
             _lifetime = new ScopeLifetime();
-            new ActionBarPresenter(_bar, _match, _match, _time, _lifetime).Initialize();
+            new ActionBarPresenter(_bar, _match, _match, _navigation, _time, _lifetime).Initialize();
             new ResultPresenter(_result, _match, _match, _navigation, _lifetime).Initialize();
         }
 
@@ -76,11 +76,25 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Cancel_StopsTheSearchAndOpensTheMainMenu()
+        {
+            Assert.That(_bar.Action, Is.EqualTo("Cancel"));
+            _bar.Clicks.OnNext(Unit.Default);
+            Assert.That(_navigation.Opened, Is.Empty, "The second tap on \"Play again\" must not cancel the search");
+            Wait(1);
+
+            _bar.Clicks.OnNext(Unit.Default);
+
+            Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
+            Assert.That(_match.Played, Is.Empty);
+        }
+
+        [Test]
         public void Status_TellsTheDefenderWhatToDo()
         {
             var answers = new[] { Take() };
 
-            AssertStatus("Bot is attacking", State(defending: true));
+            AssertStatus("Bot is attacking", State(defending: true, againstBot: true));
             AssertStatus("Beat the card or take", State(table: Table(SixOfClubs), actions: answers, defending: true));
             AssertStatus("Beat the cards or take", State(table: Table(SixOfClubs, EightOfHearts), actions: answers, defending: true));
             AssertStatus(
@@ -95,28 +109,29 @@ namespace Durak.Client.Tests.EditMode
             var answers = new[] { Done() };
 
             AssertStatus("Your attack: play any card", State(actions: new[] { Attack(SixOfClubs) }));
-            AssertStatus("Bot is defending", State(table: Table(SixOfClubs)));
+            AssertStatus("Opponent is defending", State(table: Table(SixOfClubs)));
             AssertStatus("Throw in or finish", State(table: Table(SixOfClubs), actions: answers));
             AssertStatus("Throw in more?", State(table: Table(SixOfClubs), actions: answers, phase: MatchPhase.Taking));
-            AssertStatus("Bot takes the cards", State(table: Table(SixOfClubs), phase: MatchPhase.Taking));
+            AssertStatus("Bot takes the cards", State(table: Table(SixOfClubs), phase: MatchPhase.Taking, againstBot: true));
         }
 
         [Test]
         public void Status_WithoutARunningMatch()
         {
-            Assert.That(_bar.Status, Is.EqualTo("Looking for a match..."));
+            Assert.That(_bar.Status, Is.EqualTo("Looking for an opponent..."));
             AssertStatus("", State(phase: MatchPhase.Finished));
         }
 
-        [TestCase(0, "You win!: Bot is the durak")]
-        [TestCase(1, "You lose: You are the durak")]
-        [TestCase(null, "Draw: Nobody is the durak")]
-        public void Result_NamesTheDurak(int? loser, string expected)
+        [TestCase(0, true, "You win!: Bot is the durak")]
+        [TestCase(0, false, "You win!: Opponent is the durak")]
+        [TestCase(1, false, "You lose: You are the durak")]
+        [TestCase(null, false, "Draw: Nobody is the durak")]
+        public void Result_NamesTheDurak(int? loser, bool againstBot, string expected)
         {
             _match.Value.Value = State();
             Assert.That(_result.Shown, Is.Null);
 
-            _match.Value.Value = State(phase: MatchPhase.Finished, loser: loser);
+            _match.Value.Value = State(phase: MatchPhase.Finished, loser: loser, againstBot: againstBot);
             Assert.That(_result.Shown, Is.EqualTo(expected));
 
             _match.Value.Value = null;

@@ -16,19 +16,26 @@ public sealed class MatchHost
     private readonly ImmutableArray<PlayerId> _bots;
     private readonly ImmutableArray<PlayerId> _humans;
     private readonly IPlayerMessenger _messenger;
+    private readonly TimeProvider _time;
+    private readonly TimeSpan _turnTime;
     private volatile bool _isOver;
+    private long _turnStartedAt;
+    private ITimer? _turnTimer;
 
-    public MatchHost(Guid id, DurakGame game, IReadOnlyCollection<PlayerId> bots, IPlayerMessenger messenger)
+    public MatchHost(Guid id, DurakGame game, IReadOnlyCollection<PlayerId> bots, IPlayerMessenger messenger, TimeProvider time, TimeSpan turnTime)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(bots);
         ArgumentNullException.ThrowIfNull(messenger);
+        ArgumentNullException.ThrowIfNull(time);
 
         Id = id;
         _game = game;
         _bots = [.. game.Seats.Where(bots.Contains)];
         _humans = [.. game.Seats.Except(_bots)];
         _messenger = messenger;
+        _time = time;
+        _turnTime = turnTime;
     }
 
     public Guid Id { get; }
@@ -55,6 +62,7 @@ public sealed class MatchHost
     {
         try
         {
+            StartTurn();
             foreach (var player in _humans)
             {
                 Welcome(player);
@@ -70,6 +78,7 @@ public sealed class MatchHost
         finally
         {
             Close();
+            _turnTimer?.Dispose();
             _ended.SetResult();
         }
     }
@@ -91,6 +100,10 @@ public sealed class MatchHost
             case Post.Rejoin(var player):
                 Welcome(player);
                 break;
+
+            case Post.TurnExpired(var version):
+                MoveForIdlePlayer(version);
+                break;
         }
     }
 
@@ -99,7 +112,7 @@ public sealed class MatchHost
         MatchSeat[] seats = [.. _game.Seats.Select(seat => new MatchSeat(_bots.Contains(seat)))];
 
         Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats));
-        Send(player, MessageType.MatchSnapshot, NoRequest, new MatchSnapshot(StateVersion, View(player), Actions(player)));
+        Send(player, MessageType.MatchSnapshot, NoRequest, new MatchSnapshot(StateVersion, View(player), Actions(player), Clocks()));
     }
 
     private void Execute(PlayerId player, MatchCommand command)
@@ -117,22 +130,53 @@ public sealed class MatchHost
             return;
         }
 
-        StateVersion++;
         Reply(player, command, new CommandReply(CommandOutcome.Accepted, null));
+        Advance(result.Events);
+    }
 
-        var ended = result.Events.OfType<GameEvent.GameEnded>().Any();
+    private void MoveForIdlePlayer(int version)
+    {
+        if (version != StateVersion)
+        {
+            return;
+        }
+
+        foreach (var player in _humans)
+        {
+            if (IdleMoveOf(player) is { } move)
+            {
+                Advance(_game.Execute(player, move).Events);
+                return;
+            }
+        }
+    }
+
+    private void Advance(IReadOnlyList<GameEvent> events)
+    {
+        StateVersion++;
+        StartTurn();
+
+        var ended = events.OfType<GameEvent.GameEnded>().Any();
         if (ended)
         {
             // Before the last update: a player who has seen it may ask for a new match at once.
             Close();
         }
 
-        SendUpdates(result.Events);
+        SendUpdates(events);
 
         if (!ended)
         {
             PostBotMoves();
         }
+    }
+
+    private void StartTurn()
+    {
+        var version = StateVersion;
+        _turnTimer?.Dispose();
+        _turnStartedAt = _time.GetTimestamp();
+        _turnTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.TurnExpired(version)), null, _turnTime, Timeout.InfiniteTimeSpan);
     }
 
     private void PostBotMoves()
@@ -161,7 +205,7 @@ public sealed class MatchHost
 
         foreach (var player in _humans)
         {
-            Send(player, MessageType.MatchUpdate, NoRequest, new MatchUpdate(StateVersion, events, View(player), Actions(player)));
+            Send(player, MessageType.MatchUpdate, NoRequest, new MatchUpdate(StateVersion, events, View(player), Actions(player), Clocks()));
         }
     }
 
@@ -175,6 +219,23 @@ public sealed class MatchHost
         return [.. _game.GetAvailableActions(player).Select(ContractMapping.ToContract)];
     }
 
+    private SeatClock[] Clocks()
+    {
+        var left = _turnTime - _time.GetElapsedTime(_turnStartedAt);
+        var remaining = (int)Math.Max(left.TotalMilliseconds, 0);
+        return
+        [
+            .. _humans
+                .Where(player => IdleMoveOf(player) is not null)
+                .Select(player => new SeatClock(_game.Seats.SeatOf(player), remaining, (int)_turnTime.TotalMilliseconds)),
+        ];
+    }
+
+    private GameCommand? IdleMoveOf(PlayerId player)
+    {
+        return IdleMove.Choose(_game.GetViewFor(player), _game.GetAvailableActions(player));
+    }
+
     private void Send<T>(PlayerId player, MessageType type, uint requestId, T message)
     {
         _messenger.Send(player, new Envelope(type, requestId, ProtocolSerializer.Serialize(message)));
@@ -185,5 +246,7 @@ public sealed class MatchHost
         public sealed record Command(PlayerId Player, MatchCommand Message) : Post;
 
         public sealed record Rejoin(PlayerId Player) : Post;
+
+        public sealed record TurnExpired(int StateVersion) : Post;
     }
 }

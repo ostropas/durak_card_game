@@ -69,7 +69,7 @@ internal static class ContractMapping
         return player is { } seated ? seats.SeatOf(seated) : null;
     }
 
-    private static int SeatOf(this IReadOnlyList<PlayerId> seats, PlayerId player)
+    public static int SeatOf(this IReadOnlyList<PlayerId> seats, PlayerId player)
     {
         for (var seat = 0; seat < seats.Count; seat++)
         {

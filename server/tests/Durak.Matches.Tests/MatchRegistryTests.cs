@@ -2,6 +2,7 @@ using Durak.Contracts;
 using Durak.Domain;
 using Durak.Matches.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using static Durak.Matches.Tests.Support.HostedDuel;
 
 namespace Durak.Matches.Tests;
@@ -11,19 +12,20 @@ public sealed class MatchRegistryTests
     private const int Seed = 1;
 
     private readonly Inboxes _inboxes = new();
+    private readonly FakeTimeProvider _time = new();
     private readonly MatchRegistry _matches;
 
     public MatchRegistryTests()
     {
-        _matches = new MatchRegistry(_inboxes, NullLogger<MatchRegistry>.Instance);
+        _matches = new MatchRegistry(_inboxes, _time, new MatchOptions(), NullLogger<MatchRegistry>.Instance);
     }
 
     [Fact]
-    public async Task QuickMatch_IsPlayedToTheEndAndFollowedByANewOne()
+    public async Task Match_IsPlayedToTheEndAndFollowedByANewOne()
     {
-        _matches.JoinQuickMatch(Alice);
+        _matches.Start(Alice);
         var (first, end) = await Client(Alice).PlayAsync();
-        _matches.JoinQuickMatch(Alice);
+        _matches.Start(Alice);
         var (second, _) = await Client(Alice).PlayAsync();
 
         Assert.Equal(MatchPhase.Finished, end.Phase);
@@ -32,33 +34,34 @@ public sealed class MatchRegistryTests
     }
 
     [Fact]
-    public async Task JoiningDuringTheLastUpdate_StartsANewMatchAfterIt()
+    public async Task StartingDuringTheLastUpdate_StartsANewMatchAfterIt()
     {
-        var joined = false;
+        bool? rejoined = null;
         _inboxes.Sending += (player, envelope) =>
         {
-            if (!joined && envelope.Type == MessageType.MatchUpdate
+            if (rejoined is null && envelope.Type == MessageType.MatchUpdate
                 && ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload).View.Phase == MatchPhase.Finished)
             {
-                joined = true;
-                _matches.JoinQuickMatch(player);
+                rejoined = _matches.TryRejoin(player);
+                _matches.Start(player);
             }
         };
 
-        _matches.JoinQuickMatch(Alice);
+        _matches.Start(Alice);
         var (first, _) = await Client(Alice).PlayAsync();
         var (second, _) = await Client(Alice).PlayAsync();
 
+        Assert.False(rejoined);
         Assert.NotEqual(first.MatchId, second.MatchId);
     }
 
     [Fact]
-    public async Task JoiningAgainDuringAMatch_ReturnsToIt()
+    public async Task RejoiningDuringAMatch_ReturnsToIt()
     {
-        _matches.JoinQuickMatch(Alice);
+        _matches.Start(Alice);
         var (first, dealt) = await ReceiveMatchAsync(Alice);
 
-        _matches.JoinQuickMatch(Alice);
+        Assert.True(_matches.TryRejoin(Alice));
         var (again, now) = await ReceiveMatchAsync(Alice);
 
         Assert.Equal(first.MatchId, again.MatchId);
@@ -68,7 +71,7 @@ public sealed class MatchRegistryTests
     [Fact]
     public async Task FinishedMatch_IsNoLongerThePlayersMatch()
     {
-        _matches.JoinQuickMatch(Alice);
+        _matches.Start(Alice);
         var running = _matches.FindMatch(Alice);
 
         var (match, _) = await Client(Alice).PlayAsync();
@@ -80,12 +83,28 @@ public sealed class MatchRegistryTests
     [Fact]
     public async Task EveryPlayer_HasAMatchOfTheirOwn()
     {
-        _matches.JoinQuickMatch(Alice);
-        _matches.JoinQuickMatch(Bob);
+        _matches.Start(Alice);
+        _matches.Start(Bob);
 
         var matches = await Task.WhenAll(Client(Alice).PlayAsync(), Client(Bob).PlayAsync());
 
         Assert.NotEqual(matches[0].Match.MatchId, matches[1].Match.MatchId);
+    }
+
+    [Fact]
+    public async Task TwoPlayers_ShareOneMatchAndPlayAnother()
+    {
+        _matches.Start(Alice, Bob);
+        var first = await Task.WhenAll(Client(Alice).PlayAsync(), Client(Bob).PlayAsync());
+        _matches.Start(Alice, Bob);
+        var second = await Task.WhenAll(Client(Alice).PlayAsync(), Client(Bob).PlayAsync());
+
+        Assert.Equal([new MatchSeat(IsBot: false), new MatchSeat(IsBot: false)], first[0].Match.Seats);
+        Assert.Equal(first[0].Match.MatchId, first[1].Match.MatchId);
+        Assert.Equal(second[0].Match.MatchId, second[1].Match.MatchId);
+        Assert.NotEqual(first[0].Match.MatchId, second[0].Match.MatchId);
+        Assert.Null(_matches.FindMatch(Alice));
+        Assert.Null(_matches.FindMatch(Bob));
     }
 
     [Fact]
@@ -104,9 +123,10 @@ public sealed class MatchRegistryTests
     public async Task FailedMatch_DoesNotKeepThePlayerFromANewOne()
     {
         _inboxes.FailNextSend();
-        _matches.JoinQuickMatch(Alice);
+        _matches.Start(Alice);
 
-        _matches.JoinQuickMatch(Alice);
+        Assert.False(_matches.TryRejoin(Alice));
+        _matches.Start(Alice);
 
         var (_, end) = await Client(Alice).PlayAsync();
         Assert.Equal(MatchPhase.Finished, end.Phase);

@@ -70,6 +70,43 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void State_NamesTheOpponentAndTheClockOfTheMatch([Values] bool againstBot)
+        {
+            Found(Match, againstBot);
+            var clock = new SeatClock(0, 12_000, 30_000);
+
+            _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(3, View(), Array.Empty<MatchAction>(), new[] { clock }));
+
+            Assert.That(State.Clock, Is.EqualTo(clock));
+            Assert.That(State.IsOpponentBot, Is.EqualTo(againstBot));
+
+            clock = new SeatClock(1, 30_000, 30_000);
+            _client.Receive(
+                MessageType.MatchUpdate,
+                new MatchUpdate(4, Array.Empty<MatchEvent>(), View(), Array.Empty<MatchAction>(), new[] { clock }));
+
+            Assert.That(State.Clock, Is.EqualTo(clock));
+            Assert.That(State.IsOpponentBot, Is.EqualTo(againstBot));
+        }
+
+        [Test]
+        public void LeavingTheTable_StopsTheSearchButNotAMatch([Values] bool matchFound)
+        {
+            if (matchFound)
+            {
+                Found(Match);
+            }
+
+            _client.Sent.Clear();
+
+            _service.Dispose();
+
+            Assert.That(
+                _client.Sent.Select(sent => sent.Type),
+                Is.EqualTo(matchFound ? Array.Empty<MessageType>() : new[] { MessageType.QueueLeave }));
+        }
+
+        [Test]
         public void EveryAction_IsSentWithTheVersionThePlayerSaw()
         {
             Found(Match);
@@ -192,8 +229,8 @@ namespace Durak.Client.Tests.EditMode
 
         private void Welcome(Guid? activeMatch) => _client.Receive(MessageType.Welcome, new Welcome(Player, activeMatch));
 
-        private void Found(Guid match) =>
-            _client.Receive(MessageType.MatchFound, new MatchFound(match, new[] { new MatchSeat(true), new MatchSeat(false) }));
+        private void Found(Guid match, bool againstBot = true) =>
+            _client.Receive(MessageType.MatchFound, new MatchFound(match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }));
 
         private void Snapshot(int version, Card card) =>
             _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(version, View(new[] { card }), new[] { Attack(card) }));

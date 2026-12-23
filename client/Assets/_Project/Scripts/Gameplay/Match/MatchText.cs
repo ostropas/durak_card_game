@@ -5,14 +5,13 @@ namespace Durak.Client.Gameplay.Match
 {
     public static class MatchText
     {
-        // Every quick match is against a bot so far.
-        public const string Opponent = "Bot";
+        public static string Opponent(MatchState state) => state.IsOpponentBot ? "Bot" : "Opponent";
 
         public static string Status(MatchState state)
         {
             if (state == null)
             {
-                return "Looking for a match...";
+                return "Looking for an opponent...";
             }
 
             if (state.IsFinished)
@@ -31,7 +30,7 @@ namespace Durak.Client.Gameplay.Match
             }
 
             return state.AvailableActions.Count == 0
-                ? $"{Opponent} is attacking"
+                ? $"{Opponent(state)} is attacking"
                 : state.View.Table.Count(slot => slot.Defense == null) == 1 ? "Beat the card or take" : "Beat the cards or take";
         }
 
@@ -40,7 +39,7 @@ namespace Durak.Client.Gameplay.Match
             var taking = state.View.Phase == MatchPhase.Taking;
             if (state.AvailableActions.Count == 0)
             {
-                return taking ? $"{Opponent} takes the cards" : $"{Opponent} is defending";
+                return taking ? $"{Opponent(state)} takes the cards" : $"{Opponent(state)} is defending";
             }
 
             if (state.View.Table.Length == 0)

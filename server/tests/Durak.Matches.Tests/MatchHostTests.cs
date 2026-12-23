@@ -2,6 +2,7 @@ using Durak.Contracts;
 using Durak.Domain;
 using Durak.Domain.Tests.Support;
 using Durak.Matches.Tests.Support;
+using Microsoft.Extensions.Time.Testing;
 using static Durak.Matches.Tests.Support.HostedDuel;
 
 namespace Durak.Matches.Tests;
@@ -137,10 +138,13 @@ public sealed class MatchHostTests
         duel.Send(Alice, MessageType.Attack, new Attack(0, Card("9♣")));
 
         await duel.ReplyAsync(Alice);
-        await duel.UpdateAsync(Alice);
+        var attack = await duel.UpdateAsync(Alice);
+        Assert.Equal(1, attack.StateVersion);
+        Assert.Empty(attack.Clocks);
         var answer = await duel.UpdateAsync(Alice);
         Assert.Equal(2, answer.StateVersion);
         Assert.Equal([new MatchEvent(MatchEventKind.CardDefended, 1, Card("Q♣"), Card("9♣"), 0)], answer.Events);
+        Assert.Equal([new SeatClock(0, 30_000, 30_000)], answer.Clocks);
     }
 
     [Fact]
@@ -183,6 +187,129 @@ public sealed class MatchHostTests
     }
 
     [Fact]
+    public async Task Clocks_NameTheSeatTheMatchWaitsFor()
+    {
+        var duel = Deal(AliceHand, BobHand, stock: "7♥ 8♥ A♦");
+        var bob = await duel.SnapshotAsync(Bob);
+
+        duel.Send(Alice, MessageType.Attack, new Attack(0, Card("9♣")));
+        var defense = await duel.UpdateAsync(Bob);
+        duel.Send(Bob, MessageType.Defend, new Defend(1, Card("9♣"), Card("Q♣")));
+        await duel.ReplyAsync(Bob);
+        var beaten = await duel.UpdateAsync(Bob);
+
+        Assert.Equal([new SeatClock(0, 30_000, 30_000)], bob.Clocks);
+        Assert.Equal([new SeatClock(1, 30_000, 30_000)], defense.Clocks);
+        Assert.Equal([new SeatClock(0, 30_000, 30_000)], beaten.Clocks);
+    }
+
+    [Fact]
+    public async Task ReturningPlayer_GetsTheTimeThatIsLeft()
+    {
+        var duel = await DealAndSkipSnapshots();
+        duel.Time.Advance(TimeSpan.FromSeconds(12));
+
+        duel.Rejoin(Alice);
+
+        Assert.Equal([new SeatClock(0, 18_000, 30_000)], (await duel.SnapshotAsync(Alice)).Clocks);
+    }
+
+    [Fact]
+    public async Task IdleAttacker_PlaysTheCheapestCardWhenTheTurnEnds()
+    {
+        var duel = await DealAndSkipSnapshots();
+
+        duel.Time.Advance(TurnTime - TimeSpan.FromMilliseconds(1));
+        duel.Rejoin(Alice);
+        Assert.Equal(0, (await duel.SnapshotAsync(Alice)).StateVersion);
+        duel.Time.Advance(TimeSpan.FromMilliseconds(1));
+
+        var update = await duel.UpdateAsync(Alice);
+        Assert.Equal(1, update.StateVersion);
+        Assert.Equal([new MatchEvent(MatchEventKind.CardAttacked, 0, Card("9♣"), null, 0)], update.Events);
+    }
+
+    [Fact]
+    public async Task IdleDefender_TakesAndAnIdleAttackerIsDone()
+    {
+        var duel = await DealAndSkipSnapshots();
+        duel.Send(Alice, MessageType.Attack, new Attack(0, Card("9♣")));
+        await duel.UpdateAsync(Bob);
+
+        duel.Time.Advance(TurnTime);
+        var take = await duel.UpdateAsync(Bob);
+        duel.Time.Advance(TurnTime);
+        var done = await duel.UpdateAsync(Bob);
+
+        Assert.Equal([new MatchEvent(MatchEventKind.TakeDeclared, 1, null, null, 0)], take.Events);
+        Assert.Equal(new MatchEvent(MatchEventKind.PlayerDone, 0, null, null, 0), done.Events[0]);
+        Assert.Contains(new MatchEvent(MatchEventKind.CardsTaken, 1, null, null, 1), done.Events);
+    }
+
+    [Fact]
+    public async Task AcceptedCommand_StartsTheTurnTimeAnew()
+    {
+        var duel = await DealAndSkipSnapshots();
+        duel.Time.Advance(TimeSpan.FromSeconds(20));
+        duel.Send(Alice, MessageType.Attack, new Attack(0, Card("9♣")));
+        await duel.UpdateAsync(Bob);
+
+        duel.Time.Advance(TimeSpan.FromSeconds(20));
+        duel.Rejoin(Bob);
+
+        var snapshot = await duel.SnapshotAsync(Bob);
+        Assert.Equal(1, snapshot.StateVersion);
+        Assert.Equal([new SeatClock(1, 10_000, 30_000)], snapshot.Clocks);
+    }
+
+    [Fact]
+    public async Task TurnThatEndsWhileACommandIsApplied_CostsTheNextPlayerNothing()
+    {
+        var time = new FakeTimeProvider();
+        var inboxes = new Inboxes();
+        inboxes.Sending += (_, envelope) =>
+        {
+            if (envelope.Type == MessageType.CommandReply)
+            {
+                time.Advance(TurnTime);
+            }
+        };
+        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), [], inboxes, time, TurnTime);
+        _ = host.RunAsync();
+        await inboxes.NextAsync(Alice);
+        var start = ProtocolSerializer.Deserialize<MatchSnapshot>((await inboxes.NextAsync(Alice)).Payload);
+        var card = start.AvailableActions[0].Card!;
+
+        host.TryPost(Alice, MatchCommand.Read(new Envelope(MessageType.Attack, 1, ProtocolSerializer.Serialize(new Attack(0, card)))));
+
+        Assert.Equal(MessageType.CommandReply, (await inboxes.NextAsync(Alice)).Type);
+        Assert.Equal(MessageType.MatchUpdate, (await inboxes.NextAsync(Alice)).Type);
+        host.TryRejoin(Alice);
+
+        Assert.Equal(MessageType.MatchFound, (await inboxes.NextAsync(Alice)).Type);
+        Assert.Equal(1, ProtocolSerializer.Deserialize<MatchSnapshot>((await inboxes.NextAsync(Alice)).Payload).StateVersion);
+    }
+
+    [Fact]
+    public async Task AbandonedMatch_PlaysItselfToTheEnd()
+    {
+        var duel = Shuffle(seed: 1, bots: Bob);
+        var last = (await duel.SnapshotAsync(Alice)).View;
+
+        while (last.Phase != MatchPhase.Finished)
+        {
+            if (duel.HasNoMessages(Alice))
+            {
+                duel.Time.Advance(TurnTime);
+            }
+
+            last = (await duel.UpdateAsync(Alice)).View;
+        }
+
+        await duel.Completion;
+    }
+
+    [Fact]
     public async Task FinishedMatch_NamesTheLoserAndTakesNoMoreCommands()
     {
         var duel = Deal("6♦ 6♣ 6♥ 6♠ 7♣ 7♥", "7♦ 8♦ 9♦ 10♦ J♦ Q♦");
@@ -212,7 +339,7 @@ public sealed class MatchHostTests
     public async Task FailedMatch_TakesNoMoreCommands()
     {
         var game = DurakGame.Create([Alice, Bob], new StubRandomSource(0));
-        var host = new MatchHost(MatchId, game, [], new BrokenMessenger());
+        var host = new MatchHost(MatchId, game, [], new BrokenMessenger(), new FakeTimeProvider(), TurnTime);
 
         await Assert.ThrowsAsync<IOException>(host.RunAsync);
 

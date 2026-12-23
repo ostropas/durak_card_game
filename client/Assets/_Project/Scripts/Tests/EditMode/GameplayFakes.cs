@@ -6,6 +6,7 @@ using Durak.Client.Gameplay.Hand;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Table;
+using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using R3;
@@ -73,6 +74,18 @@ namespace Durak.Client.Tests.EditMode
         public void HideAction() => Action = null;
     }
 
+    internal sealed class FakeTurnTimerView : ITurnTimerView
+    {
+        public bool? IsPlayersTurn;
+        public float Left;
+
+        public void Show(bool isPlayersTurn) => IsPlayersTurn = isPlayersTurn;
+
+        public void SetLeft(float share) => Left = share;
+
+        public void Hide() => IsPlayersTurn = null;
+    }
+
     internal sealed class FakeResultView : IResultView
     {
         public readonly Subject<Unit> PlayAgain = new();
@@ -105,8 +118,10 @@ namespace Durak.Client.Tests.EditMode
             bool defending = false,
             MatchPhase phase = MatchPhase.Attack,
             int? loser = null,
-            int version = 7) =>
-            new(version, View(hand, table, defending, phase, loser), actions ?? Array.Empty<MatchAction>());
+            int version = 7,
+            SeatClock clock = null,
+            bool againstBot = false) =>
+            new(version, View(hand, table, defending, phase, loser), actions ?? Array.Empty<MatchAction>(), clock, againstBot);
 
         public static MatchView View(
             Card[] hand = null,

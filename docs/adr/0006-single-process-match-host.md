@@ -26,10 +26,10 @@ One ASP.NET Core process holds every running match in memory.
 - Each match is one object, a match host. It owns a `DurakGame` and a mailbox, and a single loop reads the mailbox one item at a time: a player's command, an expired turn timer, a bot's move, a player connecting or leaving. Nothing else touches the game, so match code takes no locks.
 - A registry finds a match by its id and a player's match by the player's id. A connection table finds a player's socket. Both are dictionaries in memory.
 - A player has one live connection. A new one replaces the old.
-- Timers come from `TimeProvider`, and an expiry only posts an item to the mailbox.
+- Timers come from `TimeProvider`, and the expiry of a match timer only posts an item to the mailbox.
 - A bot holds a seat the way a player does: it is given the seat's view and posts commands. A bot that searches does so outside the loop.
 - Messages to a player go through a bounded queue per connection with a single writer. A client that cannot keep up is disconnected and catches up from a snapshot when it returns.
-- The matchmaker is one more object with a mailbox in the same process.
+- The matchmaker is one more object in the same process. Matching two players is a short step that awaits nothing, so a lock guards it instead of a mailbox.
 - Match code lives in a library, `Durak.Matches`, that references the rules engine and no web types. Two calls are the only way in and out of it: "post this item to match X" and "send this message to player Y". The host process implements the second on top of its sockets.
 - `Durak.Domain` is not affected: the match host calls the engine, and the engine knows nothing about hosts.
 

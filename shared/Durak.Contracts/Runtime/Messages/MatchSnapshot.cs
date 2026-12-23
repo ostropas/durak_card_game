@@ -6,9 +6,11 @@ namespace Durak.Contracts
     /// <param name="StateVersion">The number of commands the match has accepted.</param>
     /// <param name="View">The match as the receiving player may see it.</param>
     /// <param name="AvailableActions">Every command the receiving player may send at this version.</param>
+    /// <param name="Clocks">The turn time of every player the match waits for. A bot has none.</param>
     [MessagePackObject]
     public sealed record MatchSnapshot(
         [property: Key(0)] int StateVersion,
         [property: Key(1)] MatchView View,
-        [property: Key(2)] MatchAction[] AvailableActions);
+        [property: Key(2)] MatchAction[] AvailableActions,
+        [property: Key(3)] SeatClock[] Clocks = null);
 }
