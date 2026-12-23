@@ -7,8 +7,8 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health` and echoes every envelope sent to `/ws`, within tight limits because the address is public. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, tested in-process and not yet reachable through `/ws`. `Durak.Persistence` is empty.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player and answers `Ping`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, tested in-process and not yet reachable through `/ws`. `Durak.Persistence` is empty.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome` without `ActiveMatch`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
 - **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the match registry and matchmaker, client networking, the Gameplay scope, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
@@ -806,7 +806,6 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `ChatMessage` / `ChatHistory` | `ChannelId`, `From`, `Text`, `Timestamp` |
 | `Notification` | `TournamentStarting`, `FriendOnline`, `RewardGranted`, … |
 | `ProfileChanged` | `Version` → the client calls `GET /profile` or applies a delta |
-| `Reconnect` | The server asks the client to reconnect: it is about to stop, or it no longer owns the client's match |
 | `Error` | `Code`, `Message` |
 | `Pong` | — |
 
@@ -866,9 +865,10 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 - **Reconnect:** a disconnected player's seat is held for the reconnect window (60 s to start with) while its turn time keeps running; after that a bot plays the seat until the player returns. The client reconnects with a fresh `Hello`, and when `Welcome` names an `ActiveMatch`, a `MatchSnapshot` follows. It is always a snapshot, never a replay of missed messages.
 - **One connection per player:** a new `Hello` replaces the player's earlier connection, which receives `SessionReplaced`. A client that was replaced does not connect again by itself, or two devices would keep replacing each other.
 - **The platform closes connections.** Cloud Run ends a WebSocket after 60 minutes at most and may replace the instance at any time ([ADR 0003](adr/0003-cloud-run.md)). Every disconnect takes the same path on the client: back off, reconnect, take the snapshot.
-- **A stopping server** has about ten seconds: it sends `Reconnect` and takes no more commands. Its matches continue in the next process from their command logs ([ADR 0005](adr/0005-match-command-log.md)), so a planned stop and a crash are one case.
+- **A stopping server** has about ten seconds: it closes every connection with the WebSocket status 1001 (endpoint unavailable) and takes no more commands. The client treats it like any other disconnect. Its matches continue in the next process from their command logs ([ADR 0005](adr/0005-match-command-log.md)), so a planned stop and a crash are one case.
 - **Authentication:** the ID token is verified once, in `Hello`. A connection lasts an hour at most, so nothing re-checks the token on a live socket.
 - **Limits:** until its `Hello` is accepted, a connection may send nothing else and has 10 s to send it. Client messages are capped at 8 KB and rate-limited per connection. These are starting values and live in the server config.
+- **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token now) or a lost connection the client backs off and reconnects.
 - **Versioning:** `ProtocolVersion` in `Hello`; below the minimum, the server replies `UpdateRequired`. The minimum version lives in Remote Config and in the server config. A field appended to a message has a default value, so a payload written before the field existed still reads; a contract test reads payloads written by the previous version.
 - **Android specifics:** on `OnApplicationPause(true)` the connection closes cleanly; on resume, reconnect + snapshot.
 
@@ -949,7 +949,7 @@ GET  /v1/matches/{id}/replay   # event log for the replay viewer
 GET  /v1/config                # server-side live-ops config
 ```
 
-Authentication is the standard `JwtBearer` with `Authority = https://securetoken.google.com/<project-id>` and `Audience = <project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same settings. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
+Authentication is the standard `JwtBearer` with `Authority = https://securetoken.google.com/<project-id>` and `Audience = <project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys. Until `players` exists (M4), `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a player keeps one id without a database. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
 
 ---
 
