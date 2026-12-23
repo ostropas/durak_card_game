@@ -28,6 +28,7 @@ namespace Durak.Client.Tests.EditMode
         private GameObject _loadingScreenObject;
         private SceneCatalog _scenes;
         private SoundCatalog _sounds;
+        private ServerConfig _server;
 
         [SetUp]
         public void SetUp()
@@ -42,6 +43,7 @@ namespace Durak.Client.Tests.EditMode
 
             _scenes = ScriptableObject.CreateInstance<SceneCatalog>();
             _sounds = SoundCatalog.Create();
+            _server = ScriptableObject.CreateInstance<ServerConfig>();
         }
 
         [TearDown]
@@ -51,13 +53,14 @@ namespace Durak.Client.Tests.EditMode
             Object.DestroyImmediate(_loadingScreenObject);
             Object.DestroyImmediate(_scenes);
             Object.DestroyImmediate(_sounds);
+            Object.DestroyImmediate(_server);
         }
 
         [Test]
         public void InstallRoot_ResolvesInitializationLogicAndItsSteps()
         {
             var builder = new ContainerBuilder();
-            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _sounds, _loadingScreenObject.GetComponent<LoadingScreen>());
+            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _sounds, _server, _loadingScreenObject.GetComponent<LoadingScreen>());
 
             using var container = builder.Build();
 

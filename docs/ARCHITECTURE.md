@@ -142,11 +142,11 @@ durak/
 │  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
 │  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
-│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the Android manifest and build callbacks; (planned) the recorded-match player
+│  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the server choice (Durak/Server), the Android manifest and build callbacks; (planned) the recorded-match player
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
 │  │  │  ├─ Art/UI/                 # Generated sprites, felt textures and icon PNGs, the UI_Common sprite atlas, fonts
-│  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), UI/UiTheme
+│  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), ServerConfig (server addresses), UI/UiTheme
 │  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs; UI/Windows: Window_Popup and its variants
 │  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu (Addressable); Gameplay planned
 │  │  ├─ Plugins/Android/           # Gradle templates patched by the External Dependency Manager
@@ -247,7 +247,7 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 
 #### How a Scope Is Created and Destroyed
 
-1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes), the `SoundCatalog` and the loading screen prefab. Everything else is created from code. A child scene builds nothing on its own, so in the Editor `PlayFromBootstrap` (`Durak.Client.Editor`) sets `EditorSceneManager.playModeStartScene` to Bootstrap: Play starts the whole app whichever scene is open.
+1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes), the `SoundCatalog`, the `ServerConfig` (server addresses) and the loading screen prefab. Everything else is created from code. A child scene builds nothing on its own, so in the Editor `PlayFromBootstrap` (`Durak.Client.Editor`) sets `EditorSceneManager.playModeStartScene` to Bootstrap: Play starts the whole app whichever scene is open.
 2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Firebase first, so that Crashlytics covers the steps after it, then Addressables, the TextMeshPro assets, the UI sounds, a local guest profile and the realtime connection), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. A step whose work the game can do without catches its own failure instead: `UiSoundsStep` logs it and the app starts silent, and `FirebaseStep` logs it and the connection keeps retrying. The connection step only starts the connection: the menu opens without waiting for the server, which may take seconds to wake up. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
 3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`, and data for the new scope, such as `MatchEntry`, goes in through `LifetimeScope.Enqueue(...)` around the same call. Parent and extra bindings are set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
 4. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
@@ -258,16 +258,17 @@ public sealed class RootLifetimeScope : LifetimeScope
 {
     [SerializeField] private SceneCatalog _scenes;
     [SerializeField] private SoundCatalog _sounds;
+    [SerializeField] private ServerConfig _server;
     [SerializeField] private LoadingScreen _loadingScreen;
 
     protected override void Configure(IContainerBuilder builder) =>
-        builder.InstallRoot(this, _scenes, _sounds, _loadingScreen);
+        builder.InstallRoot(this, _scenes, _sounds, _server, _loadingScreen);
 }
 
 public static class RootInstaller
 {
     // Excerpt: RootInstaller.cs has the full list.
-    public static void InstallRoot(this IContainerBuilder builder, LifetimeScope root, SceneCatalog scenes, SoundCatalog sounds, LoadingScreen loadingScreen)
+    public static void InstallRoot(this IContainerBuilder builder, LifetimeScope root, SceneCatalog scenes, SoundCatalog sounds, ServerConfig server, LoadingScreen loadingScreen)
     {
         builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
         builder.RegisterScopeLifetime();
@@ -1082,7 +1083,7 @@ Added later, each with the feature that needs it: Cloud Storage (match replays),
 
 The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert is set on the first day; it notifies and does not cap spending. The database can be stopped for a period in which the demo does not have to be reachable: a stopped instance is billed for its storage only, and the game does not work without it.
 
-**Local development:** `docker compose up` (PostgreSQL, from M4 on) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. The Editor and development builds use this address, release builds use the cloud service. Sign-in uses the same Firebase project as the cloud build.
+**Local development:** `docker compose up` (PostgreSQL, from M4 on) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. Both addresses are in the `ServerConfig` asset; the choice is not, so it cannot be committed wrong: development builds use the local address, release builds the cloud service, and the Editor whichever is picked in `Durak/Server` (local by default, stored in `EditorPrefs`). Sign-in uses the same Firebase project as the cloud build.
 
 ---
 

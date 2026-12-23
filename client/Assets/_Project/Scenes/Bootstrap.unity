@@ -154,6 +154,7 @@ MonoBehaviour:
   autoInjectGameObjects: []
   _scenes: {fileID: 11400000, guid: bdb30f5738b9e4f889c8a93fa0b27744, type: 2}
   _sounds: {fileID: 11400000, guid: aca8f43437d4e421c8e88d8fff0363c8, type: 2}
+  _server: {fileID: 11400000, guid: 457a46e75d7a04f4c8aaec246eb46a7b, type: 2}
   _loadingScreen: {fileID: 4444927642676231352, guid: 2a912bd79a5154f8ca5261ce636a4053, type: 3}
 --- !u!4 &1543841606
 Transform:

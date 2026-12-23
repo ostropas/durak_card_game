@@ -28,6 +28,7 @@ namespace Durak.Client.Root
             LifetimeScope root,
             SceneCatalog scenes,
             SoundCatalog sounds,
+            ServerConfig server,
             LoadingScreen loadingScreen)
         {
             builder.RegisterInstance(Debug.unityLogger).As<ILogger>();
@@ -56,6 +57,7 @@ namespace Durak.Client.Root
             builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
             builder.Register<GuestProfileStep>(Lifetime.Singleton).As<IInitializationStep>();
 
+            builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
             builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
             builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel>();
