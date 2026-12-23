@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Root.Navigation;
@@ -18,7 +19,7 @@ namespace Durak.Client.Gameplay.Match
         private readonly ISceneNavigation _navigation;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
-        private Guid? _matchId;
+        private MatchFound _match;
 
         public MatchService(
             IRealtimeClient client,
@@ -50,11 +51,19 @@ namespace Durak.Client.Gameplay.Match
             Join();
         }
 
-        public void Dispose() => _state.Dispose();
+        public void Dispose()
+        {
+            if (_match == null)
+            {
+                _client.SendIfConnected(MessageType.QueueLeave, new QueueLeave());
+            }
+
+            _state.Dispose();
+        }
 
         public void Join()
         {
-            _matchId = null;
+            _match = null;
             _state.Value = null;
             AskForMatch();
         }
@@ -91,15 +100,15 @@ namespace Durak.Client.Gameplay.Match
                     ReturnToMatchOrLeave(ProtocolSerializer.Deserialize<Welcome>(envelope.Payload).ActiveMatchId);
                     break;
                 case MessageType.MatchFound:
-                    _matchId = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload).MatchId;
+                    _match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
                     break;
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);
-                    Show(snapshot.StateVersion, snapshot.View, snapshot.AvailableActions);
+                    Show(snapshot.StateVersion, snapshot.View, snapshot.AvailableActions, snapshot.Clocks);
                     break;
                 case MessageType.MatchUpdate:
                     var update = ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload);
-                    Show(update.StateVersion, update.View, update.AvailableActions);
+                    Show(update.StateVersion, update.View, update.AvailableActions, update.Clocks);
                     break;
                 case MessageType.CommandReply:
                     Report(ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload));
@@ -114,7 +123,7 @@ namespace Durak.Client.Gameplay.Match
                 return;
             }
 
-            if (_matchId == null || _matchId == activeMatchId)
+            if (_match == null || _match.MatchId == activeMatchId)
             {
                 AskForMatch();
                 return;
@@ -123,11 +132,12 @@ namespace Durak.Client.Gameplay.Match
             _navigation.OpenMainMenu();
         }
 
-        private void Show(int version, MatchView view, IReadOnlyList<MatchAction> availableActions)
+        private void Show(int version, MatchView view, IReadOnlyList<MatchAction> availableActions, IReadOnlyList<SeatClock> clocks)
         {
-            if (_matchId != null)
+            if (_match != null)
             {
-                _state.Value = new MatchState(version, view, availableActions);
+                var isOpponentBot = _match.Seats[1 - view.Seat].IsBot;
+                _state.Value = new MatchState(version, view, availableActions, clocks?.FirstOrDefault(), isOpponentBot);
             }
         }
 

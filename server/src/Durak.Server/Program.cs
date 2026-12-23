@@ -1,6 +1,7 @@
 using Durak.Contracts;
 using Durak.Matches;
 using Durak.Server;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -19,7 +20,10 @@ builder.Services.AddSingleton<BaseConfigurationManager>(_ => new ConfigurationMa
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<IdTokenVerifier>(services, firebaseProjectId));
 builder.Services.AddSingleton<PlayerConnections>();
 builder.Services.AddSingleton<IPlayerMessenger>(services => services.GetRequiredService<PlayerConnections>());
+builder.Services.Configure<MatchOptions>(builder.Configuration.GetSection("Matches"));
+builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<MatchOptions>>().Value);
 builder.Services.AddSingleton<MatchRegistry>();
+builder.Services.AddSingleton<Matchmaker>();
 builder.Services.AddSingleton<RealtimeEndpoint>();
 
 var app = builder.Build();

@@ -10,6 +10,7 @@ namespace Durak.Server;
 internal sealed partial class RealtimeEndpoint(
     PlayerConnections connections,
     MatchRegistry matches,
+    Matchmaker matchmaker,
     IdTokenVerifier verifier,
     IOptions<RealtimeOptions> options,
     TimeProvider time,
@@ -107,6 +108,7 @@ internal sealed partial class RealtimeEndpoint(
         }
         finally
         {
+            matchmaker.Leave(connection);
             connections.Remove(player, connection);
             LogDisconnected(player.Value);
         }
@@ -122,7 +124,11 @@ internal sealed partial class RealtimeEndpoint(
 
             case MessageType.QueueJoin:
                 _ = ProtocolSerializer.Deserialize<QueueJoin>(envelope.Payload);
-                matches.JoinQuickMatch(player);
+                matchmaker.Join(player, connection);
+                break;
+
+            case MessageType.QueueLeave:
+                matchmaker.Leave(connection);
                 break;
 
             default:

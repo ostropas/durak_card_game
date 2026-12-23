@@ -56,7 +56,7 @@ namespace Durak.Client.Gameplay.Result
             }
             else
             {
-                view.Show("You win!", $"{MatchText.Opponent} is the durak");
+                view.Show("You win!", $"{MatchText.Opponent(state)} is the durak");
             }
         }
     }

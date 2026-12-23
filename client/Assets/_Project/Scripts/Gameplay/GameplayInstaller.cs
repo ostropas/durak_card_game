@@ -6,6 +6,7 @@ using Durak.Client.Gameplay.Menu;
 using Durak.Client.Gameplay.Opponent;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Table;
+using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Mvp;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
@@ -24,6 +25,7 @@ namespace Durak.Client.Gameplay
             TableView table,
             HandView hand,
             ActionBarView actionBar,
+            TurnTimerView turnTimer,
             ResultView result,
             ConnectionOverlay connectionOverlay,
             UiButton menuButton,
@@ -41,6 +43,7 @@ namespace Durak.Client.Gameplay
             builder.RegisterViewPresenter<ITableView, TableView, TablePresenter>(table);
             builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(hand);
             builder.RegisterViewPresenter<IActionBarView, ActionBarView, ActionBarPresenter>(actionBar);
+            builder.RegisterViewPresenter<ITurnTimerView, TurnTimerView, TurnTimerPresenter>(turnTimer);
             builder.RegisterViewPresenter<IResultView, ResultView, ResultPresenter>(result);
             builder.RegisterViewPresenter<ConnectionOverlay, ConnectionOverlay, ConnectionOverlayPresenter>(connectionOverlay);
         }

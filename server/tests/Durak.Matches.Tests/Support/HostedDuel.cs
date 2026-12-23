@@ -1,6 +1,7 @@
 using Durak.Contracts;
 using Durak.Domain;
 using Durak.Domain.Tests.Support;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Durak.Matches.Tests.Support;
 
@@ -11,14 +12,18 @@ internal sealed class HostedDuel
 
     public static readonly Guid MatchId = new(9, 0, 0, new byte[8]);
 
+    public static readonly TimeSpan TurnTime = TimeSpan.FromSeconds(30);
+
     private readonly Inboxes _inboxes = new();
     private readonly MatchHost _host;
 
     private HostedDuel(DurakGame game, PlayerId[] bots)
     {
-        _host = new MatchHost(MatchId, game, bots, _inboxes);
+        _host = new MatchHost(MatchId, game, bots, _inboxes, Time, TurnTime);
         Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
     }
+
+    public FakeTimeProvider Time { get; } = new();
 
     public Task Completion { get; }
 

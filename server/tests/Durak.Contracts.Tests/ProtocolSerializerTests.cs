@@ -12,8 +12,9 @@ public sealed class ProtocolSerializerTests
         "9B" + "02" + "91" + "920C02" + "94" + "01060504" + "91" + "92" + "920900" + "C0" + "920E01" + "07" + "08" + "03" + "00" + "01" + "C0";
 
     private const string ActionsBytes = "91" + "93" + "01" + "920C03" + "920900";
-    private const string UpdateBytes = "94" + "05" + "91" + "95" + "01" + "03" + "920C00" + "920900" + "09" + ViewBytes + ActionsBytes;
-    private const string SnapshotBytes = "93" + "06" + ViewBytes + ActionsBytes;
+    private const string ClocksBytes = "91" + "93" + "01" + "CD4650" + "CD7530";
+    private const string UpdateBytes = "95" + "05" + "91" + "95" + "01" + "03" + "920C00" + "920900" + "09" + ViewBytes + ActionsBytes + ClocksBytes;
+    private const string SnapshotBytes = "94" + "06" + ViewBytes + ActionsBytes + ClocksBytes;
 
     private static readonly MatchView View = new(
         Seat: 2,
@@ -31,19 +32,21 @@ public sealed class ProtocolSerializerTests
     private static readonly MatchAction[] Actions =
         [new(MatchActionKind.Defend, Card: new Card(Rank.Queen, Suit.Spades), AttackCard: new Card(Rank.Nine, Suit.Clubs))];
 
+    private static readonly SeatClock[] Clocks = [new(Seat: 1, RemainingMilliseconds: 18_000, TurnMilliseconds: 30_000)];
+
     [Fact]
     public void MatchUpdate_MatchesTheAgreedBytes()
     {
         MatchEvent[] events =
             [new(MatchEventKind.CardDefended, Seat: 3, Card: new Card(Rank.Queen, Suit.Clubs), AttackCard: new Card(Rank.Nine, Suit.Clubs), Count: 9)];
 
-        AssertBytes(UpdateBytes, new MatchUpdate(5, events, View, Actions));
+        AssertBytes(UpdateBytes, new MatchUpdate(5, events, View, Actions, Clocks));
     }
 
     [Fact]
     public void MatchSnapshot_MatchesTheAgreedBytes()
     {
-        AssertBytes(SnapshotBytes, new MatchSnapshot(6, View, Actions));
+        AssertBytes(SnapshotBytes, new MatchSnapshot(6, View, Actions, Clocks));
     }
 
     [Fact]
@@ -83,9 +86,22 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
-    public void QueueJoin_MatchesTheAgreedBytes()
+    public void MatchMessages_ReadAnOlderServersBytesWithoutClocks()
+    {
+        var update = ProtocolSerializer.Deserialize<MatchUpdate>(Convert.FromHexString("94" + "05" + "90" + ViewBytes + ActionsBytes));
+        var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(Convert.FromHexString("93" + "06" + ViewBytes + ActionsBytes));
+
+        Assert.Equal(5, update.StateVersion);
+        Assert.Null(update.Clocks);
+        Assert.Equal(6, snapshot.StateVersion);
+        Assert.Null(snapshot.Clocks);
+    }
+
+    [Fact]
+    public void QueueMessages_MatchTheAgreedBytes()
     {
         AssertBytes("90", new QueueJoin());
+        AssertBytes("90", new QueueLeave());
     }
 
     [Fact]

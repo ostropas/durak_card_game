@@ -5,8 +5,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Durak.Matches;
 
-public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<MatchRegistry> logger)
+public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvider time, MatchOptions options, ILogger<MatchRegistry> logger)
 {
+    private const int SeatsPerMatch = 2;
+
     private readonly Lock _gate = new();
     private readonly Dictionary<PlayerId, MatchHost> _matches = [];
 
@@ -18,23 +20,30 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
         }
     }
 
-    public void JoinQuickMatch(PlayerId player)
+    public bool TryRejoin(PlayerId player)
     {
-        MatchHost match;
-        MatchHost? previous;
         lock (_gate)
         {
-            previous = _matches.GetValueOrDefault(player);
-            if (previous is not null && previous.TryRejoin(player))
-            {
-                return;
-            }
+            return _matches.TryGetValue(player, out var match) && match.TryRejoin(player);
+        }
+    }
 
-            match = CreateAgainstBot(player);
-            _matches[player] = match;
+    public void Start(params PlayerId[] players)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+
+        var match = Create(players);
+        Task[] previous;
+        lock (_gate)
+        {
+            previous = [.. players.Select(_matches.GetValueOrDefault).OfType<MatchHost>().Select(ended => ended.Ended)];
+            foreach (var player in players)
+            {
+                _matches[player] = match;
+            }
         }
 
-        _ = RunAsync(match, player, previous?.Ended ?? Task.CompletedTask);
+        _ = RunAsync(match, players, Task.WhenAll(previous));
     }
 
     public void Execute(PlayerId player, MatchCommand command)
@@ -54,44 +63,46 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
         }
     }
 
-    private MatchHost CreateAgainstBot(PlayerId player)
+    private MatchHost Create(PlayerId[] players)
     {
-        var bot = new PlayerId(Guid.NewGuid());
+        PlayerId[] bots = [.. Enumerable.Range(players.Length, SeatsPerMatch - players.Length).Select(_ => new PlayerId(Guid.NewGuid()))];
         var random = new SeededRandomSource(RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength));
-        return new MatchHost(Guid.NewGuid(), DurakGame.Create([player, bot], random), [bot], messenger);
+        var game = DurakGame.Create([.. players, .. bots], random);
+        return new MatchHost(Guid.NewGuid(), game, bots, messenger, time, options.TurnTime);
     }
 
-    private async Task RunAsync(MatchHost match, PlayerId player, Task previousEnded)
+    private async Task RunAsync(MatchHost match, PlayerId[] players, Task previousEnded)
     {
-        // The previous match may still be sending its last update.
+        // A previous match may still be sending its last update.
         await previousEnded;
 
-        LogStarted(match.Id, player.Value);
+        Guid[] playerIds = [.. players.Select(player => player.Value)];
+        LogStarted(match.Id, playerIds);
         try
         {
             await match.RunAsync();
-            LogFinished(match.Id, player.Value, match.StateVersion);
+            LogFinished(match.Id, playerIds, match.StateVersion);
         }
         catch (Exception exception)
         {
-            LogFailed(exception, match.Id, player.Value, match.StateVersion);
+            LogFailed(exception, match.Id, playerIds, match.StateVersion);
         }
 
         lock (_gate)
         {
-            if (_matches.GetValueOrDefault(player) == match)
+            foreach (var player in players.Where(player => _matches.GetValueOrDefault(player) == match))
             {
                 _matches.Remove(player);
             }
         }
     }
 
-    [LoggerMessage(LogLevel.Information, "Match {MatchId} of player {PlayerId} started")]
-    private partial void LogStarted(Guid matchId, Guid playerId);
+    [LoggerMessage(LogLevel.Information, "Match {MatchId} of players {PlayerIds} started")]
+    private partial void LogStarted(Guid matchId, Guid[] playerIds);
 
-    [LoggerMessage(LogLevel.Information, "Match {MatchId} of player {PlayerId} finished at version {StateVersion}")]
-    private partial void LogFinished(Guid matchId, Guid playerId, int stateVersion);
+    [LoggerMessage(LogLevel.Information, "Match {MatchId} of players {PlayerIds} finished at version {StateVersion}")]
+    private partial void LogFinished(Guid matchId, Guid[] playerIds, int stateVersion);
 
-    [LoggerMessage(LogLevel.Error, "Match {MatchId} of player {PlayerId} failed at version {StateVersion}")]
-    private partial void LogFailed(Exception exception, Guid matchId, Guid playerId, int stateVersion);
+    [LoggerMessage(LogLevel.Error, "Match {MatchId} of players {PlayerIds} failed at version {StateVersion}")]
+    private partial void LogFailed(Exception exception, Guid matchId, Guid[] playerIds, int stateVersion);
 }

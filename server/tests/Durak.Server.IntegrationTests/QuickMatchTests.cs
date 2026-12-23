@@ -9,12 +9,14 @@ public sealed class QuickMatchTests
 {
     private const int Seed = 1;
 
+    private static readonly (string, string) BotAtOnce = ("Matches:BotDelay", "00:00:00");
+
     private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin()));
 
     [Fact]
     public async Task Player_PlaysAWholeMatchAgainstABot()
     {
-        using var server = new TestServer(("Realtime:MaxMessagesPerSecond", "10000"));
+        using var server = new TestServer(BotAtOnce, ("Realtime:MaxMessagesPerSecond", "10000"));
         var (client, _) = await server.SignInAsync("alice");
         using var _1 = client;
 
@@ -28,7 +30,7 @@ public sealed class QuickMatchTests
     [Fact]
     public async Task Player_ReturnsToTheMatchAfterADisconnect()
     {
-        using var server = new TestServer();
+        using var server = new TestServer(BotAtOnce);
         var (lost, first) = await server.ReceiveWelcomeAsync("alice");
         await lost.SendAsync(QuickMatch);
         var before = await ReceiveMatchAsync(lost);
@@ -41,6 +43,53 @@ public sealed class QuickMatchTests
         Assert.Null(first.ActiveMatchId);
         Assert.Equal(before, second.ActiveMatchId);
         Assert.Equal(before, await ReceiveMatchAsync(client));
+    }
+
+    [Fact]
+    public async Task TwoPlayers_PlayAWholeMatchAgainstEachOther()
+    {
+        using var server = new TestServer(("Realtime:MaxMessagesPerSecond", "10000"));
+        var (alice, _) = await server.SignInAsync("alice");
+        using var _1 = alice;
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _2 = bob;
+
+        await alice.SendAsync(QuickMatch);
+        await bob.SendAsync(QuickMatch);
+        var ends = await Task.WhenAll(
+            new RandomClient(alice.ReceiveAsync, envelope => _ = alice.SendAsync(envelope), Seed).PlayAsync(),
+            new RandomClient(bob.ReceiveAsync, envelope => _ = bob.SendAsync(envelope), ~Seed).PlayAsync());
+
+        Assert.Equal(ends[0].Match.MatchId, ends[1].Match.MatchId);
+        Assert.Equal(ends[0].End.Loser, ends[1].End.Loser);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PlayerWhoStopsLooking_IsNotSeated(bool byDisconnecting)
+    {
+        using var server = new TestServer();
+        var (alice, _) = await server.SignInAsync("alice");
+        await alice.SendAsync(QuickMatch);
+        if (byDisconnecting)
+        {
+            await alice.CloseAsync();
+        }
+        else
+        {
+            await alice.SendAsync(new Envelope(MessageType.QueueLeave, 2, ProtocolSerializer.Serialize(new QueueLeave())));
+            await alice.SendAsync(new Envelope(MessageType.Ping, 3, []));
+            Assert.Equal(MessageType.Pong, (await alice.ReceiveAsync()).Type);
+        }
+
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _1 = bob;
+        await bob.SendAsync(QuickMatch);
+        await bob.SendAsync(new Envelope(MessageType.Ping, 1, []));
+
+        Assert.Equal(MessageType.Pong, (await bob.ReceiveAsync()).Type);
+        alice.Dispose();
     }
 
     [Theory]
