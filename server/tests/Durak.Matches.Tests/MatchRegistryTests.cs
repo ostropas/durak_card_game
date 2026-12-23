@@ -32,10 +32,10 @@ public sealed class MatchRegistryTests
     }
 
     [Fact]
-    public async Task JoiningAtTheVeryEndOfAMatch_StartsANewOne()
+    public async Task JoiningDuringTheLastUpdate_StartsANewMatchAfterIt()
     {
         var joined = false;
-        _inboxes.Sent += (player, envelope) =>
+        _inboxes.Sending += (player, envelope) =>
         {
             if (!joined && envelope.Type == MessageType.MatchUpdate
                 && ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload).View.Phase == MatchPhase.Finished)

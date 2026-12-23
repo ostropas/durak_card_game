@@ -12,7 +12,7 @@ internal sealed class Inboxes : IPlayerMessenger
     private readonly ConcurrentDictionary<PlayerId, Channel<Envelope>> _inboxes = new();
     private bool _fails;
 
-    public event Action<PlayerId, Envelope>? Sent;
+    public event Action<PlayerId, Envelope>? Sending;
 
     public void FailNextSend()
     {
@@ -27,8 +27,8 @@ internal sealed class Inboxes : IPlayerMessenger
             throw new IOException();
         }
 
+        Sending?.Invoke(player, envelope);
         Inbox(player).Writer.TryWrite(envelope);
-        Sent?.Invoke(player, envelope);
     }
 
     public async Task<Envelope> NextAsync(PlayerId player)

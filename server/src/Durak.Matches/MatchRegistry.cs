@@ -13,10 +13,12 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
     public void JoinQuickMatch(PlayerId player)
     {
         MatchHost match;
+        MatchHost? previous;
         var matchId = Guid.NewGuid();
         lock (_gate)
         {
-            if (_matches.TryGetValue(player, out var current) && current.TryRejoin(player))
+            previous = _matches.GetValueOrDefault(player);
+            if (previous is not null && previous.TryRejoin(player))
             {
                 return;
             }
@@ -25,7 +27,7 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
             _matches[player] = match;
         }
 
-        _ = RunAsync(matchId, match, player);
+        _ = RunAsync(matchId, match, player, previous?.Ended ?? Task.CompletedTask);
     }
 
     public void Execute(PlayerId player, MatchCommand command)
@@ -52,8 +54,11 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, ILogger<Ma
         return new MatchHost(matchId, DurakGame.Create([player, bot], random), [bot], messenger);
     }
 
-    private async Task RunAsync(Guid matchId, MatchHost match, PlayerId player)
+    private async Task RunAsync(Guid matchId, MatchHost match, PlayerId player, Task previousEnded)
     {
+        // The previous match may still be sending its last update.
+        await previousEnded;
+
         LogStarted(matchId, player.Value);
         try
         {

@@ -11,6 +11,7 @@ public sealed class MatchHost
     private const uint NoRequest = 0;
 
     private readonly Channel<Post> _mailbox = Channel.CreateUnbounded<Post>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DurakGame _game;
     private readonly Guid _id;
     private readonly ImmutableArray<PlayerId> _bots;
@@ -31,6 +32,8 @@ public sealed class MatchHost
     }
 
     public int StateVersion { get; private set; }
+
+    public Task Ended => _ended.Task;
 
     public bool TryPost(PlayerId player, MatchCommand command)
     {
@@ -63,6 +66,7 @@ public sealed class MatchHost
         finally
         {
             _mailbox.Writer.TryComplete();
+            _ended.SetResult();
         }
     }
 
