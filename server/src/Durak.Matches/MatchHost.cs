@@ -13,10 +13,10 @@ public sealed class MatchHost
     private readonly Channel<Post> _mailbox = Channel.CreateUnbounded<Post>(new UnboundedChannelOptions { SingleReader = true });
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DurakGame _game;
-    private readonly Guid _id;
     private readonly ImmutableArray<PlayerId> _bots;
     private readonly ImmutableArray<PlayerId> _humans;
     private readonly IPlayerMessenger _messenger;
+    private volatile bool _isOver;
 
     public MatchHost(Guid id, DurakGame game, IReadOnlyCollection<PlayerId> bots, IPlayerMessenger messenger)
     {
@@ -24,14 +24,18 @@ public sealed class MatchHost
         ArgumentNullException.ThrowIfNull(bots);
         ArgumentNullException.ThrowIfNull(messenger);
 
-        _id = id;
+        Id = id;
         _game = game;
         _bots = [.. game.Seats.Where(bots.Contains)];
         _humans = [.. game.Seats.Except(_bots)];
         _messenger = messenger;
     }
 
+    public Guid Id { get; }
+
     public int StateVersion { get; private set; }
+
+    public bool IsOver => _isOver;
 
     public Task Ended => _ended.Task;
 
@@ -65,9 +69,15 @@ public sealed class MatchHost
         }
         finally
         {
-            _mailbox.Writer.TryComplete();
+            Close();
             _ended.SetResult();
         }
+    }
+
+    private void Close()
+    {
+        _isOver = true;
+        _mailbox.Writer.TryComplete();
     }
 
     private void Handle(Post post)
@@ -88,7 +98,7 @@ public sealed class MatchHost
     {
         MatchSeat[] seats = [.. _game.Seats.Select(seat => new MatchSeat(_bots.Contains(seat)))];
 
-        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(_id, seats));
+        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats));
         Send(player, MessageType.MatchSnapshot, NoRequest, new MatchSnapshot(StateVersion, View(player), Actions(player)));
     }
 
@@ -114,7 +124,7 @@ public sealed class MatchHost
         if (ended)
         {
             // Before the last update: a player who has seen it may ask for a new match at once.
-            _mailbox.Writer.Complete();
+            Close();
         }
 
         SendUpdates(result.Events);

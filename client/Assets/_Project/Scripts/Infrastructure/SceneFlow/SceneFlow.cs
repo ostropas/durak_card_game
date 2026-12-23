@@ -25,6 +25,9 @@ namespace Durak.Client.Infrastructure.SceneFlow
         public UniTask GoToMainMenu(IProgress<float> progress, CancellationToken cancellation) =>
             Switch(_scenes.MainMenu, progress, cancellation);
 
+        public UniTask GoToGameplay(IProgress<float> progress, CancellationToken cancellation) =>
+            Switch(_scenes.Gameplay, progress, cancellation);
+
         private async UniTask Switch(AssetReference scene, IProgress<float> progress, CancellationToken cancellation)
         {
             if (_current.IsValid())

@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Durak.Client.Gameplay.ActionBar;
+using Durak.Client.Gameplay.Hand;
+using Durak.Client.Gameplay.Match;
+using Durak.Client.Gameplay.Result;
+using Durak.Client.Gameplay.Table;
+using Durak.Client.Infrastructure.Network;
+using Durak.Contracts;
+using R3;
+
+namespace Durak.Client.Tests.EditMode
+{
+    internal sealed class FakeRealtimeClient : IRealtimeClient
+    {
+        public readonly List<(MessageType Type, object Message)> Sent = new();
+
+        private readonly Subject<Envelope> _received = new();
+
+        public Observable<Envelope> Received => _received;
+
+        public void SendIfConnected<T>(MessageType type, T message) => Sent.Add((type, message));
+
+        public void Receive<T>(MessageType type, T message) => _received.OnNext(new Envelope(type, 0, ProtocolSerializer.Serialize(message)));
+    }
+
+    internal sealed class FakeMatch : IMatchModel, IMatchService
+    {
+        public readonly ReactiveProperty<MatchState> Value = new();
+        public readonly List<MatchAction> Played = new();
+        public int Joins;
+
+        public ReadOnlyReactiveProperty<MatchState> State => Value;
+
+        public void Join() => Joins++;
+
+        public void Play(MatchAction action) => Played.Add(action);
+    }
+
+    internal sealed class FakeHandView : IHandView
+    {
+        public readonly Subject<Card> Taps = new();
+        public IReadOnlyList<HandCard> Shown;
+
+        public Observable<Card> CardTapped => Taps;
+
+        public void Show(IReadOnlyList<HandCard> cards) => Shown = cards;
+    }
+
+    internal sealed class FakeTableView : ITableView
+    {
+        public readonly Subject<Card> Taps = new();
+        public IReadOnlyList<TableCard> Shown;
+
+        public Observable<Card> CardTapped => Taps;
+
+        public void Show(IReadOnlyList<TableCard> cards) => Shown = cards;
+    }
+
+    internal sealed class FakeActionBarView : IActionBarView
+    {
+        public readonly Subject<Unit> Clicks = new();
+        public string Status;
+        public string Action;
+
+        public Observable<Unit> ActionClicked => Clicks;
+
+        public void ShowStatus(string status) => Status = status;
+
+        public void ShowAction(string label) => Action = label;
+
+        public void HideAction() => Action = null;
+    }
+
+    internal sealed class FakeResultView : IResultView
+    {
+        public readonly Subject<Unit> PlayAgain = new();
+        public readonly Subject<Unit> MainMenu = new();
+        public string Shown = "nothing yet";
+
+        public Observable<Unit> PlayAgainClicked => PlayAgain;
+        public Observable<Unit> MainMenuClicked => MainMenu;
+
+        public void Show(string title, string details) => Shown = $"{title}: {details}";
+
+        public void Hide() => Shown = null;
+    }
+
+    internal static class Matches
+    {
+        public static Card SixOfClubs => new(Rank.Six, Suit.Clubs);
+        public static Card TenOfClubs => new(Rank.Ten, Suit.Clubs);
+        public static Card SevenOfDiamonds => new(Rank.Seven, Suit.Diamonds);
+        public static Card EightOfHearts => new(Rank.Eight, Suit.Hearts);
+        public static Card SixOfDiamonds => new(Rank.Six, Suit.Diamonds);
+        public static Card TenOfDiamonds => new(Rank.Ten, Suit.Diamonds);
+        public static Card NineOfSpades => new(Rank.Nine, Suit.Spades);
+
+        // The player sits at seat 1 and diamonds are trumps.
+        public static MatchState State(
+            Card[] hand = null,
+            TableSlot[] table = null,
+            MatchAction[] actions = null,
+            bool defending = false,
+            MatchPhase phase = MatchPhase.Attack,
+            int? loser = null,
+            int version = 7) =>
+            new(version, View(hand, table, defending, phase, loser), actions ?? Array.Empty<MatchAction>());
+
+        public static MatchView View(
+            Card[] hand = null,
+            TableSlot[] table = null,
+            bool defending = false,
+            MatchPhase phase = MatchPhase.Attack,
+            int? loser = null) =>
+            new(
+                1,
+                hand ?? Array.Empty<Card>(),
+                new[] { 5, hand?.Length ?? 0 },
+                table ?? Array.Empty<TableSlot>(),
+                new Card(Rank.Nine, Suit.Diamonds),
+                12,
+                4,
+                defending ? 0 : 1,
+                defending ? 1 : 0,
+                phase,
+                loser);
+
+        public static TableSlot[] Table(params Card[] attacks) => attacks.Select(card => new TableSlot(card, null)).ToArray();
+
+        public static MatchAction Attack(Card card) => new(MatchActionKind.Attack, card, null);
+
+        public static MatchAction Defend(Card card, Card attack) => new(MatchActionKind.Defend, card, attack);
+
+        public static MatchAction Take() => new(MatchActionKind.Take, null, null);
+
+        public static MatchAction Done() => new(MatchActionKind.Done, null, null);
+    }
+}

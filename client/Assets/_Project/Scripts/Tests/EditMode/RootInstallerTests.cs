@@ -13,6 +13,7 @@ using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Root;
+using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
 using LitMotion;
 using NUnit.Framework;
@@ -71,6 +72,8 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<GuestProfileStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
+            Assert.That(container.Resolve<IRealtimeClient>(), Is.SameAs(container.Resolve<IConnectionStatusModel>()));
+            Assert.That(container.Resolve<ISceneNavigation>(), Is.InstanceOf<SceneNavigation>());
             Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
             Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
             Assert.That(container.Resolve<ISettingsModel>(), Is.InstanceOf<SettingsService>());

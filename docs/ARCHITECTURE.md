@@ -6,10 +6,10 @@
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
-- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, and EditMode tests for all of it, run by `.github/workflows/client.yml`.
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the Gameplay scope with a playable match against a bot (table, hand, result, match menu, reconnect; no animations yet), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and starts a match against `EasyBot` on `QueueJoin`. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats and the registry of running matches. `Durak.Persistence` is empty.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome` without `ActiveMatch`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `MatchFound` without `Rules`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
-- **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the matchmaker for two live players, match messages and REST on the client, the Gameplay scope, persistence and the database.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `MatchFound` without `Rules`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without clocks and seat statuses.
+- **Not started:** the transfer mode, `HardBot`, the other protocol messages, turn timers, the matchmaker for two live players, REST on the client, match animations and sounds, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -136,19 +136,19 @@ durak/
 │  ├─ Assets/
 │  │  ├─ _Project/
 │  │  │  ├─ Scripts/                # one asmdef per folder
-│  │  │  │  ├─ Core/                # IScopeLifetime, MVP base types, cross-scope types (MatchEntry), utilities
+│  │  │  │  ├─ Core/                # IScopeLifetime, MVP base types, utilities
 │  │  │  │  ├─ Infrastructure/      # Network (WS/REST), Firebase, Addressables, SceneFlow, Settings, Audio, Haptics, Input, Lifecycle, Performance
 │  │  │  │  ├─ UI/                  # Shared uGUI: widgets, windows, SafeAreaFitter, UiTheme
-│  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, player data
+│  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, scene navigation, player data
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
-│  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, animations, quick phrases
+│  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, match menu, result; (planned) animations, quick phrases
 │  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the server choice (Durak/Server), the Android manifest and build callbacks; (planned) the recorded-match player
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
 │  │  │  ├─ Art/UI/                 # Generated sprites, felt textures and icon PNGs, the UI_Common sprite atlas, fonts
 │  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), ServerConfig (server addresses), UI/UiTheme
-│  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs; UI/Windows: Window_Popup and its variants
-│  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu (Addressable); Gameplay planned
+│  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs; UI/Windows: Window_Popup and its variants; UI/Gameplay: the card and the card back
+│  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu and Gameplay (Addressable)
 │  │  ├─ Plugins/Android/           # Gradle templates patched by the External Dependency Manager
 │  ├─ GooglePackages/               # Firebase SDK tarballs, in Git LFS (§4.4)
 │  ├─ Packages/manifest.json        # "com.durak.contracts": "file:../../shared/Durak.Contracts"
@@ -237,11 +237,9 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel`, with its `IRealtimeTransport` and `IIdTokenSource`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`, `IRealtimeClient`, `IMessageRouter`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
-| **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `IMatchmakingService` + `MatchmakingPresenter`, `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
-| **Gameplay** | One match | Planned, with the scope itself: `IAssetProvider`, `IWindowService`, `MatchEntry` (match parameters, passed in when the scene loads), `MatchModel`, `IMatchService`, `MatchEventApplier`, `AnimationQueue`, `CardViewPool`, `TablePresenter`, `HandPresenter`, `OpponentsPresenter`, `TurnTimerPresenter`, `QuickChatPresenter`, `MatchResultPresenter`, `ReconnectOverlayPresenter` |
-
-`MatchEntry` is declared in `Durak.Client.Core`: `ISceneFlow` (Infrastructure) and `MatchmakingService` (MainMenu) both need the type, and only the Gameplay scope registers an instance. Any type handed from one child scope to another follows the same pattern.
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow` and `ISceneNavigation`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel` and `IRealtimeClient`, with its `IRealtimeTransport` and `IIdTokenSource`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
+| **Gameplay** | While the table is open, for one match or several in a row | `IAssetProvider`, `IWindowService` with the match menu window, `MatchService` as `IMatchModel` and `IMatchService`, `CardPlay`, `OpponentPresenter`, `DeckPresenter`, `TablePresenter`, `HandPresenter`, `ActionBarPresenter`, `ResultPresenter`, `ConnectionOverlayPresenter`; planned: `MatchEventApplier`, `AnimationQueue`, `TurnTimerPresenter`, `QuickChatPresenter` |
 
 Rule: **register in the narrowest scope a service can live in.** Root gets only what both children need or what must survive a scene switch. Example: the WebSocket connection must not drop when moving from the lobby into a match, so `IRealtimeClient` lives in Root.
 
@@ -249,7 +247,7 @@ Rule: **register in the narrowest scope a service can live in.** Root gets only 
 
 1. **Bootstrap.** The `Bootstrap` scene is the only scene in Build Settings and is never unloaded. It holds one GameObject, `RootLifetimeScope`, and its serialized fields say how the game loads: the `SceneCatalog` (Addressable references to the child scenes), the `SoundCatalog`, the `ServerConfig` (server addresses) and the loading screen prefab. Everything else is created from code. A child scene builds nothing on its own, so in the Editor `PlayFromBootstrap` (`Durak.Client.Editor`) sets `EditorSceneManager.playModeStartScene` to Bootstrap: Play starts the whole app whichever scene is open.
 2. **Initialization.** Root's entry point, `InitializationLogic` (`IAsyncStartable`), shows the loading screen, runs every registered `IInitializationStep` in registration order (Firebase first, so that Crashlytics covers the steps after it, then Addressables, the TextMeshPro assets, the UI sounds, a local guest profile and the realtime connection), calls `ISceneFlow.GoToMainMenu` and hides the screen. A failed step is logged and stops the sequence. A step whose work the game can do without catches its own failure instead: `UiSoundsStep` logs it and the app starts silent, and `FirebaseStep` logs it and the connection keeps retrying. The connection step only starts the connection: the menu opens without waiting for the server, which may take seconds to wake up. Cancellation of Root's own token, which happens when Root is destroyed, is not logged. An `OperationCanceledException` from a step's own timeout is a failure and is logged.
-3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`, and data for the new scope, such as `MatchEntry`, goes in through `LifetimeScope.Enqueue(...)` around the same call. Parent and extra bindings are set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
+3. **Child scope.** `SceneFlow` loads the child scene additively through Addressables and makes it the active scene. The scene's root GameObject carries a `SceneLifetimeScope` subclass, which never builds itself on `Awake` because `autoRun` is forced off. `SceneFlow` then calls `Build()` inside `LifetimeScope.EnqueueParent(root)`. The parent is set for one synchronous call, not for the whole asynchronous load, and the order is explicit: scene loaded, scope built, entry points started.
 4. When the scene unloads, its `LifetimeScope` is destroyed and disposes its container. Every `IDisposable` it created is disposed, and `IScopeLifetime` cancels its token, ending the scope's R3 subscriptions and UniTask operations.
 5. After unloading, `Resources.UnloadUnusedAssets()` runs. Addressables handles loaded in the scope are released by its own `ScopedAssetProvider`.
 
@@ -286,7 +284,7 @@ public static class RootInstaller
         builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
         builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
-        builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel>();
+        builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel, IRealtimeClient>();
 
         builder.RegisterInstance(UnityFrameProvider.Update);
         builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
@@ -344,6 +342,9 @@ public sealed class SceneFlow : ISceneFlow
     public UniTask GoToMainMenu(IProgress<float> progress, CancellationToken cancellation) =>
         Switch(_scenes.MainMenu, progress, cancellation);
 
+    public UniTask GoToGameplay(IProgress<float> progress, CancellationToken cancellation) =>
+        Switch(_scenes.Gameplay, progress, cancellation);
+
     private async UniTask Switch(AssetReference scene, IProgress<float> progress, CancellationToken cancellation)
     {
         if (_current.IsValid())
@@ -366,30 +367,29 @@ public sealed class SceneFlow : ISceneFlow
 }
 ```
 
-A Gameplay scope will follow the same pattern. `GoToGameplay(MatchEntry entry, ...)` will add `LifetimeScope.Enqueue(builder => builder.RegisterInstance(entry))` next to `EnqueueParent`:
+The Gameplay scope follows the same pattern:
 
 ```csharp
 public sealed class GameplayLifetimeScope : SceneLifetimeScope
 {
-    [SerializeField] private HandView _hand;
     [SerializeField] private TableView _table;
+    [SerializeField] private HandView _hand;
+    // ... and the other views of the scene
 
-    protected override void ConfigureScene(IContainerBuilder builder)
-    {
-        builder.Register<MatchModel>(Lifetime.Singleton);
-        builder.Register<MatchService>(Lifetime.Singleton).As<IMatchService>();
-        builder.Register<AnimationQueue>(Lifetime.Singleton);
-        builder.RegisterEntryPoint<MatchEventApplier>();
-
-        builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand);
-        builder.RegisterViewPresenter<ITableView, TableView, TablePresenter>(_table);
-
-        builder.RegisterEntryPoint<GameplayEntryPoint>();
-    }
+    protected override void ConfigureScene(IContainerBuilder builder) =>
+        builder.InstallGameplay(_table, _hand, ...);
 }
+
+// GameplayInstaller.InstallGameplay
+builder.RegisterEntryPoint<MatchService>();
+builder.RegisterEntryPoint<CardPlay>().AsSelf();
+builder.RegisterViewPresenter<ITableView, TableView, TablePresenter>(table);
+builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(hand);
 ```
 
-`Lifetime.Singleton` in a child scope means "one instance per this scope": a new match gets a new `MatchModel`.
+A child scope never calls `ISceneFlow` itself, because the switch destroys that scope before it ends. It asks `ISceneNavigation` in Root, which runs the switch under the loading screen on Root's lifetime. A scene may ask to leave while it is still opening; the navigation then goes on to the last destination asked for.
+
+`Lifetime.Singleton` in a child scope means "one instance per this scope": a new table gets a new `MatchService`.
 
 As networking and player data arrive, each registers through an extension method on `IContainerBuilder` (`InstallNetworking()`), one per feature, which keeps `Configure` short. Their startup work becomes `IInitializationStep`s.
 
@@ -470,11 +470,11 @@ Rules:
 
 #### Passing Data Between Scopes
 
-MainMenu and Gameplay can't see each other, so data is handed over explicitly on a transition:
+MainMenu and Gameplay can't see each other, and they hand each other nothing: each scope asks the server for what it needs.
 
-- **MainMenu → Gameplay:** `MatchmakingService` receives `MatchFound` and calls `ISceneFlow.GoToGameplay(new MatchEntry(matchId, seats, rules))`. `MatchEntry` is registered in the Gameplay container through `LifetimeScope.Enqueue`.
+- **MainMenu → Gameplay:** Quick match only opens the table. `MatchService` in the Gameplay scope sends `QueueJoin` and gets `MatchFound` with a snapshot. The first match, "Play again" and a reconnect take this one path, and the search for an opponent happens at the table.
 - **Gameplay → MainMenu:** the match result is already on the server. `IProfileModel` in Root receives `ProfileChanged`, and the menu shows current data when it opens. For a "you won 120 coins" popup, `MatchResult` goes into a Root service, `IPendingRewards`, which the menu reads on start.
-- **Reconnect on launch:** the menu is already open when `Welcome` arrives; if it carries `ActiveMatch`, the menu goes on to `GoToGameplay` by itself.
+- **Reconnect on launch** *(planned)*: the menu is already open when `Welcome` arrives; if it names an active match, the menu opens the table by itself.
 
 #### Why There Is No Savegame Scope
 
@@ -500,7 +500,7 @@ If switching accounts without a restart is ever needed, an intermediate `Session
 | `.NonLazy()` | `RegisterEntryPoint<T>()` or `builder.RegisterBuildCallback(...)` |
 | `Container.Instantiate<T>()` | `IObjectResolver.Resolve<T>()` / `Instantiate(prefab)` with injection |
 | `PlaceholderFactory` | `Func<TParam, T>` via `RegisterFactory` |
-| `MessageBroker` (UniRx) | No global bus: a service exposes `Observable<T>` and consumers inject it; server messages are dispatched by `IMessageRouter` |
+| `MessageBroker` (UniRx) | No global bus: a service exposes `Observable<T>` and consumers inject it; server messages come from `IRealtimeClient.Received` |
 
 For IL2CPP builds, the VContainer Source Generator can wire dependencies with generated code instead of reflection. It is not installed: the first device build showed that reflection-based injection survives IL2CPP at the project's managed stripping level (Minimal). A higher level reopens the question.
 
@@ -510,13 +510,13 @@ For IL2CPP builds, the VContainer Source Generator can wire dependencies with ge
 stateDiagram-v2
     [*] --> Bootstrap
     Bootstrap --> MainMenu: Firebase init, Remote Config fetch
-    MainMenu --> Gameplay: Welcome.ActiveMatch (reconnect to a running match)
-    MainMenu --> Matchmaking: QueueJoin (needs a connection)
-    Matchmaking --> Gameplay: MatchFound
-    Gameplay --> MainMenu: MatchEnded → Results → exit
+    MainMenu --> Gameplay: Quick match (needs a connection), or Welcome names an active match
+    Gameplay --> Gameplay: QueueJoin → MatchFound, also for Play again
+    Gameplay --> MainMenu: result screen or match menu → exit
     MainMenu --> ForceUpdate: protocol version not supported
     Gameplay --> Reconnecting: connection lost
-    Reconnecting --> Gameplay: Snapshot received
+    Reconnecting --> Gameplay: the same match is running, snapshot received
+    Reconnecting --> MainMenu: the match is gone
     MainMenu --> Bootstrap: account switch (soft restart)
 ```
 
@@ -524,66 +524,38 @@ stateDiagram-v2
 
 ### 4.4 MVP
 
-- **Model** — a read-only client-side projection of server state built on **R3**: `ReactiveProperty<T>` inside, `ReadOnlyReactiveProperty<T>` outside. Lists are `ReadOnlyReactiveProperty<IReadOnlyList<T>>`, replaced as a whole; an append-heavy list such as chat also exposes an `Observable<T>` of added items, so the view adds one row instead of rebuilding. The match model is written only by `MatchEventApplier`, which copies the per-player view of every server message into it (§4.5).
+- **Model** — a read-only client-side projection of server state built on **R3**: `ReactiveProperty<T>` inside, `ReadOnlyReactiveProperty<T>` outside. Lists are `ReadOnlyReactiveProperty<IReadOnlyList<T>>`, replaced as a whole; an append-heavy list such as chat also exposes an `Observable<T>` of added items, so the view adds one row instead of rebuilding. The match model is one immutable `MatchState` (the per-player view, its version and the available actions), replaced as a whole with every server message by its only writer, `MatchService`.
 - **View** — a "dumb" `MonoBehaviour`: UI references, animations, input as `Observable<T>`. It implements an interface (`IHandView`), so the presenter is testable without Unity.
 - **Presenter** — plain C#, created by VContainer. It subscribes to the Model and the View, sends intents to `IMatchService`, and puts subscriptions into its scope's `IScopeLifetime`.
 - A presenter that paints state implements `IInitializable`, not `IStartable`: VContainer runs `Initialize` inside `Build`, while `Start` waits for the next player-loop tick, so the first rendered frame would still show the prefab's sample text. `ReadOnlyReactiveProperty` emits its current value on subscribe, so subscribing in `Initialize` is enough to paint the start state.
 - A pair registers in one line: `builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(_hand)` (`Durak.Client.Infrastructure.Mvp`), which wraps `RegisterComponent(view).As<TViewInterface>()` and `RegisterEntryPoint<TPresenter>()`.
 
 ```csharp
-public sealed class MatchModel : IDisposable
+public interface IMatchModel
 {
-    private readonly ReactiveProperty<IReadOnlyList<Card>> _myHand = new(Array.Empty<Card>());
-    private readonly ReactiveProperty<AvailableActions> _availableActions = new(Durak.Contracts.AvailableActions.None);
-
-    public ReadOnlyReactiveProperty<IReadOnlyList<Card>> MyHand => _myHand;
-    public ReadOnlyReactiveProperty<AvailableActions> AvailableActions => _availableActions;
-
-    internal void Apply(MatchView view, AvailableActions actions)
-    {
-        _myHand.Value = view.Hand;
-        _availableActions.Value = actions;
-    }
-
-    public void Dispose()
-    {
-        _myHand.Dispose();
-        _availableActions.Dispose();
-    }
+    ReadOnlyReactiveProperty<MatchState> State { get; }
 }
 
 public sealed class HandPresenter : IInitializable
 {
     private readonly IHandView _view;
-    private readonly MatchModel _model;
-    private readonly IMatchService _match;
+    private readonly IMatchModel _model;
+    private readonly CardPlay _play;
     private readonly IScopeLifetime _lifetime;
 
-    public HandPresenter(IHandView view, MatchModel model, IMatchService match, IScopeLifetime lifetime)
-    {
-        _view = view;
-        _model = model;
-        _match = match;
-        _lifetime = lifetime;
-    }
+    // constructor injection
 
     public void Initialize()
     {
-        _model.MyHand
-            .Subscribe(_view, static (hand, view) => view.Rebuild(hand))
-            .AddTo(_lifetime);
-
-        _model.AvailableActions
-            .Subscribe(_view, static (actions, view) => view.HighlightPlayable(actions))
+        _model.State
+            .CombineLatest(_play.Selected, static (state, selected) => Arrange(state, selected))
+            .Subscribe(_view, static (cards, view) => view.Show(cards))
             .AddTo(_lifetime);
 
         _view.CardTapped
-            .Where(_model, static (card, model) => model.AvailableActions.CurrentValue.CanPlay(card))
-            .Subscribe(this, static (card, self) => self.Play(card))
+            .Subscribe(_play, static (card, play) => play.TapHandCard(card))
             .AddTo(_lifetime);
     }
-
-    private void Play(Card card) => _match.PlayCardAsync(card, _lifetime.Token).Forget();
 }
 ```
 
@@ -603,10 +575,10 @@ public sealed class HandPresenter : IInitializable
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
-A key detail of a thin client: server events arrive faster than animations play. The fix is an `AnimationQueue`:
+A key detail of a thin client: server events arrive faster than animations play. The fix is an `AnimationQueue`. It is planned: until then every state is painted at once.
 
-1. `MatchEventApplier` receives a `MatchUpdate` and copies its `View` into `MatchModel` immediately, so the logical state is always the server's (§5.3).
-2. For every event in the update (`CardAttacked`, `CardsTaken`, …) it enqueues a visual command, such as `PlayCardAnimation`, in `AnimationQueue`.
+1. `MatchService` receives a `MatchUpdate` and publishes its `View` immediately, so the logical state is always the server's (§5.3).
+2. For every event in the update (`CardAttacked`, `CardsTaken`, …) `MatchEventApplier` enqueues a visual command, such as `PlayCardAnimation`, in `AnimationQueue`.
 3. The queue plays commands one after another with `UniTask`. A queue that falls behind finishes its backlog at once instead of making the player wait.
 4. Input does not wait for the queue and does not depend on whose turn it is. A card can be played exactly when the latest `AvailableActions` lists it, because in Durak a player throws in outside their own turn. A tapped card moves to a pending pose at once and settles, or returns, when `CommandReply` arrives.
 5. On reconnect or `MatchSnapshot`, the queue is cleared and the View rebuilds from the model instantly.
@@ -617,12 +589,12 @@ A key detail of a thin client: server events arrive faster than animations play.
 IRealtimeTransport   ← ClientWebSocket (System.Net.WebSockets, works under IL2CPP)
       ↑
 RealtimeClient       ← Envelope, heartbeat, reconnect with exponential backoff + jitter,
-                        request and reply by RequestId → UniTask<TResponse>
+                        one send loop, Received: Observable<Envelope>
       ↑
-MessageRouter        ← dispatches S2C messages into typed Observable<T> streams
-      ↑
-MatchService / ChatService / NotificationService
+MatchService         ← later also ChatService / NotificationService
 ```
+
+- A message is sent only while there is a connection and is never queued for the next one: after a reconnect the state has moved on, and a command names the state it was made for. Consumers react to `Welcome` instead, which `Received` publishes like any other message.
 
 - Serialization: **MessagePack-CSharp** (source generator, AOT-safe). Debug builds can switch to JSON to read the traffic.
 - Every async API is `UniTask` with a `CancellationToken` tied to its scope.
@@ -638,9 +610,9 @@ Content directories don't support remote loading or a CDN, so **all content ship
 
 | Group | Contents |
 |---|---|
-| `Scenes` | Child scenes loaded by `SceneFlow`: `MainMenu`, later `Gameplay`. The default group |
+| `Scenes` | Child scenes loaded by `SceneFlow`: `MainMenu` and `Gameplay`. The default group |
 | `Boot` | `TMP Settings` (address `TMP Settings`) and every game font asset under `_Project` (address = asset name, label `tmp_font`), loaded before the menu. The loading screen is referenced directly by the Bootstrap scene, not loaded through Addressables |
-| `Core` | The `UI_Common` sprite atlas (address `UI_Common`), window prefabs (address = prefab name, `Window_Settings`) and the UI sound effects (address = clip name, `Sfx_Click`), loaded by GUID through the `SoundCatalog`; later the base deck and table |
+| `Core` | The `UI_Common` sprite atlas (address `UI_Common`), window prefabs (address = prefab name: `Window_Settings`, `Window_MatchMenu`) and the UI sound effects (address = clip name, `Sfx_Click`), loaded by GUID through the `SoundCatalog`; later the base deck and table |
 | `Music` | Background music tracks (address = clip name, `Music_MainMenu`), loaded by `MusicPlayer` one track at a time and released when the track stops |
 | `Cosmetics` *(planned)* | Card backs, tables, avatars |
 | `Events` *(planned)* | Themed live-ops event content (label `event_<id>`) |
@@ -793,7 +765,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 
 | Message | Fields |
 |---|---|
-| `Welcome` | `PlayerId`, `ActiveMatch?` |
+| `Welcome` | `PlayerId`, `ActiveMatchId?` |
 | `UpdateRequired` | `MinVersion`, `DownloadUrl` |
 | `SessionReplaced` | The player connected somewhere else; this connection is closed |
 | `MatchFound` | `MatchId`, `Seats` (which of them a bot plays), `Rules`. A `MatchSnapshot` follows |
@@ -863,7 +835,7 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 ### 5.6 Connection Reliability
 
 - **Heartbeat:** `Ping` every 5 s; either side closes the connection after 15 s of silence.
-- **Reconnect:** a disconnected player's seat is held for the reconnect window (60 s to start with) while its turn time keeps running; after that a bot plays the seat until the player returns. The client reconnects with a fresh `Hello`, and when `Welcome` names an `ActiveMatch`, a `MatchSnapshot` follows. It is always a snapshot, never a replay of missed messages.
+- **Reconnect:** a disconnected player's seat is held for the reconnect window (60 s to start with) while its turn time keeps running; after that a bot plays the seat until the player returns. The client reconnects with a fresh `Hello`, and `Welcome` names the player's running match. A client at the table compares that id with its own match: the same id means it asks for the match with `QueueJoin` and gets a snapshot, and any other answer means the match is gone and the client returns to the menu. It is always a snapshot, never a replay of missed messages.
 - **One connection per player:** a new `Hello` replaces the player's earlier connection, which receives `SessionReplaced`. A client that was replaced does not connect again by itself, or two devices would keep replacing each other.
 - **The platform closes connections.** Cloud Run ends a WebSocket after 60 minutes at most and may replace the instance at any time ([ADR 0003](adr/0003-cloud-run.md)). Every disconnect takes the same path on the client: back off, reconnect, take the snapshot.
 - **A stopping server** has about ten seconds: it closes every connection with the WebSocket status 1001 (endpoint unavailable) and takes no more commands. The client treats it like any other disconnect. Its matches continue in the next process from their command logs ([ADR 0005](adr/0005-match-command-log.md)), so a planned stop and a crash are one case.
@@ -1096,7 +1068,7 @@ The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert
 | Integration | REST + WebSocket end to end, migrations, idempotent grants | `WebApplicationFactory`, Testcontainers (PostgreSQL) |
 | Contract | Serialization matches on client and server, and a payload written by the previous contract version still reads | MessagePack round-trip tests in both projects |
 | Client DI | Each scope's registrations live in an installer extension method (`InstallRoot`, `InstallMainMenu`), which an EditMode test builds into a plain `ContainerBuilder` and resolves its entry points, so a missing registration is caught before the game runs | VContainer `ContainerBuilder` in a test |
-| Client EditMode | Presenters, `MatchEventApplier`, `RealtimeClient` (reconnect, request and reply) with a fake transport | Unity Test Framework, NSubstitute |
+| Client EditMode | Presenters, `MatchService`, `RealtimeClient` (reconnect, sending) with a fake transport | Unity Test Framework, NSubstitute |
 | Client PlayMode | Smoke: Bootstrap → MainMenu → a match against a bot on a local server | Unity Test Framework |
 | Load | Bot clients over WebSocket against the cloud: p95 turn latency, behaviour during a deploy | **NBomber** (`tools/Durak.LoadTest`) |
 

@@ -82,7 +82,8 @@ internal sealed partial class RealtimeEndpoint(
             return null;
         }
 
-        connection.Send(new Envelope(MessageType.Welcome, envelope.RequestId, ProtocolSerializer.Serialize(new Welcome(player.Value))));
+        var welcome = ProtocolSerializer.Serialize(new Welcome(player.Value, matches.FindMatch(player)));
+        connection.Send(new Envelope(MessageType.Welcome, envelope.RequestId, welcome));
         return player;
     }
 

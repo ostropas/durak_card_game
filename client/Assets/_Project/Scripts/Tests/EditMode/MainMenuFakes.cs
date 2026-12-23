@@ -6,6 +6,7 @@ using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Wallet;
+using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
@@ -127,6 +128,15 @@ namespace Durak.Client.Tests.EditMode
             Messages.Add(string.Format(format, args));
 
         public void LogException(System.Exception exception, Object context) => Messages.Add(exception.Message);
+    }
+
+    internal sealed class FakeSceneNavigation : ISceneNavigation
+    {
+        public readonly List<string> Opened = new();
+
+        public void OpenMainMenu() => Opened.Add("MainMenu");
+
+        public void OpenGameplay() => Opened.Add("Gameplay");
     }
 
     internal sealed class FakeWindowService : IWindowService

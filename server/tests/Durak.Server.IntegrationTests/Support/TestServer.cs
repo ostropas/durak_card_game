@@ -69,11 +69,17 @@ internal sealed class TestServer : IDisposable
 
     public async Task<(TestClient Client, Guid PlayerId)> SignInAsync(string uid)
     {
+        var (client, welcome) = await ReceiveWelcomeAsync(uid);
+        return (client, welcome.PlayerId);
+    }
+
+    public async Task<(TestClient Client, Welcome Welcome)> ReceiveWelcomeAsync(string uid)
+    {
         var client = await ConnectAsync();
         await client.SendHelloAsync(Tokens.Issue(uid));
         var welcome = await client.ReceiveAsync();
         Assert.Equal(MessageType.Welcome, welcome.Type);
-        return (client, ProtocolSerializer.Deserialize<Welcome>(welcome.Payload).PlayerId);
+        return (client, ProtocolSerializer.Deserialize<Welcome>(welcome.Payload));
     }
 
     public void Dispose()

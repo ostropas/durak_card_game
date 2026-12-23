@@ -13,6 +13,7 @@ using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
 using Durak.Client.MainMenu.Wallet;
+using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
@@ -52,6 +53,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", 3, 0.5f, 900)));
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Retrying));
+            builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance<ISettingsModel>(new FakeSettings());

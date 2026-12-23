@@ -1,0 +1,209 @@
+using System;
+using System.Linq;
+using Durak.Client.Core.Lifetime;
+using Durak.Client.Gameplay.Match;
+using Durak.Client.Infrastructure.Network;
+using Durak.Contracts;
+using NUnit.Framework;
+using UnityEngine;
+using static Durak.Client.Tests.EditMode.Matches;
+
+namespace Durak.Client.Tests.EditMode
+{
+    public sealed class MatchServiceTests
+    {
+        private static readonly Guid Player = new("0a1b2c3d-0000-0000-0000-000000000001");
+        private static readonly Guid Match = new("0a1b2c3d-0000-0000-0000-000000000002");
+        private static readonly Guid OtherMatch = new("0a1b2c3d-0000-0000-0000-000000000003");
+
+        private FakeRealtimeClient _client;
+        private FakeConnectionStatus _connection;
+        private FakeSceneNavigation _navigation;
+        private RecordingLogHandler _log;
+        private ScopeLifetime _lifetime;
+        private MatchService _service;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _client = new FakeRealtimeClient();
+            _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
+            _navigation = new FakeSceneNavigation();
+            _log = new RecordingLogHandler();
+            _lifetime = new ScopeLifetime();
+            _service = new MatchService(_client, _connection, _navigation, new Logger(_log), _lifetime);
+            _service.Initialize();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _lifetime.Dispose();
+            _service.Dispose();
+        }
+
+        [Test]
+        public void Start_AsksForAMatchAndShowsItsSnapshot()
+        {
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(State, Is.Null);
+
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+
+            Assert.That(State.Version, Is.EqualTo(3));
+            Assert.That(State.View.Hand, Is.EqualTo(new[] { SixOfClubs }));
+            Assert.That(State.AvailableActions, Is.EqualTo(new[] { Attack(SixOfClubs) }));
+        }
+
+        [Test]
+        public void Update_ReplacesTheState()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+
+            Update(4, TenOfClubs);
+
+            Assert.That(State.Version, Is.EqualTo(4));
+            Assert.That(State.View.Hand, Is.EqualTo(new[] { TenOfClubs }));
+            Assert.That(State.AvailableActions, Is.EqualTo(new[] { Attack(TenOfClubs) }));
+        }
+
+        [Test]
+        public void EveryAction_IsSentWithTheVersionThePlayerSaw()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            Update(9, SixOfClubs);
+            _client.Sent.Clear();
+
+            _service.Play(Attack(SixOfClubs));
+            _service.Play(Defend(TenOfClubs, SixOfClubs));
+            _service.Play(Take());
+            _service.Play(Done());
+
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[]
+            {
+                (MessageType.Attack, new Attack(9, SixOfClubs)),
+                (MessageType.Defend, new Defend(9, SixOfClubs, TenOfClubs)),
+                (MessageType.Take, new Take(9)),
+                (MessageType.Done, new Done(9))
+            }));
+        }
+
+        [Test]
+        public void Reconnect_ToTheRunningMatch_AsksForItAndKeepsTheTable()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _client.Sent.Clear();
+
+            Welcome(Match);
+
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(State.Version, Is.EqualTo(3));
+            Assert.That(_navigation.Opened, Is.Empty);
+        }
+
+        [Test]
+        public void Reconnect_WithoutTheMatch_OpensTheMainMenu([Values] bool anotherMatchRuns)
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _client.Sent.Clear();
+
+            Welcome(anotherMatchRuns ? OtherMatch : null);
+
+            Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void Reconnect_WhileWaitingForAMatch_AsksAgain([Values] bool theMatchHasStarted)
+        {
+            _client.Sent.Clear();
+
+            Welcome(theMatchHasStarted ? Match : null);
+
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_navigation.Opened, Is.Empty);
+        }
+
+        [Test]
+        public void Reconnect_AfterTheEnd_LeavesTheResultOnTheScreen()
+        {
+            Found(Match);
+            Finish(8);
+            _client.Sent.Clear();
+
+            Welcome(null);
+
+            Assert.That(State.IsFinished, Is.True);
+            Assert.That(_client.Sent, Is.Empty);
+            Assert.That(_navigation.Opened, Is.Empty);
+        }
+
+        [Test]
+        public void JoinAgain_ClearsTheTableAndIgnoresTheOldMatch()
+        {
+            Found(Match);
+            Finish(8);
+            _client.Sent.Clear();
+
+            _service.Join();
+            Update(9, SixOfClubs);
+
+            Assert.That(State, Is.Null);
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+
+            Found(OtherMatch);
+            Snapshot(0, TenOfClubs);
+
+            Assert.That(State.View.Hand, Is.EqualTo(new[] { TenOfClubs }));
+        }
+
+        [TestCase(ConnectionStatus.SignInFailed)]
+        [TestCase(ConnectionStatus.UpdateRequired)]
+        [TestCase(ConnectionStatus.SignedInElsewhere)]
+        public void ConnectionGivenUp_OpensTheMainMenu(ConnectionStatus status)
+        {
+            _connection.Value.Value = ConnectionStatus.Retrying;
+            Assert.That(_navigation.Opened, Is.Empty);
+
+            _connection.Value.Value = status;
+
+            Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
+        }
+
+        [Test]
+        public void RejectedCommand_IsLoggedWithItsReason()
+        {
+            _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Accepted, null));
+            _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Stale, null));
+            Assert.That(_log.Messages, Is.Empty);
+
+            _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Rejected, RejectionReason.CardNotInHand));
+
+            Assert.That(_log.Messages, Has.Count.EqualTo(1));
+            Assert.That(_log.Messages[0], Does.Contain(nameof(RejectionReason.CardNotInHand)));
+        }
+
+        private MatchState State => _service.State.CurrentValue;
+
+        private void Welcome(Guid? activeMatch) => _client.Receive(MessageType.Welcome, new Welcome(Player, activeMatch));
+
+        private void Found(Guid match) =>
+            _client.Receive(MessageType.MatchFound, new MatchFound(match, new[] { new MatchSeat(true), new MatchSeat(false) }));
+
+        private void Snapshot(int version, Card card) =>
+            _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(version, View(new[] { card }), new[] { Attack(card) }));
+
+        private void Update(int version, Card card) =>
+            _client.Receive(MessageType.MatchUpdate, new MatchUpdate(version, Array.Empty<MatchEvent>(), View(new[] { card }), new[] { Attack(card) }));
+
+        private void Finish(int version) =>
+            _client.Receive(
+                MessageType.MatchUpdate,
+                new MatchUpdate(version, Array.Empty<MatchEvent>(), View(phase: MatchPhase.Finished, loser: 0), Array.Empty<MatchAction>()));
+    }
+}

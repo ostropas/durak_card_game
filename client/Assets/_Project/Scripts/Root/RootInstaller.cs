@@ -12,6 +12,7 @@ using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Infrastructure.Text;
+using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
 using LitMotion;
 using R3;
@@ -47,6 +48,7 @@ namespace Durak.Client.Root
             builder.Register<SceneFlow>(Lifetime.Singleton)
                 .As<ISceneFlow>()
                 .WithParameter<LifetimeScope>(root);
+            builder.Register<SceneNavigation>(Lifetime.Singleton).As<ISceneNavigation>();
 
             builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
@@ -60,7 +62,7 @@ namespace Durak.Client.Root
             builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
             builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
-            builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel>();
+            builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel, IRealtimeClient>();
 
             builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
             builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();

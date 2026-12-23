@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.WebSockets;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using NUnit.Framework;
+using R3;
 using UnityEngine;
 
 namespace Durak.Client.Tests.EditMode
@@ -80,6 +83,63 @@ namespace Durak.Client.Tests.EditMode
             Seconds(5.2);
 
             Assert.That(_transport.Last.Pings, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Message_IsSentOnlyWhileConnected()
+        {
+            Start();
+            _client.SendIfConnected(MessageType.Take, new Take(1));
+            Welcome();
+            _client.SendIfConnected(MessageType.Take, new Take(2));
+            var lost = _transport.Last;
+            lost.Close(WebSocketCloseStatus.EndpointUnavailable);
+            _client.SendIfConnected(MessageType.Take, new Take(3));
+            Seconds(1);
+            Welcome();
+
+            Assert.That(_transport.Last, Is.Not.SameAs(lost));
+            Assert.That(_transport.Last.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.Hello }));
+            Assert.That(lost.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.Hello, MessageType.Take }));
+            Assert.That(ProtocolSerializer.Deserialize<Take>(lost.Sent[1].Payload), Is.EqualTo(new Take(2)));
+        }
+
+        [Test]
+        public void SlowSend_HoldsBackTheNextMessage()
+        {
+            Start();
+            Welcome();
+            var slow = new UniTaskCompletionSource();
+            _transport.Last.PendingSend = slow;
+
+            _client.SendIfConnected(MessageType.Take, new Take(1));
+            _client.SendIfConnected(MessageType.Done, new Done(2));
+            Seconds(5);
+            Assert.That(_transport.Last.Sent, Has.Count.EqualTo(2), "a WebSocket allows one send at a time");
+            _transport.Last.PendingSend = null;
+            slow.TrySetResult();
+
+            Assert.That(
+                _transport.Last.Sent.Select(sent => sent.Type),
+                Is.EqualTo(new[] { MessageType.Hello, MessageType.Take, MessageType.Done, MessageType.Ping }));
+        }
+
+        [Test]
+        public void ReceivedMessages_ArePublishedOnceTheClientCanAnswer()
+        {
+            var received = new List<MessageType>();
+            using var subscription = _client.Received.Subscribe(envelope =>
+            {
+                received.Add(envelope.Type);
+                _client.SendIfConnected(MessageType.QueueJoin, new QueueJoin());
+            });
+            Start();
+
+            Welcome();
+            _transport.Last.Receive(MessageType.MatchFound);
+
+            Assert.That(received, Is.EqualTo(new[] { MessageType.Welcome, MessageType.MatchFound }));
+            Assert.That(_transport.Last.Sent.Count(sent => sent.Type == MessageType.QueueJoin), Is.EqualTo(2));
         }
 
         [Test]

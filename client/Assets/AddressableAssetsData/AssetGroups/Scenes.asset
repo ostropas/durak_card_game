@@ -15,6 +15,12 @@ MonoBehaviour:
   m_GroupName: Scenes
   m_GUID: 5dcc39494932c479f9a4b728363932b6
   m_SerializeEntries:
+  - m_GUID: 2b932ccec9e7f4afe9ffe7fe46f71720
+    m_Address: Gameplay
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7d9c4391066524075a9ec01c1ad8ed8e
     m_Address: MainMenu
     m_ReadOnly: 0
