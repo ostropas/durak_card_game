@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\Durak.Bots\Durak.Bots.csproj" />
     <ProjectReference Include="..\Durak.Contracts\Durak.Contracts.csproj" />
+    <ProjectReference Include="..\Durak.Domain\Durak.Domain.csproj" />
   </ItemGroup>
 </Project>
