@@ -1090,6 +1090,9 @@ A schema migration must leave the previous revision working: after a deploy that
 **`client.yml`**:
 GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → APK (the Addressables content build runs as part of the player build) as an artifact and in **GitHub Releases** on a `v*` tag. Until that build runs in CI, a release carries an APK built locally from the tagged commit.
 
+**`ai-review.yml`**, on pull requests:
+`.github/scripts/ai-review.sh` sends the diff, without Unity's serialized assets, to the Gemini API together with the rules of `AGENTS.md` as they stand on the base branch. It keeps one comment per pull request and updates it on every push with which earlier problems were fixed. It is a second opinion from a model that did not write the code and it sees only the diff, so it does not block a merge unless the `AI_REVIEW_BLOCKING` variable is set. It needs the `GEMINI_API_KEY` secret.
+
 **Release management (even for an APK):**
 - SemVer, `CHANGELOG.md`, tags.
 - `ProtocolVersion` and `min_client_version`, with a demonstrable force-update scenario.
