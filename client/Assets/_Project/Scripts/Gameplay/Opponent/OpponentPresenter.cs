@@ -10,19 +10,21 @@ namespace Durak.Client.Gameplay.Opponent
     {
         private readonly OpponentView _view;
         private readonly IMatchModel _model;
+        private readonly MatchPlayback _playback;
         private readonly IScopeLifetime _lifetime;
 
-        public OpponentPresenter(OpponentView view, IMatchModel model, IScopeLifetime lifetime)
+        public OpponentPresenter(OpponentView view, IMatchModel model, MatchPlayback playback, IScopeLifetime lifetime)
         {
             _view = view;
             _model = model;
+            _playback = playback;
             _lifetime = lifetime;
         }
 
         public void Initialize() =>
-            _model.State
-                .CombineLatest(_model.OpponentStatus, static (state, status) => (state, status))
-                .Subscribe(_view, static (opponent, view) => Show(opponent.state, opponent.status, view))
+            _playback.Shown
+                .CombineLatest(_model.OpponentStatus, static (shown, status) => (shown?.State, status))
+                .Subscribe(_view, static (opponent, view) => Show(opponent.State, opponent.status, view))
                 .AddTo(_lifetime);
 
         private static void Show(MatchState state, SeatStatus status, OpponentView view)

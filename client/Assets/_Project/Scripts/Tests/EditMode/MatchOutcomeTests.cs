@@ -17,6 +17,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeResultView _result;
         private FakeSceneNavigation _navigation;
         private FakeTimeProvider _time;
+        private MatchPlayback _playback;
         private ScopeLifetime _lifetime;
 
         [SetUp]
@@ -28,12 +29,18 @@ namespace Durak.Client.Tests.EditMode
             _navigation = new FakeSceneNavigation();
             _time = new FakeTimeProvider();
             _lifetime = new ScopeLifetime();
-            new ActionBarPresenter(_bar, _match, _match, _navigation, _time, _lifetime).Initialize();
-            new ResultPresenter(_result, _match, _match, _navigation, _lifetime).Initialize();
+            _playback = new MatchPlayback(_match, _time, _lifetime);
+            _playback.Initialize();
+            new ActionBarPresenter(_bar, _playback, _match, _navigation, _time, _lifetime).Initialize();
+            new ResultPresenter(_result, _playback, _match, _navigation, _lifetime).Initialize();
         }
 
         [TearDown]
-        public void TearDown() => _lifetime.Dispose();
+        public void TearDown()
+        {
+            _lifetime.Dispose();
+            _playback.Dispose();
+        }
 
         [Test]
         public void ActionButton_PlaysTheActionTheServerOffers()
@@ -57,6 +64,22 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void ActionButton_WaitsUntilTheCardItAnswersIsOnTheTable()
+        {
+            _match.Value.Value = State(table: Table(SixOfClubs), defending: true, phase: MatchPhase.Taking);
+            Wait(1);
+            _match.Value.Value = State(events: Taken(1, 1), defending: true);
+            _match.Value.Value = State(table: Table(EightOfHearts), actions: new[] { Take() }, defending: true, events: Attacked(0, EightOfHearts));
+            Assert.That(_bar.Action, Is.Null);
+
+            _time.Advance(MatchFrames.Flight);
+            Assert.That(_bar.Action, Is.Null);
+            _time.Advance(MatchFrames.Flight);
+
+            Assert.That(_bar.Action, Is.EqualTo("Take"));
+        }
+
+        [Test]
         public void DoubleTap_OnDone_DoesNotTakeTheCardsOfTheNextAttack()
         {
             _match.Value.Value = State(actions: new[] { Done() }, table: Table(SixOfClubs));
@@ -68,7 +91,7 @@ namespace Durak.Client.Tests.EditMode
             _bar.Clicks.OnNext(Unit.Default);
             Assert.That(_match.Played, Is.EqualTo(new[] { Done() }));
 
-            _match.Value.Value = State(actions: new[] { Take() }, table: Table(EightOfHearts, SixOfClubs), defending: true);
+            _match.Value.Value = State(actions: new[] { Take() }, table: Table(EightOfHearts, SixOfClubs), defending: true, events: Attacked(0, SixOfClubs));
             Wait(0.01);
             _bar.Clicks.OnNext(Unit.Default);
 

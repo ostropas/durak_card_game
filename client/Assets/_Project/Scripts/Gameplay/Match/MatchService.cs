@@ -15,6 +15,7 @@ namespace Durak.Client.Gameplay.Match
     {
         private readonly ReactiveProperty<MatchState> _state = new();
         private readonly ReactiveProperty<SeatStatus> _opponentStatus = new();
+        private readonly Subject<Unit> _playRejected = new();
         private readonly IRealtimeClient _client;
         private readonly IConnectionStatusModel _connection;
         private readonly ISceneNavigation _navigation;
@@ -38,6 +39,7 @@ namespace Durak.Client.Gameplay.Match
 
         public ReadOnlyReactiveProperty<MatchState> State => _state;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => _opponentStatus;
+        public Observable<Unit> PlayRejected => _playRejected;
 
         public void Initialize()
         {
@@ -62,6 +64,7 @@ namespace Durak.Client.Gameplay.Match
 
             _state.Dispose();
             _opponentStatus.Dispose();
+            _playRejected.Dispose();
         }
 
         public void Join()
@@ -108,11 +111,11 @@ namespace Durak.Client.Gameplay.Match
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);
                     _opponentStatus.Value = snapshot.Statuses?[1 - snapshot.View.Seat] ?? SeatStatus.Connected;
-                    Show(snapshot.StateVersion, snapshot.View, snapshot.AvailableActions, snapshot.Clocks);
+                    Show(snapshot.StateVersion, Array.Empty<MatchEvent>(), snapshot.View, snapshot.AvailableActions, snapshot.Clocks);
                     break;
                 case MessageType.MatchUpdate:
                     var update = ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload);
-                    Show(update.StateVersion, update.View, update.AvailableActions, update.Clocks);
+                    Show(update.StateVersion, update.Events, update.View, update.AvailableActions, update.Clocks);
                     break;
                 case MessageType.SeatStatusChanged:
                     _opponentStatus.Value = ProtocolSerializer.Deserialize<SeatStatusChanged>(envelope.Payload).Status;
@@ -139,12 +142,17 @@ namespace Durak.Client.Gameplay.Match
             _navigation.OpenMainMenu();
         }
 
-        private void Show(int version, MatchView view, IReadOnlyList<MatchAction> availableActions, IReadOnlyList<SeatClock> clocks)
+        private void Show(
+            int version,
+            IReadOnlyList<MatchEvent> events,
+            MatchView view,
+            IReadOnlyList<MatchAction> availableActions,
+            IReadOnlyList<SeatClock> clocks)
         {
             if (_match != null)
             {
                 var isOpponentBot = _match.Seats[1 - view.Seat].IsBot;
-                _state.Value = new MatchState(version, view, availableActions, clocks?.FirstOrDefault(), isOpponentBot);
+                _state.Value = new MatchState(version, events, view, availableActions, clocks?.FirstOrDefault(), isOpponentBot);
             }
         }
 
@@ -153,6 +161,7 @@ namespace Durak.Client.Gameplay.Match
             if (reply.Outcome == CommandOutcome.Rejected)
             {
                 _logger.LogWarning(nameof(MatchService), $"The server rejected a command: {reply.Reason}");
+                _playRejected.OnNext(Unit.Default);
             }
         }
     }

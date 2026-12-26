@@ -5,6 +5,7 @@ using Durak.Client.Gameplay.Match;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using NUnit.Framework;
+using R3;
 using UnityEngine;
 using static Durak.Client.Tests.EditMode.Matches;
 
@@ -241,14 +242,18 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void RejectedCommand_IsLoggedWithItsReason()
+        public void RejectedCommand_IsReportedAndLoggedWithItsReason()
         {
+            var rejections = 0;
+            _service.PlayRejected.Subscribe(_ => rejections++).AddTo(_lifetime);
             _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Accepted, null));
             _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Stale, null));
             Assert.That(_log.Messages, Is.Empty);
+            Assert.That(rejections, Is.Zero);
 
             _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Rejected, RejectionReason.CardNotInHand));
 
+            Assert.That(rejections, Is.EqualTo(1));
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
             Assert.That(_log.Messages[0], Does.Contain(nameof(RejectionReason.CardNotInHand)));
         }

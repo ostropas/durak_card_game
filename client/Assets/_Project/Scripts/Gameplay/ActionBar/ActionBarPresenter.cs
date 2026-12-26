@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Match;
@@ -15,7 +16,7 @@ namespace Durak.Client.Gameplay.ActionBar
         private static readonly TimeSpan DoubleTapGuard = TimeSpan.FromSeconds(0.4);
 
         private readonly IActionBarView _view;
-        private readonly IMatchModel _model;
+        private readonly MatchPlayback _playback;
         private readonly IMatchService _match;
         private readonly ISceneNavigation _navigation;
         private readonly TimeProvider _time;
@@ -25,14 +26,14 @@ namespace Durak.Client.Gameplay.ActionBar
 
         public ActionBarPresenter(
             IActionBarView view,
-            IMatchModel model,
+            MatchPlayback playback,
             IMatchService match,
             ISceneNavigation navigation,
             TimeProvider time,
             IScopeLifetime lifetime)
         {
             _view = view;
-            _model = model;
+            _playback = playback;
             _match = match;
             _navigation = navigation;
             _time = time;
@@ -41,8 +42,9 @@ namespace Durak.Client.Gameplay.ActionBar
 
         public void Initialize()
         {
-            _model.State
-                .Subscribe(this, static (state, presenter) => presenter.Show(state))
+            _playback.Shown
+                .CombineLatest(_playback.ActionsOnceShown, static (shown, actions) => (shown?.State, actions))
+                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions))
                 .AddTo(_lifetime);
 
             _view.ActionClicked
@@ -57,23 +59,22 @@ namespace Durak.Client.Gameplay.ActionBar
                 return;
             }
 
-            var state = _model.State.CurrentValue;
-            if (state == null)
+            if (_playback.Shown.CurrentValue == null)
             {
                 _navigation.OpenMainMenu();
                 return;
             }
 
-            if (EndOfBout(state) is { } action)
+            if (EndOfBout(_playback.ActionsOnceShown.CurrentValue) is { } action)
             {
                 _match.Play(action);
             }
         }
 
-        private void Show(MatchState state)
+        private void Show(MatchState state, IReadOnlyList<MatchAction> actions)
         {
             _view.ShowStatus(MatchText.Status(state));
-            var label = ButtonLabel(state);
+            var label = ButtonLabel(state, actions);
             if (label != _shown)
             {
                 _shown = label;
@@ -89,14 +90,14 @@ namespace Durak.Client.Gameplay.ActionBar
             _view.ShowAction(label);
         }
 
-        private static string ButtonLabel(MatchState state)
+        private static string ButtonLabel(MatchState state, IReadOnlyList<MatchAction> actions)
         {
             if (state == null)
             {
                 return "Cancel";
             }
 
-            return EndOfBout(state)?.Kind switch
+            return EndOfBout(actions)?.Kind switch
             {
                 null => null,
                 MatchActionKind.Take => "Take",
@@ -105,7 +106,7 @@ namespace Durak.Client.Gameplay.ActionBar
         }
 
         // The server never offers both: only the defender takes, and only an attacker is done.
-        private static MatchAction EndOfBout(MatchState state) =>
-            state.AvailableActions.FirstOrDefault(static action => action.Kind is MatchActionKind.Take or MatchActionKind.Done);
+        private static MatchAction EndOfBout(IReadOnlyList<MatchAction> actions) =>
+            actions.FirstOrDefault(static action => action.Kind is MatchActionKind.Take or MatchActionKind.Done);
     }
 }

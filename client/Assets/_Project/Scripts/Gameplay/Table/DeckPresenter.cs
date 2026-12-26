@@ -8,19 +8,19 @@ namespace Durak.Client.Gameplay.Table
     public sealed class DeckPresenter : IInitializable
     {
         private readonly DeckView _view;
-        private readonly IMatchModel _model;
+        private readonly MatchPlayback _playback;
         private readonly IScopeLifetime _lifetime;
 
-        public DeckPresenter(DeckView view, IMatchModel model, IScopeLifetime lifetime)
+        public DeckPresenter(DeckView view, MatchPlayback playback, IScopeLifetime lifetime)
         {
             _view = view;
-            _model = model;
+            _playback = playback;
             _lifetime = lifetime;
         }
 
         public void Initialize() =>
-            _model.State
-                .Subscribe(_view, static (state, view) => Show(state, view))
+            _playback.Shown
+                .Subscribe(_view, static (shown, view) => Show(shown?.State, view))
                 .AddTo(_lifetime);
 
         private static void Show(MatchState state, DeckView view)
