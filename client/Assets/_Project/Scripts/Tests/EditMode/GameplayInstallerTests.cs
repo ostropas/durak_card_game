@@ -62,6 +62,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IBackButton>(new FakeBackButton());
             builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());
             builder.RegisterInstance<IAudioService>(new FakeAudio());
+            builder.RegisterInstance<ISoundBank>(new FakeSoundBank());
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
             builder.RegisterInstance<FrameProvider>(new FakeFrameProvider());
             builder.RegisterInstance(new ManualMotionDispatcher().Scheduler);
@@ -90,6 +91,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ResultPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ConnectionOverlayPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<MatchMenuOpener>());
+            Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<MatchSounds>());
             Assert.That(container.Resolve<IMatchModel>(), Is.SameAs(entryPoints.OfType<MatchService>().Single()));
             Assert.That(container.Resolve<IMatchService>(), Is.SameAs(container.Resolve<IMatchModel>()));
             Assert.That(container.Resolve<CardPlay>(), Is.SameAs(entryPoints.OfType<CardPlay>().Single()));

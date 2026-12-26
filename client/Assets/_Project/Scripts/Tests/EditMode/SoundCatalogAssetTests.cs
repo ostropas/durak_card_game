@@ -73,9 +73,9 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void UiClips_PreloadTheirAudioData()
+        public void EveryClip_PreloadsItsAudioData()
         {
-            foreach (var variant in Catalog.Sounds.Where(entry => entry.Group == SoundGroup.Ui).SelectMany(entry => entry.Variants))
+            foreach (var variant in Catalog.Sounds.SelectMany(entry => entry.Variants))
             {
                 var path = AssetDatabase.GUIDToAssetPath(variant.Clip.AssetGUID);
                 Assert.That(((AudioImporter)AssetImporter.GetAtPath(path)).GetOverrideSampleSettings("Android").preloadAudioData, Is.True, path);

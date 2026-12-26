@@ -15,6 +15,9 @@ namespace Durak.Client.Infrastructure.Audio
     {
         public const float InterruptFadeSeconds = 0.15f;
         public const float ClockPollSeconds = 0.1f;
+        public const float DuckedLevel = 0.25f;
+        public const float DuckSeconds = 0.1f;
+        public const float DuckReleaseSeconds = 0.6f;
 
         private readonly ISettingsModel _settings;
         private readonly IAudioClipLoader _loader;
@@ -26,6 +29,9 @@ namespace Durak.Client.Infrastructure.Audio
         private readonly MusicChannel _second;
         private PlaylistContent _current;
         private CancellationTokenSource _playing;
+        private MotionHandle _duck;
+        private float _duckLevel = 1f;
+        private float _duckedUntil;
 
         public MusicPlayer(
             ISettingsModel settings,
@@ -50,7 +56,7 @@ namespace Durak.Client.Infrastructure.Audio
 
         public void Initialize() =>
             _settings.MusicVolume
-                .Subscribe(this, static (volume, player) => player.SetVolume(volume))
+                .Subscribe(this, static (_, player) => player.ApplyVolume())
                 .AddTo(_lifetime);
 
         public void Play(MusicPlaylist playlist)
@@ -67,8 +73,19 @@ namespace Durak.Client.Infrastructure.Audio
             LogFailure(PlayAsync(content, _playing.Token)).Forget();
         }
 
+        public void DuckFor(float seconds)
+        {
+            _duck.TryCancel();
+            _duckedUntil = seconds;
+            var total = seconds + DuckReleaseSeconds;
+            _duck = LMotion.Create(0f, total, total)
+                .WithScheduler(_motion)
+                .Bind(this, static (elapsed, player) => player.SetDuckLevel(elapsed));
+        }
+
         public void Dispose()
         {
+            _duck.TryCancel();
             StopPlaying();
             _first.Stop();
             _second.Stop();
@@ -200,8 +217,17 @@ namespace Durak.Client.Infrastructure.Audio
 
         private MusicChannel Quieter() => _first.Fade <= _second.Fade ? _first : _second;
 
-        private void SetVolume(float volume)
+        private void SetDuckLevel(float elapsed)
         {
+            _duckLevel = elapsed < _duckedUntil
+                ? Mathf.Lerp(1f, DuckedLevel, elapsed / DuckSeconds)
+                : Mathf.Lerp(DuckedLevel, 1f, (elapsed - _duckedUntil) / DuckReleaseSeconds);
+            ApplyVolume();
+        }
+
+        private void ApplyVolume()
+        {
+            var volume = _settings.MusicVolume.CurrentValue * _duckLevel;
             _first.SetVolume(volume);
             _second.SetVolume(volume);
         }

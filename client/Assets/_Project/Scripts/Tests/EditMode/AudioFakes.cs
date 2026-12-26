@@ -16,6 +16,15 @@ namespace Durak.Client.Tests.EditMode
         public double Now { get; set; }
     }
 
+    internal sealed class FakeMusicPlayer : IMusicPlayer
+    {
+        public readonly List<MusicPlaylist> Played = new();
+        public readonly List<float> Ducks = new();
+
+        public void Play(MusicPlaylist playlist) => Played.Add(playlist);
+        public void DuckFor(float seconds) => Ducks.Add(seconds);
+    }
+
     internal sealed class FakeClipLoader : IAudioClipLoader
     {
         private readonly Dictionary<string, AudioClip> _clips = new();

@@ -34,6 +34,7 @@ namespace Durak.Client.Gameplay
             builder.RegisterEntryPoint<MatchService>();
             builder.RegisterEntryPoint<MatchPlayback>().AsSelf();
             builder.RegisterEntryPoint<CardPlay>().AsSelf();
+            builder.RegisterEntryPoint<MatchSounds>();
 
             builder.RegisterWindowService(windows);
             builder.RegisterWindow<MatchMenuView, MatchMenuView, MatchMenuPresenter>(MatchMenuPresenter.Address);

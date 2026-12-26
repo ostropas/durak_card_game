@@ -18,6 +18,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeSettings _settings;
         private FakeClipLoader _loader;
         private FakeAudioClock _clock;
+        private FakeMusicPlayer _music;
         private FakeRandom _random;
         private ScopeLifetime _lifetime;
         private RecordingLogHandler _log;
@@ -31,6 +32,7 @@ namespace Durak.Client.Tests.EditMode
             _settings = new FakeSettings();
             _loader = new FakeClipLoader();
             _clock = new FakeAudioClock { Now = 100d };
+            _music = new FakeMusicPlayer();
             _random = new FakeRandom();
             _lifetime = new ScopeLifetime();
             _log = new RecordingLogHandler();
@@ -40,7 +42,8 @@ namespace Durak.Client.Tests.EditMode
                     new SoundVariant(_loader.Add("click_a", 0.1f), 0.5f, 1.2f),
                     new SoundVariant(_loader.Add("click_b", 0.1f), 0.8f, 0.9f)),
                 new SoundEntry(SoundId.WindowOpen, SoundGroup.Ui, 0f, new SoundVariant(_loader.Add("open", 0.5f))),
-                new SoundEntry(SoundId.Tab, SoundGroup.Gameplay, 0f, new SoundVariant(_loader.Add("deal", 0.2f))));
+                new SoundEntry(SoundId.Tab, SoundGroup.Gameplay, 0f, new SoundVariant(_loader.Add("deal", 0.2f))),
+                new SoundEntry(SoundId.MatchWon, SoundGroup.Gameplay, 0f, true, new SoundVariant(_loader.Add("win", 1.5f), 1f, 0.5f)));
             _audio = Create(_catalog);
             _audio.Initialize();
         }
@@ -110,6 +113,29 @@ namespace Durak.Client.Tests.EditMode
             _audio.Play(SoundId.Click);
 
             Assert.That(Voices().Count(source => source.clip), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SoundThatDucksTheMusic_DucksItForAsLongAsItPlays()
+        {
+            Load(SoundGroup.Gameplay);
+
+            _audio.Play(SoundId.Tab);
+            Assert.That(_music.Ducks, Is.Empty);
+
+            _audio.Play(SoundId.MatchWon);
+            Assert.That(_music.Ducks, Is.EqualTo(new[] { 3f }).Within(0.001f));
+        }
+
+        [Test]
+        public void MutedEffects_LeaveTheMusicAlone()
+        {
+            Load(SoundGroup.Gameplay);
+            _settings.Effects.Value = 0f;
+
+            _audio.Play(SoundId.MatchWon);
+
+            Assert.That(_music.Ducks, Is.Empty);
         }
 
         [Test]
@@ -198,7 +224,7 @@ namespace Durak.Client.Tests.EditMode
 
             _audio.Dispose();
 
-            Assert.That(_loader.Released, Is.EquivalentTo(new[] { "click_a", "click_b", "open", "deal" }));
+            Assert.That(_loader.Released, Is.EquivalentTo(new[] { "click_a", "click_b", "open", "deal", "win" }));
         }
 
         [Test]
@@ -300,7 +326,7 @@ namespace Durak.Client.Tests.EditMode
         }
 
         private AudioService Create(SoundCatalog catalog) =>
-            new(catalog, _loader, _clock, _random, _settings, _lifetime, new Logger(_log), _parent.transform);
+            new(catalog, _loader, _clock, _random, _settings, _music, _lifetime, new Logger(_log), _parent.transform);
 
         private IDisposable Load(SoundGroup group) => _audio.LoadAsync(group, CancellationToken.None).GetAwaiter().GetResult();
 
