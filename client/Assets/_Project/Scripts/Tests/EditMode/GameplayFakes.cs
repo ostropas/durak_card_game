@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using Durak.Client.Gameplay.ActionBar;
 using Durak.Client.Gameplay.Hand;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Table;
 using Durak.Client.Gameplay.TurnTimer;
+using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using R3;
@@ -113,6 +116,24 @@ namespace Durak.Client.Tests.EditMode
         public void Hide() => Shown = null;
     }
 
+    internal sealed class FakeSoundBank : ISoundBank
+    {
+        private readonly UniTaskCompletionSource _load = new();
+
+        public SoundGroup? Loaded { get; private set; }
+
+        public async UniTask<IDisposable> LoadAsync(SoundGroup group, CancellationToken cancellation)
+        {
+            await _load.Task.AttachExternalCancellation(cancellation);
+            Loaded = group;
+            return Disposable.Create(this, static bank => bank.Loaded = null);
+        }
+
+        public void Complete() => _load.TrySetResult();
+
+        public void Fail(string reason) => _load.TrySetException(new InvalidOperationException(reason));
+    }
+
     internal static class Matches
     {
         public static Card SixOfClubs => new(Rank.Six, Suit.Clubs);
@@ -134,22 +155,24 @@ namespace Durak.Client.Tests.EditMode
             int version = 7,
             SeatClock clock = null,
             bool againstBot = false,
+            int deck = 12,
             params MatchEvent[] events) =>
-            new(version, events, View(hand, table, defending, phase, loser), actions ?? Array.Empty<MatchAction>(), clock, againstBot);
+            new(version, events, View(hand, table, defending, phase, loser, deck), actions ?? Array.Empty<MatchAction>(), clock, againstBot);
 
         public static MatchView View(
             Card[] hand = null,
             TableSlot[] table = null,
             bool defending = false,
             MatchPhase phase = MatchPhase.Attack,
-            int? loser = null) =>
+            int? loser = null,
+            int deck = 12) =>
             new(
                 1,
                 hand ?? Array.Empty<Card>(),
                 new[] { 5, hand?.Length ?? 0 },
                 table ?? Array.Empty<TableSlot>(),
                 new Card(Rank.Nine, Suit.Diamonds),
-                12,
+                deck,
                 4,
                 defending ? 0 : 1,
                 defending ? 1 : 0,

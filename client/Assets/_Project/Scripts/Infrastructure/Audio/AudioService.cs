@@ -23,6 +23,7 @@ namespace Durak.Client.Infrastructure.Audio
         private readonly IAudioClock _clock;
         private readonly IRandom _random;
         private readonly ISettingsModel _settings;
+        private readonly IMusicPlayer _music;
         private readonly IScopeLifetime _lifetime;
         private readonly ILogger _logger;
         private readonly Voice[] _voices = new Voice[VoiceCount];
@@ -34,6 +35,7 @@ namespace Durak.Client.Infrastructure.Audio
             IAudioClock clock,
             IRandom random,
             ISettingsModel settings,
+            IMusicPlayer music,
             IScopeLifetime lifetime,
             ILogger logger,
             Transform parent)
@@ -43,6 +45,7 @@ namespace Durak.Client.Infrastructure.Audio
             _clock = clock;
             _random = random;
             _settings = settings;
+            _music = music;
             _lifetime = lifetime;
             _logger = logger;
 
@@ -152,8 +155,14 @@ namespace Durak.Client.Infrastructure.Audio
             loaded.LastPlayed = now;
             var index = _random.Next(loaded.Clips.Count);
             var variant = loaded.Entry.Variants[index];
-            _voices[_nextVoice].Play(loaded.Clips[index].Clip, variant.Volume, variant.Pitch);
+            var clip = loaded.Clips[index].Clip;
+            _voices[_nextVoice].Play(clip, variant.Volume, variant.Pitch);
             _nextVoice = (_nextVoice + 1) % _voices.Length;
+
+            if (loaded.Entry.DucksMusic && _settings.EffectsVolume.CurrentValue > 0f)
+            {
+                _music.DuckFor(clip.length / variant.Pitch);
+            }
         }
 
         public void Dispose()

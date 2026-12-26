@@ -16,6 +16,7 @@ MonoBehaviour:
   - _id: 1
     _group: 0
     _minIntervalSeconds: 0.05
+    _ducksMusic: 0
     _variants:
     - _clip:
         m_AssetGUID: 07ce1cd4d120f44f6b3df22a2d700bf8
@@ -28,6 +29,7 @@ MonoBehaviour:
   - _id: 2
     _group: 0
     _minIntervalSeconds: 0.05
+    _ducksMusic: 0
     _variants:
     - _clip:
         m_AssetGUID: 52005b13ffbc54b93a32b49784fc1a2a
@@ -40,6 +42,7 @@ MonoBehaviour:
   - _id: 3
     _group: 0
     _minIntervalSeconds: 0.05
+    _ducksMusic: 0
     _variants:
     - _clip:
         m_AssetGUID: 44efa9834419d4f00a60a66ca8000000
@@ -52,6 +55,7 @@ MonoBehaviour:
   - _id: 4
     _group: 0
     _minIntervalSeconds: 0
+    _ducksMusic: 0
     _variants:
     - _clip:
         m_AssetGUID: 4e807d368618f42fc9ddd0095ce8d8c1
@@ -64,6 +68,7 @@ MonoBehaviour:
   - _id: 5
     _group: 0
     _minIntervalSeconds: 0
+    _ducksMusic: 0
     _variants:
     - _clip:
         m_AssetGUID: f9ca3773d87aa4591b4025ca24e5705f
@@ -72,4 +77,148 @@ MonoBehaviour:
         m_SubObjectGUID: 
         m_EditorAssetChanged: 0
       _volume: 1
+      _pitch: 1
+  - _id: 6
+    _group: 1
+    _minIntervalSeconds: 0
+    _ducksMusic: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: 125a6fb23b6854e62b1d785547c19f15
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.7
+      _pitch: 1
+  - _id: 7
+    _group: 1
+    _minIntervalSeconds: 0.05
+    _ducksMusic: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: 7257dbb1b6715415b9b1cd1b83716020
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.8
+      _pitch: 1
+    - _clip:
+        m_AssetGUID: 0d76ef506c5b047f29da4b254bd95bdd
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.8
+      _pitch: 1
+    - _clip:
+        m_AssetGUID: 80ad270c860014da98517f0851264509
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.8
+      _pitch: 1
+  - _id: 8
+    _group: 1
+    _minIntervalSeconds: 0
+    _ducksMusic: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: ee332e1dbb6484acc92c2b3458150fa1
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.7
+      _pitch: 1
+    - _clip:
+        m_AssetGUID: bd7e1a207125f4da5822c138e675bf48
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.7
+      _pitch: 1
+  - _id: 9
+    _group: 1
+    _minIntervalSeconds: 0
+    _ducksMusic: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: af4d2bf4aed3343edbdbfb683d053ac3
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.7
+      _pitch: 1
+  - _id: 10
+    _group: 1
+    _minIntervalSeconds: 0
+    _ducksMusic: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: 91701ee0841d34c38b9b1c534c9be615
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.6
+      _pitch: 1
+    - _clip:
+        m_AssetGUID: d5e60cb737adf4d3796376cd0f29e544
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.6
+      _pitch: 1
+    - _clip:
+        m_AssetGUID: e36a04c2c40914046a4c5b2b48a28295
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.6
+      _pitch: 1
+  - _id: 11
+    _group: 1
+    _minIntervalSeconds: 0
+    _ducksMusic: 0
+    _variants:
+    - _clip:
+        m_AssetGUID: e0411e9ff96e94e588b6efe736e7898b
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.3
+      _pitch: 1
+  - _id: 12
+    _group: 1
+    _minIntervalSeconds: 0
+    _ducksMusic: 1
+    _variants:
+    - _clip:
+        m_AssetGUID: 2943759d4df154b4e805dee338cfa390
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.7
+      _pitch: 1
+  - _id: 13
+    _group: 1
+    _minIntervalSeconds: 0
+    _ducksMusic: 1
+    _variants:
+    - _clip:
+        m_AssetGUID: 4d617a3e36400429fbf4b3015ff3ee4e
+        m_SubObjectName: 
+        m_SubObjectType: 
+        m_SubObjectGUID: 
+        m_EditorAssetChanged: 0
+      _volume: 0.7
       _pitch: 1

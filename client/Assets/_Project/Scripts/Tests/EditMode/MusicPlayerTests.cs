@@ -350,6 +350,39 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Duck_QuietensTheMusicForTheGivenTimeThenBringsItBack()
+        {
+            _player.Play(Playlist(_loader.Add("menu", 10f)));
+            Advance(Crossfade * 2f);
+            var source = Playing("menu");
+
+            _player.DuckFor(1f);
+            Advance(0.5f);
+            Assert.That(source.volume, Is.EqualTo(Volume * 0.25f).Within(0.001f));
+
+            _settings.Music.Value = 0.8f;
+            Assert.That(source.volume, Is.EqualTo(0.8f * 0.25f).Within(0.001f));
+
+            Advance(0.45f);
+            Assert.That(source.volume, Is.EqualTo(0.8f * 0.25f).Within(0.001f));
+
+            Advance(1f);
+            Assert.That(source.volume, Is.EqualTo(0.8f).Within(0.001f));
+        }
+
+        [Test]
+        public void TrackThatStartsWhileDucked_IsQuietToo()
+        {
+            _player.DuckFor(5f);
+            Advance(0.5f);
+
+            _player.Play(Playlist(_loader.Add("menu", 10f)));
+            Advance(Crossfade * 2f);
+
+            Assert.That(Playing("menu").volume, Is.EqualTo(Volume * 0.25f).Within(0.001f));
+        }
+
+        [Test]
         public void SceneMusic_PlaysTheScenePlaylistWhenTheScopeIsBuilt()
         {
             var player = new FakeMusicPlayer();
@@ -390,13 +423,6 @@ namespace Durak.Client.Tests.EditMode
 
                 _motion.Update(delta);
             }
-        }
-
-        private sealed class FakeMusicPlayer : IMusicPlayer
-        {
-            public readonly List<MusicPlaylist> Played = new();
-
-            public void Play(MusicPlaylist playlist) => Played.Add(playlist);
         }
     }
 }

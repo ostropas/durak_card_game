@@ -1,0 +1,4 @@
+Sfx_MatchWon.wav, Sfx_MatchLost.wav, Sfx_YourTurn.wav
+Synthesized for this project.
+
+The clips in Kenney/ have their own licence (CC0) next to them.
