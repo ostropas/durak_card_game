@@ -43,12 +43,17 @@ write_diff() { # from to limit out
   fi
 }
 
+changed_files() { git -c core.quotePath=false diff --no-renames --name-status "$@" | LC_ALL=C sort; }
+
 MERGE_BASE=$(git merge-base "origin/${BASE_REF}" "$HEAD_SHA")
 FULL_TRUNCATED=$(write_diff "$MERGE_BASE" "$HEAD_SHA" "$MAX_DIFF_BYTES" "$WORK_DIR/full.diff")
 if [ ! -s "$WORK_DIR/full.diff" ]; then
   echo "The pull request has no reviewable changes, skipping AI review."
   exit 0
 fi
+changed_files "$MERGE_BASE" "$HEAD_SHA" > "$WORK_DIR/all-files.txt"
+changed_files "$MERGE_BASE" "$HEAD_SHA" "${DIFF_EXCLUDES[@]}" > "$WORK_DIR/diff-files.txt"
+LC_ALL=C comm -23 "$WORK_DIR/all-files.txt" "$WORK_DIR/diff-files.txt" > "$WORK_DIR/left-out-files.txt"
 
 gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate > "$WORK_DIR/comments.json"
 jq -s --arg marker "$MARKER" --arg bot "$BOT_LOGIN" \
@@ -99,7 +104,11 @@ git show "origin/${BASE_REF}:AGENTS.md" | sed '/^## Project Reference/,$d' >> "$
 cat >> "$WORK_DIR/instructions.txt" <<'EOF'
 
 Report only real problems introduced or touched by this pull request. You see the diff, not the whole files:
-do not report a problem whose proof needs code you cannot see. Look in particular at:
+do not report a problem whose proof needs code you cannot see. The diff leaves out Unity assets, .meta files,
+project settings and generated files. Those this pull request changes are listed by name under "Changed files
+left out of the diff". A file listed there as A or M is in the repository after the merge: never report it as
+missing, and close an earlier problem that says it is. A file listed as D is gone after the merge, so a deleted
+.meta whose asset or script stays is a real problem. Look in particular at:
 - Server authority: a client value trusted beyond its intent, a command applied without validation,
   another player's cards reachable in a message to a player
 - Match loop: a blocking call or long CPU work inside the loop, match state touched from outside it,
@@ -134,6 +143,7 @@ jq -n \
   --rawfile instructions "$WORK_DIR/instructions.txt" \
   --rawfile full "$WORK_DIR/full.diff" \
   --rawfile incremental "$WORK_DIR/incremental.diff" \
+  --rawfile left_out "$WORK_DIR/left-out-files.txt" \
   --arg full_note "$([ "$FULL_TRUNCATED" = true ] && echo 'The diff was truncated; do not report problems in code you cannot see.' || echo '')" \
   --arg inc_note "$INCREMENTAL_NOTE" \
   --argjson previous "$(jq '.issues' <<<"$PREV_STATE")" \
@@ -143,6 +153,8 @@ jq -n \
       + "\n\n## Previous review\n" + $inc_note + "\n"
       + (if ($previous | length) > 0 then "Open problems from the previous review:\n```json\n" + ($previous | tojson) + "\n```\n" else "" end)
       + (if $incremental != "" then "\n## Changes since the previous review\n```diff\n" + $incremental + "\n```\n" else "" end)
+      + "\n## Changed files left out of the diff\n"
+      + (if $left_out != "" then "Git status (A added, M modified, D deleted) and path:\n```\n" + $left_out + "```\n" else "None.\n" end)
       + "\n## Full pull request diff\n" + $full_note + "\n```diff\n" + $full + "\n```"
     ) }] }],
     generationConfig: {
