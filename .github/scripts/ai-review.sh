@@ -106,8 +106,9 @@ cat >> "$WORK_DIR/instructions.txt" <<'EOF'
 Report only real problems introduced or touched by this pull request. You see the diff, not the whole files:
 do not report a problem whose proof needs code you cannot see. The diff leaves out Unity assets, .meta files,
 project settings and generated files. Those this pull request changes are listed by name under "Changed files
-left out of the diff": a file on that list is part of the pull request, so never report it as missing, and close
-an earlier problem that says it is. Look in particular at:
+left out of the diff". A file listed there as A or M is in the repository after the merge: never report it as
+missing, and close an earlier problem that says it is. A file listed as D is gone after the merge, so a deleted
+.meta whose asset or script stays is a real problem. Look in particular at:
 - Server authority: a client value trusted beyond its intent, a command applied without validation,
   another player's cards reachable in a message to a player
 - Match loop: a blocking call or long CPU work inside the loop, match state touched from outside it,
