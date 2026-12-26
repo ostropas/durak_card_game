@@ -80,6 +80,20 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Status_AsksForAMoveOnlyOnceItIsOffered()
+        {
+            _match.Value.Value = State(table: Table(SixOfClubs));
+            Wait(1);
+            _match.Value.Value = State(table: Table(SixOfClubs, EightOfHearts), actions: new[] { Done() }, events: Attacked(1, EightOfHearts));
+            _match.Value.Value = State(table: Table(SixOfClubs, EightOfHearts, NineOfSpades), actions: new[] { Done() }, events: Attacked(1, NineOfSpades));
+            Assert.That(_bar.Status, Is.EqualTo("Opponent is defending"));
+
+            _time.Advance(MatchFrames.Flight);
+
+            Assert.That(_bar.Status, Is.EqualTo("Throw in or finish"));
+        }
+
+        [Test]
         public void DoubleTap_OnDone_DoesNotTakeTheCardsOfTheNextAttack()
         {
             _match.Value.Value = State(actions: new[] { Done() }, table: Table(SixOfClubs));

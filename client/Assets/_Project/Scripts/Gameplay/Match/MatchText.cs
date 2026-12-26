@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Durak.Contracts;
 
@@ -14,7 +15,7 @@ namespace Durak.Client.Gameplay.Match
             _ => Opponent(state)
         };
 
-        public static string Status(MatchState state)
+        public static string Status(MatchState state, IReadOnlyList<MatchAction> actions)
         {
             if (state == null)
             {
@@ -26,25 +27,25 @@ namespace Durak.Client.Gameplay.Match
                 return "";
             }
 
-            return state.IsDefending ? Defending(state) : Attacking(state);
+            return state.IsDefending ? Defending(state, actions) : Attacking(state, actions);
         }
 
-        private static string Defending(MatchState state)
+        private static string Defending(MatchState state, IReadOnlyList<MatchAction> actions)
         {
             if (state.View.Phase == MatchPhase.Taking)
             {
                 return "You take the cards";
             }
 
-            return state.AvailableActions.Count == 0
+            return actions.Count == 0
                 ? $"{Opponent(state)} is attacking"
                 : state.View.Table.Count(slot => slot.Defense == null) == 1 ? "Beat the card or take" : "Beat the cards or take";
         }
 
-        private static string Attacking(MatchState state)
+        private static string Attacking(MatchState state, IReadOnlyList<MatchAction> actions)
         {
             var taking = state.View.Phase == MatchPhase.Taking;
-            if (state.AvailableActions.Count == 0)
+            if (actions.Count == 0)
             {
                 return taking ? $"{Opponent(state)} takes the cards" : $"{Opponent(state)} is defending";
             }

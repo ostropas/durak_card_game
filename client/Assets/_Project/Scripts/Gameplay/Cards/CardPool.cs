@@ -93,11 +93,13 @@ namespace Durak.Client.Gameplay.Cards
             {
                 _inPlay.Remove(card, out var view);
                 var exit = _layouts[view.Area].To;
-                if (exit)
+                if (!exit)
                 {
-                    view.MoveTo(PointOf(exit, Vector2.zero), view.Width, FlightSeconds, _scheduler);
+                    Return(view);
+                    continue;
                 }
 
+                view.MoveTo(PointOf(exit, Vector2.zero), view.Width, FlightSeconds, _scheduler);
                 _leaving.Add(view);
             }
         }
@@ -112,10 +114,15 @@ namespace Durak.Client.Gameplay.Cards
                     continue;
                 }
 
-                view.gameObject.SetActive(false);
-                _free.Push(view);
+                Return(view);
                 _leaving.RemoveAt(i);
             }
+        }
+
+        private void Return(CardView view)
+        {
+            view.gameObject.SetActive(false);
+            _free.Push(view);
         }
 
         private CardView Rent()

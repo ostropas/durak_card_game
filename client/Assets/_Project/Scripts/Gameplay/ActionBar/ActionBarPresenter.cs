@@ -73,7 +73,7 @@ namespace Durak.Client.Gameplay.ActionBar
 
         private void Show(MatchState state, IReadOnlyList<MatchAction> actions)
         {
-            _view.ShowStatus(MatchText.Status(state));
+            _view.ShowStatus(MatchText.Status(state, actions));
             var label = ButtonLabel(state, actions);
             if (label != _shown)
             {

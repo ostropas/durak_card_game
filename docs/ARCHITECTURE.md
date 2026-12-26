@@ -540,6 +540,7 @@ public interface IMatchModel
 public sealed class HandPresenter : IInitializable
 {
     private readonly IHandView _view;
+    private readonly IMatchModel _model;
     private readonly MatchPlayback _playback;
     private readonly CardPlay _play;
     private readonly IScopeLifetime _lifetime;
@@ -549,8 +550,9 @@ public sealed class HandPresenter : IInitializable
     public void Initialize()
     {
         _playback.Shown
-            .CombineLatest(_play.Selected, static (shown, selected) => Arrange(shown, selected))
-            .Subscribe(_view, static (cards, view) => view.Show(cards))
+            .CombineLatest(_model.State, _playback.ActionsOnceShown, _play.Selected, static (shown, latest, actions, selected) =>
+                (Cards: Arrange(shown, latest, actions, selected), shown?.Motion))
+            .Subscribe(_view, static (hand, view) => view.Show(hand.Cards, hand.Motion ?? MatchMotion.Appear))
             .AddTo(_lifetime);
 
         _view.CardTapped
