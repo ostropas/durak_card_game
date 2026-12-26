@@ -21,7 +21,9 @@ namespace Durak.Client.Gameplay.Match
         private readonly ISceneNavigation _navigation;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
+        private readonly Dictionary<uint, MatchAction> _unansweredCardPlays = new();
         private MatchFound _match;
+        private uint _lastRequestId;
 
         public MatchService(
             IRealtimeClient client,
@@ -76,20 +78,31 @@ namespace Durak.Client.Gameplay.Match
 
         public void Play(MatchAction action)
         {
+            var requestId = ++_lastRequestId;
+            if (action.Card != null)
+            {
+                _unansweredCardPlays.Add(requestId, action);
+            }
+
+            Send(action, requestId);
+        }
+
+        private void Send(MatchAction action, uint requestId)
+        {
             var version = _state.Value.Version;
             switch (action.Kind)
             {
                 case MatchActionKind.Attack:
-                    _client.SendIfConnected(MessageType.Attack, new Attack(version, action.Card));
+                    _client.SendIfConnected(MessageType.Attack, new Attack(version, action.Card), requestId);
                     break;
                 case MatchActionKind.Defend:
-                    _client.SendIfConnected(MessageType.Defend, new Defend(version, action.AttackCard, action.Card));
+                    _client.SendIfConnected(MessageType.Defend, new Defend(version, action.AttackCard, action.Card), requestId);
                     break;
                 case MatchActionKind.Take:
-                    _client.SendIfConnected(MessageType.Take, new Take(version));
+                    _client.SendIfConnected(MessageType.Take, new Take(version), requestId);
                     break;
                 case MatchActionKind.Done:
-                    _client.SendIfConnected(MessageType.Done, new Done(version));
+                    _client.SendIfConnected(MessageType.Done, new Done(version), requestId);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null);
@@ -107,6 +120,7 @@ namespace Durak.Client.Gameplay.Match
                     break;
                 case MessageType.MatchFound:
                     _match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
+                    _unansweredCardPlays.Clear();
                     break;
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);
@@ -115,13 +129,20 @@ namespace Durak.Client.Gameplay.Match
                     break;
                 case MessageType.MatchUpdate:
                     var update = ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload);
+                    if (update.Events.Any(static played => played.Kind is MatchEventKind.TrickBeaten or MatchEventKind.CardsTaken))
+                    {
+                        _unansweredCardPlays.Clear();
+                    }
+
                     Show(update.StateVersion, update.Events, update.View, update.AvailableActions, update.Clocks);
                     break;
                 case MessageType.SeatStatusChanged:
                     _opponentStatus.Value = ProtocolSerializer.Deserialize<SeatStatusChanged>(envelope.Payload).Status;
                     break;
                 case MessageType.CommandReply:
-                    Report(ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload));
+                    var reply = ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload);
+                    ResendIfStale(envelope.RequestId, reply);
+                    Report(reply);
                     break;
             }
         }
@@ -153,6 +174,17 @@ namespace Durak.Client.Gameplay.Match
             {
                 var isOpponentBot = _match.Seats[1 - view.Seat].IsBot;
                 _state.Value = new MatchState(version, events, view, availableActions, clocks?.FirstOrDefault(), isOpponentBot);
+            }
+        }
+
+        // The update that made a command stale arrives before the reply, so the state here is the one the server refused it at.
+        private void ResendIfStale(uint requestId, CommandReply reply)
+        {
+            if (_unansweredCardPlays.Remove(requestId, out var action)
+                && reply.Outcome == CommandOutcome.Stale
+                && _state.Value.AvailableActions.Contains(action))
+            {
+                Send(action, ++_lastRequestId);
             }
         }
 

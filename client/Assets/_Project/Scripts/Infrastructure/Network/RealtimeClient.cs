@@ -65,8 +65,8 @@ namespace Durak.Client.Infrastructure.Network
             return UniTask.CompletedTask;
         }
 
-        public void SendIfConnected<T>(MessageType type, T message) =>
-            _outgoing?.TryWrite(new Envelope(type, NoRequest, ProtocolSerializer.Serialize(message)));
+        public void SendIfConnected<T>(MessageType type, T message, uint requestId = NoRequest) =>
+            _outgoing?.TryWrite(new Envelope(type, requestId, ProtocolSerializer.Serialize(message)));
 
         public void Dispose()
         {

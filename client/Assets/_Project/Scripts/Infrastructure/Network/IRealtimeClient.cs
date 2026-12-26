@@ -7,6 +7,6 @@ namespace Durak.Client.Infrastructure.Network
     {
         Observable<Envelope> Received { get; }
 
-        void SendIfConnected<T>(MessageType type, T message);
+        void SendIfConnected<T>(MessageType type, T message, uint requestId = 0);
     }
 }

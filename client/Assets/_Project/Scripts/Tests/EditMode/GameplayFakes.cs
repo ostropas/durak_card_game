@@ -17,13 +17,20 @@ namespace Durak.Client.Tests.EditMode
     {
         public readonly List<(MessageType Type, object Message)> Sent = new();
 
+        public uint LastRequestId;
+
         private readonly Subject<Envelope> _received = new();
 
         public Observable<Envelope> Received => _received;
 
-        public void SendIfConnected<T>(MessageType type, T message) => Sent.Add((type, message));
+        public void SendIfConnected<T>(MessageType type, T message, uint requestId = 0)
+        {
+            Sent.Add((type, message));
+            LastRequestId = requestId;
+        }
 
-        public void Receive<T>(MessageType type, T message) => _received.OnNext(new Envelope(type, 0, ProtocolSerializer.Serialize(message)));
+        public void Receive<T>(MessageType type, T message, uint requestId = 0) =>
+            _received.OnNext(new Envelope(type, requestId, ProtocolSerializer.Serialize(message)));
     }
 
     internal sealed class FakeMatch : IMatchModel, IMatchService

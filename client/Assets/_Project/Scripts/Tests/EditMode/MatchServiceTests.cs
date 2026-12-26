@@ -158,6 +158,109 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void StaleCardPlay_IsSentOnceMoreAtTheNewVersion([Values] bool defending)
+        {
+            var play = defending ? Defend(TenOfClubs, SixOfClubs) : Attack(SixOfClubs);
+            Found(Match);
+            Update(3, new[] { play });
+            _service.Play(play);
+            _client.Sent.Clear();
+
+            Update(4, new[] { play, Attack(TenOfClubs) });
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+            Update(5, new[] { play });
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[]
+            {
+                defending
+                    ? (MessageType.Defend, new Defend(4, SixOfClubs, TenOfClubs))
+                    : (MessageType.Attack, new Attack(4, SixOfClubs))
+            }));
+        }
+
+        [Test]
+        public void StaleCardPlay_IsDroppedOnceTheServerNoLongerOffersIt()
+        {
+            Found(Match);
+            Update(3, SixOfClubs);
+            _service.Play(Attack(SixOfClubs));
+            _client.Sent.Clear();
+
+            Update(4, TenOfClubs);
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [TestCase(MatchEventKind.TrickBeaten)]
+        [TestCase(MatchEventKind.CardsTaken)]
+        public void StaleCardPlay_IsNotCarriedIntoTheNextBout(MatchEventKind endOfBout)
+        {
+            Found(Match);
+            Update(3, SixOfClubs);
+            _service.Play(Attack(SixOfClubs));
+            _client.Sent.Clear();
+
+            Update(4, new[] { Attack(SixOfClubs) }, new MatchEvent(endOfBout, null, null, null, 2));
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void StaleEndOfBout_IsLeftToThePlayer([Values(MatchActionKind.Take, MatchActionKind.Done)] MatchActionKind kind)
+        {
+            var action = new MatchAction(kind, null, null);
+            Found(Match);
+            Update(3, new[] { action });
+            _service.Play(action);
+            _client.Sent.Clear();
+
+            Update(4, new[] { action });
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void StaleReply_ResendsTheCardItAnswers()
+        {
+            var plays = new[] { Attack(SixOfClubs), Attack(TenOfClubs), Attack(EightOfHearts) };
+            Found(Match);
+            Update(3, plays);
+            _service.Play(plays[0]);
+            var accepted = _client.LastRequestId;
+            _service.Play(plays[1]);
+            var stale = _client.LastRequestId;
+            _service.Play(plays[2]);
+            _client.Sent.Clear();
+
+            Update(4, plays);
+            Reply(stale, CommandOutcome.Stale);
+            Reply(accepted, CommandOutcome.Accepted);
+
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.Attack, new Attack(4, TenOfClubs)) }));
+        }
+
+        [Test]
+        public void StaleReply_AfterAReconnect_ResendsNothing()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _service.Play(Attack(SixOfClubs));
+            var stale = _client.LastRequestId;
+            Welcome(Match);
+            Found(Match);
+            Snapshot(4, SixOfClubs);
+            _client.Sent.Clear();
+
+            Reply(stale, CommandOutcome.Stale);
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
         public void Reconnect_ToTheRunningMatch_AsksForItAndKeepsTheTable()
         {
             Found(Match);
@@ -270,6 +373,12 @@ namespace Durak.Client.Tests.EditMode
 
         private void Update(int version, Card card) =>
             _client.Receive(MessageType.MatchUpdate, new MatchUpdate(version, Array.Empty<MatchEvent>(), View(new[] { card }), new[] { Attack(card) }));
+
+        private void Update(int version, MatchAction[] actions, params MatchEvent[] events) =>
+            _client.Receive(MessageType.MatchUpdate, new MatchUpdate(version, events, View(), actions));
+
+        private void Reply(uint requestId, CommandOutcome outcome) =>
+            _client.Receive(MessageType.CommandReply, new CommandReply(outcome, null), requestId);
 
         private void Finish(int version) =>
             _client.Receive(
