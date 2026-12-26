@@ -93,7 +93,7 @@ namespace Durak.Client.Tests.EditMode
             Start();
             _client.SendIfConnected(MessageType.Take, new Take(1));
             Welcome();
-            _client.SendIfConnected(MessageType.Take, new Take(2));
+            _client.SendIfConnected(MessageType.Take, new Take(2), requestId: 5);
             var lost = _transport.Last;
             lost.Close(WebSocketCloseStatus.EndpointUnavailable);
             _client.SendIfConnected(MessageType.Take, new Take(3));
@@ -104,6 +104,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_transport.Last.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.Hello }));
             Assert.That(lost.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.Hello, MessageType.Take }));
             Assert.That(ProtocolSerializer.Deserialize<Take>(lost.Sent[1].Payload), Is.EqualTo(new Take(2)));
+            Assert.That(lost.Sent[1].RequestId, Is.EqualTo(5));
         }
 
         [Test]
