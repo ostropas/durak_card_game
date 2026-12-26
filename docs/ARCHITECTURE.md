@@ -6,10 +6,10 @@
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
-- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the Gameplay scope with a playable match against a player or a bot (search, table, hand, turn timer, result, match menu, reconnect and return at launch; no animations yet), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the Gameplay scope with a playable match against a player or a bot (search, table, hand, turn timer, result, match menu, reconnect and return at launch, card flights in code but not wired in the scene yet; no sounds yet), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without modes, table sizes and ratings. `Durak.Persistence` is empty.
 - **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `MatchFound` without `Rules`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
-- **Not started:** the transfer mode, `HardBot`, the other protocol messages, REST on the client, match animations and sounds, persistence and the database.
+- **Not started:** the transfer mode, `HardBot`, the other protocol messages, REST on the client, match sounds, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -141,7 +141,7 @@ durak/
 │  │  │  │  ├─ UI/                  # Shared uGUI: widgets, windows, SafeAreaFitter, UiTheme
 │  │  │  │  ├─ Root/                # RootLifetimeScope, InitializationLogic, scene navigation, player data
 │  │  │  │  ├─ MainMenu/            # MainMenuLifetimeScope: lobby, matchmaking, tournaments, chat, profile, shop
-│  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, match menu, result; (planned) animations, quick phrases
+│  │  │  │  ├─ Gameplay/            # GameplayLifetimeScope: table, hand, card flights, match menu, result; (planned) quick phrases
 │  │  │  │  ├─ Editor/              # Editor-only tools: the UI art generator (Durak/UI/Generate Art), the server choice (Durak/Server), the Android manifest and build callbacks; (planned) the recorded-match player
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
@@ -215,7 +215,7 @@ Each assembly also references everything below it directly. `Durak.Client.Editor
 
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
 - Anything both scopes need lives in `Root` or below. Shared UI (widgets, the window service, safe area, theme) lives in `UI`. `UI`, `MainMenu` and `Gameplay` reference uGUI and TextMeshPro (`Infrastructure` references TextMeshPro only to load its settings and fonts): a feature view holds its own `Image` and `TMP_Text` fields next to shared widgets.
-- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `Infrastructure`, `UI` and `Root` reference `LitMotion` (`UI` also `LitMotion.Extensions` for its uGUI bindings).
+- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `Infrastructure`, `UI`, `Gameplay` and `Root` reference `LitMotion` (`UI` also `LitMotion.Extensions` for its uGUI bindings).
 - Addressables (`Unity.Addressables`, `Unity.ResourceManager`, `UniTask.Addressables`) are referenced only by `Infrastructure`, which implements `IAssetProvider`. Scope assemblies load assets through that interface, so a raw `Addressables.LoadAssetAsync` outside `Infrastructure` doesn't compile.
 
 ### 4.2 DI Scopes (VContainer)
@@ -239,7 +239,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 |---|---|---|
 | **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow` and `ISceneNavigation`, `RunningMatchReturn`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel` and `IRealtimeClient`, with its `IRealtimeTransport` and `IIdTokenSource`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
 | **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
-| **Gameplay** | While the table is open, for one match or several in a row | `IAssetProvider`, `IWindowService` with the match menu window, `MatchService` as `IMatchModel` and `IMatchService`, `CardPlay`, `OpponentPresenter`, `DeckPresenter`, `TablePresenter`, `HandPresenter`, `ActionBarPresenter`, `TurnTimerPresenter`, `ResultPresenter`, `ConnectionOverlayPresenter`; planned: `MatchEventApplier`, `AnimationQueue`, `QuickChatPresenter` |
+| **Gameplay** | While the table is open, for one match or several in a row | `IAssetProvider`, `IWindowService` with the match menu window, `MatchService` as `IMatchModel` and `IMatchService`, `MatchPlayback`, `CardPlay`, `OpponentPresenter`, `DeckPresenter`, `TablePresenter`, `HandPresenter`, `ActionBarPresenter`, `TurnTimerPresenter`, `ResultPresenter`, `ConnectionOverlayPresenter`; planned: `QuickChatPresenter` |
 
 Rule: **register in the narrowest scope a service can live in.** Root gets only what both children need or what must survive a scene switch. Example: the WebSocket connection must not drop when moving from the lobby into a match, so `IRealtimeClient` lives in Root.
 
@@ -382,6 +382,7 @@ public sealed class GameplayLifetimeScope : SceneLifetimeScope
 
 // GameplayInstaller.InstallGameplay
 builder.RegisterEntryPoint<MatchService>();
+builder.RegisterEntryPoint<MatchPlayback>().AsSelf();
 builder.RegisterEntryPoint<CardPlay>().AsSelf();
 builder.RegisterViewPresenter<ITableView, TableView, TablePresenter>(table);
 builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(hand);
@@ -540,6 +541,7 @@ public sealed class HandPresenter : IInitializable
 {
     private readonly IHandView _view;
     private readonly IMatchModel _model;
+    private readonly MatchPlayback _playback;
     private readonly CardPlay _play;
     private readonly IScopeLifetime _lifetime;
 
@@ -547,9 +549,10 @@ public sealed class HandPresenter : IInitializable
 
     public void Initialize()
     {
-        _model.State
-            .CombineLatest(_play.Selected, static (state, selected) => Arrange(state, selected))
-            .Subscribe(_view, static (cards, view) => view.Show(cards))
+        _playback.Shown
+            .CombineLatest(_model.State, _playback.ActionsOnceShown, _play.Selected, static (shown, latest, actions, selected) =>
+                (Cards: Arrange(shown, latest, actions, selected), shown?.Motion))
+            .Subscribe(_view, static (hand, view) => view.Show(hand.Cards, hand.Motion ?? MatchMotion.Appear))
             .AddTo(_lifetime);
 
         _view.CardTapped
@@ -575,13 +578,17 @@ public sealed class HandPresenter : IInitializable
 
 ### 4.5 The Model Updates at Once, the Visuals in Sequence
 
-A key detail of a thin client: server events arrive faster than animations play. The fix is an `AnimationQueue`. It is planned: until then every state is painted at once.
+A key detail of a thin client: server events arrive faster than animations play. `MatchPlayback` stands between the model and the table for that.
 
-1. `MatchService` receives a `MatchUpdate` and publishes its `View` immediately, so the logical state is always the server's (§5.3).
-2. For every event in the update (`CardAttacked`, `CardsTaken`, …) `MatchEventApplier` enqueues a visual command, such as `PlayCardAnimation`, in `AnimationQueue`.
-3. The queue plays commands one after another with `UniTask`. A queue that falls behind finishes its backlog at once instead of making the player wait.
-4. Input does not wait for the queue and does not depend on whose turn it is. A card can be played exactly when the latest `AvailableActions` lists it, because in Durak a player throws in outside their own turn. A tapped card moves to a pending pose at once and settles, or returns, when `CommandReply` arrives.
-5. On reconnect or `MatchSnapshot`, the queue is cleared and the View rebuilds from the model instantly.
+1. `MatchService` receives a `MatchUpdate` and publishes its `View` and `Events` immediately, so the model is always the server's latest state (§5.3).
+2. One update can hold the last card of a bout, the cleared table and the draw, while its `View` shows only where that ends. `MatchFrames` rebuilds the steps between from the previous view and the events. The steps are for the eye only: the last frame of every update is the server's own state, so a mistake in a step cannot outlive the update.
+3. `MatchPlayback` shows the frames one after another. A frame says how long the one before it stays on screen, so after a quiet moment a move is shown at once. A playback that falls far behind drops its frames and goes to the latest state.
+4. The hand, the table, the opponent, the deck, the result and the action bar follow `MatchPlayback.Shown`. The turn timer and the connection panel follow the model, because the server's clock doesn't wait for the table.
+5. What the player may do is `MatchPlayback.ActionsOnceShown`: the server's `AvailableActions`, offered once the table shows the state they belong to, so nobody answers a card that isn't there yet. It doesn't depend on whose turn it is, because in Durak a player throws in outside their own turn.
+6. A tapped card is raised at once. It flies to the table when the server confirms the move, and goes back when the server declines it.
+7. A `MatchSnapshot`, after a reconnect too, replaces whatever was still to be shown. Cards new to the screen appear in their places, and cards already on it slide to theirs. Only the first snapshot of a new match is dealt from the deck.
+
+**Card flights.** `CardPool` has one view per face-up card for the hand and the table together. The hand and the table only say where their cards lie; the pool compares that with what is on screen once per frame, so a card that changes areas flies there and nobody has to describe the flight. A card new to the pool comes from the deck or the opponent, and one that no area holds any more goes to the discard pile or the opponent.
 
 ### 4.6 Client Networking
 
@@ -655,7 +662,7 @@ The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows 
 - Each child scene has one Screen Space – Camera canvas for its main screen, at sort order 0.
 - Every window is a prefab with its own Canvas, so redrawing a window doesn't rebuild the screen under it. Windows are instantiated under a full-screen `Windows` rect at the end of the scene canvas, so their canvases are nested and inherit its camera and scaling; `IWindowService` turns on override sorting and gives them sort orders from 100 in steps of 10. The loading screen stays above everything at 1000.
 - Changing one element makes Unity rebuild the batches of its whole canvas, but not of the canvases nested in it. So whatever changes every frame gets a nested canvas of its own, and whatever changes only when the state does stays in the screen's canvas. No finer split than that: elements of different canvases never share a batch, so each extra canvas costs draw calls. A nested canvas that takes taps needs its own `GraphicRaycaster`.
-- The table splits by that rule, each part together with the feature that needs it: the turn timer bars on one canvas, the cards of the hand and the table *(planned, with the card animations)* on another, shared so that a card can fly from one to the other. The background, the opponent, the deck and the action bar stay in the scene's canvas.
+- The table splits by that rule, each part together with the feature that needs it: the turn timer bars on one canvas, the cards of the hand and the table on another *(planned: today each has a `CardPool` of its own, so cards appear in place)*, shared so that a card can fly from one to the other. The background, the opponent, the deck and the action bar stay in the scene's canvas.
 - `CanvasScaler` on every canvas, the loading screen's included: Scale With Screen Size, reference 1080×2340, match height (1). The vertical scale is the same on every phone and the extra or missing aspect goes into the width: the canvas is 2340 units tall, 1003 units wide on a 21:9 phone, 1316 on 16:9 and 1755 on a 4:3 tablet. Layouts therefore lay out vertically in fixed units and stretch horizontally: panels and bars anchor to both sides, text that shares a row with buttons takes the width left over and ends in an ellipsis or shrinks (`PlayerHeader` name, `CurrencyPill` amount), and the level bar gives up width down to a minimum through a `HorizontalLayoutGroup`, next to a level label of fixed width that fits three digits. A layout must still work at 1003 units wide.
 - `SafeAreaFitter` anchors its `RectTransform` to `Screen.safeArea`, per edge (`SafeAreaEdges`), so a background can run under the notch while content stays clear of it. It recalculates when its rect changes, for a few frames after it is enabled (some Android devices report the cutout late) and when the app regains focus, never every frame, and only applies a value that differs from the last one. The anchor math is `SafeAreaAnchors.Compute`, covered by EditMode tests.
 
@@ -689,7 +696,7 @@ The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows 
 - They live on the device, not in the player's profile: `PlayerPrefsSettingsStore` (`ISettingsStore`) loads them when the service is built. A slider reports every frame of a drag, so the service saves once nothing has changed for 30 frames (`DebounceFrame` on the injected `FrameProvider`). It also saves unsaved changes when the app loses focus (`IAppLifecycle.Backgrounded`), because Android may kill a backgrounded app without quitting it, and on dispose.
 - `SettingsPresenter` binds `ISettingsView` (two `ISliderView`s, two `ISwitchView`s) to the model and the service. The window is `Window_Settings`, opened from the header's settings button.
 - `HapticsService` (Root) taps only while vibration is on, through `IVibrator`: `AndroidVibrator` calls `Vibrator.vibrate(VibrationEffect.createOneShot(…))` over JNI on a device (API 26 is the minimum SDK), and `SilentVibrator` stands in for it in the Editor. `VibratePermission` (an `IPostGenerateGradleAndroidProject` callback in `Durak.Client.Editor`) adds `android.permission.VIBRATE` to the generated manifest.
-- Performance mode lowers `Application.targetFrameRate` from 60 to 30 (`FrameRatePolicy`, Root) and turns off window and switch animations. Effects added later (card flights, particles) read the same flag.
+- Performance mode lowers `Application.targetFrameRate` from 60 to 30 (`FrameRatePolicy`, Root) and turns off window and switch animations and card flights: a card appears in its new place at once. The pauses of the playback stay, or a bout would end unseen. Effects added later (particles) read the same flag.
 
 **Sound effects.**
 - Every sound effect has a `SoundId` and one entry in the `SoundCatalog` asset (`Configs/Audio/SoundCatalog.asset`, given to Root by the Bootstrap scene). An entry lists its variants (an Addressable clip with its own volume and pitch), a minimum interval between two plays, and a `SoundGroup`. Code and prefabs name sounds, never clips: `ButtonFeedback` and `WindowFrame` serialize a `SoundId`, so a designer changes, adds or rebalances clips in one asset. `SoundId` and `SoundGroup` are serialized by value: append only.
@@ -1136,7 +1143,7 @@ The order is risk first. M2 proves the whole path from a commit to a device and 
 | **M0. Foundations** | Done | Monorepo, `Durak.Contracts` as a UPM package, CI for both sides, the first ADRs | Architecture, CI |
 | **M1. Domain + Bots** | Done | Rules engine with tests, EasyBot, a console bot-vs-bot runner that replays a game from its seed, test coverage in server CI | Pure C#, testing, AI |
 | **M2. Hello, production** | Done | Nothing playable, everything connected. The final application id and release keystore; an Android IL2CPP build with Firebase Auth and Crashlytics, checked on a device together with what is already built (back button, safe area, haptics, audio); a MessagePack round trip on the device; `Durak.Server` on Cloud Run with a WebSocket echo, deployed by GitHub Actions; the device reaches it over `wss://` | The delivery path, end to end |
-| **M3. Match slice** | In progress | 1v1 throw-in against a bot or a player, through the cloud: protocol messages, Firebase token verification in `Hello`, the match host, turn timers, snapshot and reconnect; the Gameplay scene with table, hand, animation queue, turn timer, result screen and sound; an Editor tool that plays a recorded match into the Gameplay scene | **Server-side game logic**, UI/UX, animation, audio, tools |
+| **M3. Match slice** | In progress | 1v1 throw-in against a bot or a player, through the cloud: protocol messages, Firebase token verification in `Hello`, the match host, turn timers, snapshot and reconnect; the Gameplay scene with table, hand, card animations, turn timer, result screen and sound; an Editor tool that plays a recorded match into the Gameplay scene | **Server-side game logic**, UI/UX, animation, audio, tools |
 | **M4. Accounts & Progress** | Planned | Profile, wallet and Elo rating through the idempotent grant path, PostgreSQL on Cloud SQL, the command log (ADR 0005) | Progress sync, **Firebase**, **GCP** |
 | **M5. Showcase** | Planned | The README of §15 with a 60–90 s video, the APK in GitHub Releases, the built / not built table, "How I used AI" | Presentation |
 | **M6. Localization** | Later | English, German, French, Spanish and Italian on Unity's built-in localization: every player-facing text by key with plural forms, a language switch in the settings, the glyphs the font atlases lack (`œ`, `Œ`, `„`), layouts checked with the longest translations | Localization, UI/UX |

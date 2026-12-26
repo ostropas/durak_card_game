@@ -10,6 +10,7 @@
         "VContainer",
         "UniTask",
         "R3.Unity",
+        "LitMotion",
         "UnityEngine.UI",
         "Unity.TextMeshPro"
     ],

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Durak.Client.Gameplay.Cards;
+using Durak.Client.Gameplay.Match;
 using Durak.Contracts;
 using R3;
 using UnityEngine;
@@ -18,17 +19,19 @@ namespace Durak.Client.Gameplay.Table
         private static readonly Vector2 DefenseOffset = new(0.24f, -0.3f);
 
         [SerializeField] private CardPool _cards;
+        [SerializeField] private RectTransform _opponent;
+        [SerializeField] private RectTransform _discard;
 
-        public Observable<Card> CardTapped => _cards.Tapped;
+        public Observable<Card> CardTapped => _cards.TappedIn(CardArea.Table);
 
-        public void Show(IReadOnlyList<TableCard> cards)
+        public void Show(IReadOnlyList<TableCard> cards, MatchMotion motion)
         {
             var width = cards.Count > MostFullSizeCards ? SmallCardWidth : CardWidth;
             var offset = DefenseOffset * width;
             var slot = new Vector2(width + offset.x, width * CardView.Aspect - offset.y);
             var columns = cards.Count == 4 ? 2 : Mathf.Min(cards.Count, 3);
             var rows = columns == 0 ? 0 : (cards.Count + columns - 1) / columns;
-            var used = 0;
+            var places = new List<CardPlace>(cards.Count * 2);
             for (var i = 0; i < cards.Count; i++)
             {
                 var card = cards[i];
@@ -37,19 +40,21 @@ namespace Durak.Client.Gameplay.Table
                 var center = new Vector2(
                     (i % columns - (inRow - 1) / 2f) * (slot.x + Gap),
                     ((rows - 1) / 2f - row) * (slot.y + Gap));
-                var attack = _cards.Get(used++);
-                attack.Show(card.Attack, dimmed: false);
-                attack.SetHighlighted(card.IsTarget);
-                attack.Place(card.Defense == null ? center : center - offset / 2f, width);
+                places.Add(new CardPlace(card.Attack, card.Defense == null ? center : center - offset / 2f, width, isHighlighted: card.IsTarget));
                 if (card.Defense != null)
                 {
-                    var defense = _cards.Get(used++);
-                    defense.Show(card.Defense, dimmed: false);
-                    defense.Place(center + offset / 2f, width);
+                    places.Add(new CardPlace(card.Defense, center + offset / 2f, width));
                 }
             }
 
-            _cards.HideFrom(used);
+            _cards.Lay(CardArea.Table, transform, places, from: motion == MatchMotion.Appear ? null : _opponent, to: Exit(motion));
         }
+
+        private RectTransform Exit(MatchMotion motion) => motion switch
+        {
+            MatchMotion.Beaten => _discard,
+            MatchMotion.Taken => _opponent,
+            _ => null
+        };
     }
 }

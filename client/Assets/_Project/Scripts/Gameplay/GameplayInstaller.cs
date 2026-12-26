@@ -32,6 +32,7 @@ namespace Durak.Client.Gameplay
             RectTransform windows)
         {
             builder.RegisterEntryPoint<MatchService>();
+            builder.RegisterEntryPoint<MatchPlayback>().AsSelf();
             builder.RegisterEntryPoint<CardPlay>().AsSelf();
 
             builder.RegisterWindowService(windows);

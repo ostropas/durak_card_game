@@ -12,23 +12,23 @@ namespace Durak.Client.Gameplay.Table
     public sealed class TablePresenter : IInitializable
     {
         private readonly ITableView _view;
-        private readonly IMatchModel _model;
+        private readonly MatchPlayback _playback;
         private readonly CardPlay _play;
         private readonly IScopeLifetime _lifetime;
 
-        public TablePresenter(ITableView view, IMatchModel model, CardPlay play, IScopeLifetime lifetime)
+        public TablePresenter(ITableView view, MatchPlayback playback, CardPlay play, IScopeLifetime lifetime)
         {
             _view = view;
-            _model = model;
+            _playback = playback;
             _play = play;
             _lifetime = lifetime;
         }
 
         public void Initialize()
         {
-            _model.State
-                .CombineLatest(_play.Selected, static (state, selected) => Arrange(state, selected))
-                .Subscribe(_view, static (cards, view) => view.Show(cards))
+            _playback.Shown
+                .CombineLatest(_playback.ActionsOnceShown, _play.Selected, static (shown, actions, selected) => (Cards: Arrange(shown, actions, selected), shown?.Motion))
+                .Subscribe(_view, static (table, view) => view.Show(table.Cards, table.Motion ?? MatchMotion.Appear))
                 .AddTo(_lifetime);
 
             _view.CardTapped
@@ -36,19 +36,19 @@ namespace Durak.Client.Gameplay.Table
                 .AddTo(_lifetime);
         }
 
-        private static IReadOnlyList<TableCard> Arrange(MatchState state, Card selected)
+        private static IReadOnlyList<TableCard> Arrange(MatchFrame shown, IReadOnlyList<MatchAction> actions, Card selected)
         {
-            if (state == null)
+            if (shown == null)
             {
                 return Array.Empty<TableCard>();
             }
 
-            return state.View.Table
+            return shown.State.View.Table
                 .Select(slot => new TableCard(slot.Attack, slot.Defense, IsTarget(slot.Attack)))
                 .ToArray();
 
             bool IsTarget(Card attack) =>
-                selected != null && state.AvailableActions.Any(action => action.Card == selected && action.AttackCard == attack);
+                selected != null && actions.Any(action => action.Card == selected && action.AttackCard == attack);
         }
     }
 }

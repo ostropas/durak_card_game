@@ -9,15 +9,15 @@ namespace Durak.Client.Gameplay.Result
     public sealed class ResultPresenter : IInitializable
     {
         private readonly IResultView _view;
-        private readonly IMatchModel _model;
+        private readonly MatchPlayback _playback;
         private readonly IMatchService _match;
         private readonly ISceneNavigation _navigation;
         private readonly IScopeLifetime _lifetime;
 
-        public ResultPresenter(IResultView view, IMatchModel model, IMatchService match, ISceneNavigation navigation, IScopeLifetime lifetime)
+        public ResultPresenter(IResultView view, MatchPlayback playback, IMatchService match, ISceneNavigation navigation, IScopeLifetime lifetime)
         {
             _view = view;
-            _model = model;
+            _playback = playback;
             _match = match;
             _navigation = navigation;
             _lifetime = lifetime;
@@ -25,8 +25,8 @@ namespace Durak.Client.Gameplay.Result
 
         public void Initialize()
         {
-            _model.State
-                .Subscribe(_view, static (state, view) => Show(state, view))
+            _playback.Shown
+                .Subscribe(_view, static (shown, view) => Show(shown?.State, view))
                 .AddTo(_lifetime);
 
             _view.PlayAgainClicked

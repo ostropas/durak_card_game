@@ -31,10 +31,12 @@ namespace Durak.Client.Tests.EditMode
         public readonly ReactiveProperty<MatchState> Value = new();
         public readonly ReactiveProperty<SeatStatus> Status = new();
         public readonly List<MatchAction> Played = new();
+        public readonly Subject<Unit> Rejections = new();
         public int Joins;
 
         public ReadOnlyReactiveProperty<MatchState> State => Value;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => Status;
+        public Observable<Unit> PlayRejected => Rejections;
 
         public void Join() => Joins++;
 
@@ -45,20 +47,22 @@ namespace Durak.Client.Tests.EditMode
     {
         public readonly Subject<Card> Taps = new();
         public IReadOnlyList<HandCard> Shown;
+        public MatchMotion Motion;
 
         public Observable<Card> CardTapped => Taps;
 
-        public void Show(IReadOnlyList<HandCard> cards) => Shown = cards;
+        public void Show(IReadOnlyList<HandCard> cards, MatchMotion motion) => (Shown, Motion) = (cards, motion);
     }
 
     internal sealed class FakeTableView : ITableView
     {
         public readonly Subject<Card> Taps = new();
         public IReadOnlyList<TableCard> Shown;
+        public MatchMotion Motion;
 
         public Observable<Card> CardTapped => Taps;
 
-        public void Show(IReadOnlyList<TableCard> cards) => Shown = cards;
+        public void Show(IReadOnlyList<TableCard> cards, MatchMotion motion) => (Shown, Motion) = (cards, motion);
     }
 
     internal sealed class FakeActionBarView : IActionBarView
@@ -122,8 +126,9 @@ namespace Durak.Client.Tests.EditMode
             int? loser = null,
             int version = 7,
             SeatClock clock = null,
-            bool againstBot = false) =>
-            new(version, View(hand, table, defending, phase, loser), actions ?? Array.Empty<MatchAction>(), clock, againstBot);
+            bool againstBot = false,
+            params MatchEvent[] events) =>
+            new(version, events, View(hand, table, defending, phase, loser), actions ?? Array.Empty<MatchAction>(), clock, againstBot);
 
         public static MatchView View(
             Card[] hand = null,
@@ -145,6 +150,14 @@ namespace Durak.Client.Tests.EditMode
                 loser);
 
         public static TableSlot[] Table(params Card[] attacks) => attacks.Select(card => new TableSlot(card, null)).ToArray();
+
+        public static MatchEvent Attacked(int seat, Card card) => new(MatchEventKind.CardAttacked, seat, card, null, 0);
+
+        public static MatchEvent Defended(int seat, Card card, Card attack) => new(MatchEventKind.CardDefended, seat, card, attack, 0);
+
+        public static MatchEvent Beaten(int count) => new(MatchEventKind.TrickBeaten, null, null, null, count);
+
+        public static MatchEvent Taken(int seat, int count) => new(MatchEventKind.CardsTaken, seat, null, null, count);
 
         public static MatchAction Attack(Card card) => new(MatchActionKind.Attack, card, null);
 

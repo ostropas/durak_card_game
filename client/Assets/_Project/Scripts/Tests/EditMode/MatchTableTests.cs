@@ -5,6 +5,7 @@ using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Table;
 using Durak.Contracts;
 using NUnit.Framework;
+using R3;
 using static Durak.Client.Tests.EditMode.Matches;
 
 namespace Durak.Client.Tests.EditMode
@@ -16,6 +17,8 @@ namespace Durak.Client.Tests.EditMode
         private FakeTableView _table;
         private ScopeLifetime _lifetime;
         private CardPlay _play;
+        private FakeTimeProvider _time;
+        private MatchPlayback _playback;
 
         [SetUp]
         public void SetUp()
@@ -24,10 +27,13 @@ namespace Durak.Client.Tests.EditMode
             _hand = new FakeHandView();
             _table = new FakeTableView();
             _lifetime = new ScopeLifetime();
-            _play = new CardPlay(_match, _match, _lifetime);
+            _time = new FakeTimeProvider();
+            _playback = new MatchPlayback(_match, _time, _lifetime);
+            _playback.Initialize();
+            _play = new CardPlay(_match, _playback, _match, _lifetime);
             _play.Initialize();
-            new HandPresenter(_hand, _match, _play, _lifetime).Initialize();
-            new TablePresenter(_table, _match, _play, _lifetime).Initialize();
+            new HandPresenter(_hand, _match, _playback, _play, _lifetime).Initialize();
+            new TablePresenter(_table, _playback, _play, _lifetime).Initialize();
         }
 
         [TearDown]
@@ -35,6 +41,7 @@ namespace Durak.Client.Tests.EditMode
         {
             _lifetime.Dispose();
             _play.Dispose();
+            _playback.Dispose();
         }
 
         [Test]
@@ -134,6 +141,68 @@ namespace Durak.Client.Tests.EditMode
             _table.Taps.OnNext(EightOfHearts);
 
             Assert.That(_match.Played, Is.Empty);
+        }
+
+        [Test]
+        public void PlayedCard_StaysRaisedUntilItLandsOnTheTable()
+        {
+            _match.Value.Value = State(hand: new[] { SixOfClubs, EightOfHearts }, actions: new[] { Attack(SixOfClubs), Attack(EightOfHearts) });
+            _hand.Taps.OnNext(SixOfClubs);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Selected, HandCardPose.Resting }));
+
+            _match.Value.Value = State(hand: new[] { EightOfHearts }, table: Table(SixOfClubs), events: Attacked(1, SixOfClubs));
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Selected, HandCardPose.Dimmed }));
+            Assert.That(_table.Shown, Is.Empty);
+
+            _time.Advance(MatchFrames.Flight);
+            Assert.That(_hand.Shown.Select(card => card.Card), Is.EqualTo(new[] { EightOfHearts }));
+            Assert.That(_table.Shown.Single().Attack, Is.EqualTo(SixOfClubs));
+        }
+
+        [Test]
+        public void Hand_AnswersACardOnlyOnceItIsOnTheTable()
+        {
+            _match.Value.Value = State(hand: new[] { SixOfClubs, TenOfClubs }, defending: true);
+            _match.Value.Value = State(
+                hand: new[] { SixOfClubs, TenOfClubs },
+                table: Table(SixOfDiamonds),
+                actions: new[] { Defend(TenOfClubs, SixOfDiamonds) },
+                defending: true,
+                events: Attacked(0, SixOfDiamonds));
+            Assert.That(_table.Shown, Is.Empty);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Dimmed, HandCardPose.Dimmed }));
+            _hand.Taps.OnNext(TenOfClubs);
+            Assert.That(_match.Played, Is.Empty);
+
+            _time.Advance(MatchFrames.Flight);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Dimmed, HandCardPose.Raised }));
+            _hand.Taps.OnNext(TenOfClubs);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { Defend(TenOfClubs, SixOfDiamonds) }));
+        }
+
+        [Test]
+        public void RejectedCard_GoesBackToTheHand()
+        {
+            _match.Value.Value = State(hand: new[] { SixOfClubs, EightOfHearts }, actions: new[] { Attack(SixOfClubs), Attack(EightOfHearts) });
+            _hand.Taps.OnNext(SixOfClubs);
+
+            _match.Rejections.OnNext(Unit.Default);
+
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Resting, HandCardPose.Resting }));
+        }
+
+        [Test]
+        public void HandAndTable_AreToldHowTheCardsMove()
+        {
+            _match.Value.Value = State(hand: new[] { TenOfClubs }, table: Table(SixOfClubs));
+            _time.Advance(MatchFrames.LastLook);
+
+            _match.Value.Value = State(hand: new[] { TenOfClubs, EightOfHearts }, events: Beaten(1));
+            Assert.That(_table.Motion, Is.EqualTo(MatchMotion.Beaten));
+            _time.Advance(MatchFrames.Flight);
+
+            Assert.That(_hand.Motion, Is.EqualTo(MatchMotion.Move));
         }
 
         [Test]
