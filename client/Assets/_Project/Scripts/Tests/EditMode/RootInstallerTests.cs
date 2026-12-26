@@ -73,13 +73,14 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.SameAs(container.Resolve<IConnectionStatusModel>()));
-            Assert.That(container.Resolve<ISceneNavigation>(), Is.InstanceOf<SceneNavigation>());
+            Assert.That(container.Resolve<ISceneNavigation>(), Is.SameAs(container.Resolve<SceneNavigation>()));
             Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
             Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
             Assert.That(container.Resolve<ISettingsModel>(), Is.InstanceOf<SettingsService>());
             Assert.That(container.Resolve<ISettingsService>(), Is.SameAs(container.Resolve<ISettingsModel>()));
             var initializables = container.Resolve<IReadOnlyList<IInitializable>>();
             Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
+            Assert.That(initializables, Has.Exactly(1).InstanceOf<RunningMatchReturn>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<AudioService>());
             Assert.That(container.Resolve<IAudioService>(), Is.SameAs(initializables.OfType<AudioService>().Single()));
             Assert.That(container.Resolve<ISoundBank>(), Is.SameAs(container.Resolve<IAudioService>()));

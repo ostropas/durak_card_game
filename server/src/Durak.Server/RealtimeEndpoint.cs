@@ -110,6 +110,7 @@ internal sealed partial class RealtimeEndpoint(
         {
             matchmaker.Leave(connection);
             connections.Remove(player, connection);
+            matches.Disconnect(new Participant(player, connection));
             LogDisconnected(player.Value);
         }
     }
@@ -129,6 +130,7 @@ internal sealed partial class RealtimeEndpoint(
 
             case MessageType.QueueLeave:
                 matchmaker.Leave(connection);
+                matches.Leave(new Participant(player, connection));
                 break;
 
             default:

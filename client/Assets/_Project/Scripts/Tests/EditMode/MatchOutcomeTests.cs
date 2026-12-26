@@ -122,6 +122,13 @@ namespace Durak.Client.Tests.EditMode
             AssertStatus("", State(phase: MatchPhase.Finished));
         }
 
+        [TestCase(false, SeatStatus.Connected, "Opponent")]
+        [TestCase(false, SeatStatus.Disconnected, "Offline")]
+        [TestCase(false, SeatStatus.PlayedByBot, "Bot")]
+        [TestCase(true, SeatStatus.Connected, "Bot")]
+        public void OpponentName_TellsWhoIsAtTheSeat(bool againstBot, SeatStatus status, string expected) =>
+            Assert.That(MatchText.OpponentName(State(againstBot: againstBot), status), Is.EqualTo(expected));
+
         [TestCase(0, true, "You win!: Bot is the durak")]
         [TestCase(0, false, "You win!: Opponent is the durak")]
         [TestCase(1, false, "You lose: You are the durak")]

@@ -67,6 +67,19 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void TableAskedForDuringTheLaunch_IsOpenedAfterTheMainMenu()
+        {
+            _navigation.LaunchAsync(_scenes, CancellationToken.None).Forget();
+
+            _navigation.OpenGameplay();
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "main menu" }));
+            _scenes.FinishLoading();
+            _scenes.FinishLoading();
+
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "main menu", "gameplay", "hide" }));
+        }
+
+        [Test]
         public void FailedSwitch_IsLogged()
         {
             _navigation.OpenGameplay();

@@ -6,9 +6,9 @@
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
-- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the Gameplay scope with a playable match against a player or a bot (search, table, hand, turn timer, result, match menu, reconnect; no animations yet), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats and turn timers, the registry of running matches and a matchmaker with one waiting place, without modes, table sizes and ratings. `Durak.Persistence` is empty.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `MatchFound` without `Rules`, the match commands with `CommandReply`, and `MatchSnapshot` / `MatchUpdate` without seat statuses.
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the Gameplay scope with a playable match against a player or a bot (search, table, hand, turn timer, result, match menu, reconnect and return at launch; no animations yet), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without modes, table sizes and ratings. `Durak.Persistence` is empty.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `MatchFound` without `Rules`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
 - **Not started:** the transfer mode, `HardBot`, the other protocol messages, REST on the client, match animations and sounds, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
@@ -237,7 +237,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow` and `ISceneNavigation`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel` and `IRealtimeClient`, with its `IRealtimeTransport` and `IIdTokenSource`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow` and `ISceneNavigation`, `RunningMatchReturn`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel` and `IRealtimeClient`, with its `IRealtimeTransport` and `IIdTokenSource`. Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`, `IInventoryModel`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
 | **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: `ITournamentsModel` + tournament and leaderboard presenters, `GlobalChatService` + `ChatPresenter`, `ProfilePanelPresenter`, `ShopPresenter`, `RewardsPopupPresenter` |
 | **Gameplay** | While the table is open, for one match or several in a row | `IAssetProvider`, `IWindowService` with the match menu window, `MatchService` as `IMatchModel` and `IMatchService`, `CardPlay`, `OpponentPresenter`, `DeckPresenter`, `TablePresenter`, `HandPresenter`, `ActionBarPresenter`, `TurnTimerPresenter`, `ResultPresenter`, `ConnectionOverlayPresenter`; planned: `MatchEventApplier`, `AnimationQueue`, `QuickChatPresenter` |
 
@@ -288,7 +288,7 @@ public static class RootInstaller
 
         builder.RegisterInstance(UnityFrameProvider.Update);
         builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
-        builder.Register<AppLifecycle>(Lifetime.Singleton).As<IAppLifecycle>();
+        builder.RegisterComponentOnNewGameObject<AppLifecycle>(Lifetime.Singleton).UnderTransform(root.transform).As<IAppLifecycle>();
         builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
         builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();
         builder.RegisterEntryPoint<FrameRatePolicy>();
@@ -387,7 +387,7 @@ builder.RegisterViewPresenter<ITableView, TableView, TablePresenter>(table);
 builder.RegisterViewPresenter<IHandView, HandView, HandPresenter>(hand);
 ```
 
-A child scope never calls `ISceneFlow` itself, because the switch destroys that scope before it ends. It asks `ISceneNavigation` in Root, which runs the switch under the loading screen on Root's lifetime. A scene may ask to leave while it is still opening; the navigation then goes on to the last destination asked for.
+A child scope never calls `ISceneFlow` itself, because the switch destroys that scope before it ends. It asks `ISceneNavigation` in Root, which runs the switch under the loading screen on Root's lifetime. A scene may ask to leave while it is still opening; the navigation then goes on to the last destination asked for. The first main menu of a launch goes through it too, so a running match named during the launch opens right after that menu.
 
 `Lifetime.Singleton` in a child scope means "one instance per this scope": a new table gets a new `MatchService`.
 
@@ -472,9 +472,9 @@ Rules:
 
 MainMenu and Gameplay can't see each other, and they hand each other nothing: each scope asks the server for what it needs.
 
-- **MainMenu → Gameplay:** Quick match only opens the table. `MatchService` in the Gameplay scope sends `QueueJoin` and gets `MatchFound` with a snapshot. The first match, "Play again" and a reconnect take this one path, and the search for an opponent happens at the table. "Cancel" and the match menu lead back to the main menu, and leaving the table during the search sends `QueueLeave`.
+- **MainMenu → Gameplay:** Quick match only opens the table. `MatchService` in the Gameplay scope sends `QueueJoin` and gets `MatchFound` with a snapshot. The first match, "Play again" and a reconnect take this one path, and the search for an opponent happens at the table. "Cancel" and the match menu lead back to the main menu, and leaving the table before the match ends sends `QueueLeave`: it stops the search, or puts a bot on the seat at once. Without a connection the message is lost, and the bot comes after the reconnect window (§5.6).
 - **Gameplay → MainMenu:** the match result is already on the server. `IProfileModel` in Root receives `ProfileChanged`, and the menu shows current data when it opens. For a "you won 120 coins" popup, `MatchResult` goes into a Root service, `IPendingRewards`, which the menu reads on start.
-- **Reconnect on launch** *(planned)*: the menu is already open when `Welcome` arrives; if it names an active match, the menu opens the table by itself.
+- **Return at launch:** if the first `Welcome` after the launch names an active match, `RunningMatchReturn` in Root opens the table. Later ones do not: a player in the menu left the table on purpose and returns to the match through Quick match.
 
 #### Why There Is No Savegame Scope
 
@@ -774,7 +774,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `MatchSnapshot` | `StateVersion`, `View`, `AvailableActions`, `Clocks`, the status of every seat. Sent when a player joins or rejoins a match |
 | `MatchUpdate` | `StateVersion`, `Events`, `View`, `AvailableActions`, `Clocks`. Sent to every player after each accepted command |
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
-| `SeatStatus` | `Seat`, `Status`: connected, disconnected, played by a bot |
+| `SeatStatusChanged` | `Seat`, `Status`: connected, disconnected, played by a bot. Sent to the other players; the state and its version stay the same |
 | `MatchEnded` | `Places`, `Durak`, `RatingDelta`, `Rewards` |
 | `ChatMessage` / `ChatHistory` | `ChannelId`, `From`, `Text`, `Timestamp` |
 | `Notification` | `TournamentStarting`, `FriendOnline`, `RewardGranted`, … |
@@ -787,7 +787,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 - A player inside a match is a seat: an index into the players in playing order. `MatchFound` says who sits where.
 - `QueueJoin` has no reply: `MatchFound` comes with `RequestId` 0 when there is a match. A player whose match is still running returns to it and gets the same `MatchFound` with the current snapshot.
 - A new connection may receive messages of the player's running match before `MatchFound`. The client ignores them.
-- `QueueLeave` has no reply either. It ends the search and changes nothing once a match has been found: that match runs, and the player can return to it. A closed connection ends its search too.
+- `QueueLeave` has no reply either. It ends the search; in a running match a bot takes the seat at once, and `QueueJoin` returns the player to it. A closed connection ends its search too, but holds the seat of a running match (§5.6).
 - `Clocks` lists every seat the game is waiting for with the time it has left and the time of a whole turn (§5.5). A bot has no clock.
 - **State comes from `View`, never from applying `Events`.** The client replaces its model from the view in every message and uses the events only to animate the change (§4.5). It cannot drift from the server, and it handles a snapshot and an update with the same code.
 
@@ -839,6 +839,8 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 
 - **Heartbeat:** `Ping` every 5 s; either side closes the connection after 15 s of silence.
 - **Reconnect:** a disconnected player's seat is held for the reconnect window (60 s to start with) while its turn time keeps running; after that a bot plays the seat until the player returns. The client reconnects with a fresh `Hello`, and `Welcome` names the player's running match. A client at the table compares that id with its own match: the same id means it asks for the match with `QueueJoin` and gets a snapshot, and any other answer means the match is gone and the client returns to the menu. It is always a snapshot, never a replay of missed messages.
+- **A seat belongs to a connection:** the one that sent `QueueJoin`. Only its end starts the reconnect window and only its `QueueLeave` gives the seat away, so an old connection that is found dead late changes nothing, and a player who reconnects without asking for the match is still absent.
+- **An empty table:** when every player has left, the match goes on at the pace of the turn timer instead of being played out by bots in a moment, so a player can still return to it.
 - **One connection per player:** a new `Hello` replaces the player's earlier connection, which receives `SessionReplaced`. A client that was replaced does not connect again by itself, or two devices would keep replacing each other.
 - **The platform closes connections.** Cloud Run ends a WebSocket after 60 minutes at most and may replace the instance at any time ([ADR 0003](adr/0003-cloud-run.md)). Every disconnect takes the same path on the client: back off, reconnect, take the snapshot.
 - **A stopping server** has about ten seconds: it closes every connection with the WebSocket status 1001 (endpoint unavailable) and takes no more commands. The client treats it like any other disconnect. Its matches continue in the next process from their command logs ([ADR 0005](adr/0005-match-command-log.md)), so a planned stop and a crash are one case.
@@ -846,7 +848,7 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 - **Limits:** until its `Hello` is accepted, a connection may send nothing else and has 10 s to send it. Client messages are capped at 8 KB and rate-limited per connection. These are starting values and live in the server config.
 - **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token now) or a lost connection the client backs off and reconnects.
 - **Versioning:** `ProtocolVersion` in `Hello`; below the minimum, the server replies `UpdateRequired`. The minimum version lives in Remote Config and in the server config. A field appended to a message has a default value, so a payload written before the field existed still reads; a contract test reads payloads written by the previous version.
-- **Android specifics:** on `OnApplicationPause(true)` the connection closes cleanly; on resume, reconnect + snapshot.
+- **Android specifics:** on `OnApplicationPause(true)` the client closes the connection, so the server learns about the absence at once; on resume it reconnects without a retry delay and takes a snapshot.
 
 ---
 
@@ -889,7 +891,7 @@ The engine grows with the features that need it:
 - `EasyBot` — heuristic: attack and defend with the lowest card that does the job, save trumps. It is a stateless function of a `PlayerView` and the available actions, so a bot knows only what a player in that seat knows.
 - `HardBot` — Monte Carlo over sampled deals: it deals the hidden cards at random in a way that fits what its seat has seen, plays every candidate move out to the end on `Durak.Domain` with `EasyBot` in each seat, and picks the move that wins most often. `EasyBot` is already the playout policy, so the search adds little code, and its win rate against `EasyBot` is measured before it ships. ISMCTS, a search tree over information sets, replaces it only if it wins measurably more games.
 - A search runs outside the match loop, and its move comes back as a command (§6.3).
-- A bot takes the seat of a player who left and fills the lobby when matchmaking waits longer than X seconds (and is labelled as a bot).
+- A bot (`EasyBot`) takes the seat of an absent player (§5.6) and fills the lobby when matchmaking waits longer than X seconds (and is labelled as a bot).
 
 ### 6.3 Matches, Connections and Matchmaking
 

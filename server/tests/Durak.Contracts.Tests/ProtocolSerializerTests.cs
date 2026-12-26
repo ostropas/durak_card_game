@@ -14,7 +14,7 @@ public sealed class ProtocolSerializerTests
     private const string ActionsBytes = "91" + "93" + "01" + "920C03" + "920900";
     private const string ClocksBytes = "91" + "93" + "01" + "CD4650" + "CD7530";
     private const string UpdateBytes = "95" + "05" + "91" + "95" + "01" + "03" + "920C00" + "920900" + "09" + ViewBytes + ActionsBytes + ClocksBytes;
-    private const string SnapshotBytes = "94" + "06" + ViewBytes + ActionsBytes + ClocksBytes;
+    private const string SnapshotBytes = "95" + "06" + ViewBytes + ActionsBytes + ClocksBytes + "94" + "00010200";
 
     private static readonly MatchView View = new(
         Seat: 2,
@@ -34,6 +34,9 @@ public sealed class ProtocolSerializerTests
 
     private static readonly SeatClock[] Clocks = [new(Seat: 1, RemainingMilliseconds: 18_000, TurnMilliseconds: 30_000)];
 
+    private static readonly SeatStatus[] Statuses =
+        [SeatStatus.Connected, SeatStatus.Disconnected, SeatStatus.PlayedByBot, SeatStatus.Connected];
+
     [Fact]
     public void MatchUpdate_MatchesTheAgreedBytes()
     {
@@ -46,7 +49,7 @@ public sealed class ProtocolSerializerTests
     [Fact]
     public void MatchSnapshot_MatchesTheAgreedBytes()
     {
-        AssertBytes(SnapshotBytes, new MatchSnapshot(6, View, Actions, Clocks));
+        AssertBytes(SnapshotBytes, new MatchSnapshot(6, View, Actions, Clocks, Statuses));
     }
 
     [Fact]
@@ -86,7 +89,7 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
-    public void MatchMessages_ReadAnOlderServersBytesWithoutClocks()
+    public void MatchMessages_ReadAnOlderServersBytesWithoutClocksAndStatuses()
     {
         var update = ProtocolSerializer.Deserialize<MatchUpdate>(Convert.FromHexString("94" + "05" + "90" + ViewBytes + ActionsBytes));
         var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(Convert.FromHexString("93" + "06" + ViewBytes + ActionsBytes));
@@ -95,6 +98,13 @@ public sealed class ProtocolSerializerTests
         Assert.Null(update.Clocks);
         Assert.Equal(6, snapshot.StateVersion);
         Assert.Null(snapshot.Clocks);
+        Assert.Null(snapshot.Statuses);
+    }
+
+    [Fact]
+    public void SeatStatusChanged_MatchesTheAgreedBytes()
+    {
+        AssertBytes("92" + "03" + "01", new SeatStatusChanged(3, SeatStatus.Disconnected));
     }
 
     [Fact]

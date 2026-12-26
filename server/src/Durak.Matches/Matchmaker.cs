@@ -11,20 +11,20 @@ public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOp
     {
         lock (_gate)
         {
-            if (matches.TryRejoin(player))
+            if (matches.TryRejoin(new Participant(player, connection)))
             {
                 return;
             }
 
             var waiting = _waiting;
             StopWaiting();
-            if (waiting is null || waiting.Player == player)
+            if (waiting is null || waiting.Participant.Player == player)
             {
-                Wait(player, connection);
+                Wait(new Participant(player, connection));
                 return;
             }
 
-            matches.Start(waiting.Player, player);
+            matches.Start(waiting.Participant, new Participant(player, connection));
         }
     }
 
@@ -32,16 +32,16 @@ public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOp
     {
         lock (_gate)
         {
-            if (_waiting?.Connection == connection)
+            if (_waiting?.Participant.Connection == connection)
             {
                 StopWaiting();
             }
         }
     }
 
-    private void Wait(PlayerId player, object connection)
+    private void Wait(Participant participant)
     {
-        var search = new Search(player, connection);
+        var search = new Search(participant);
         _waiting = search;
         search.BotTimer = time.CreateTimer(_ => PlayAgainstBot(search), null, options.BotDelay, Timeout.InfiniteTimeSpan);
     }
@@ -53,7 +53,7 @@ public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOp
             if (_waiting == search)
             {
                 StopWaiting();
-                matches.Start(search.Player);
+                matches.Start(search.Participant);
             }
         }
     }
@@ -64,11 +64,9 @@ public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOp
         _waiting = null;
     }
 
-    private sealed class Search(PlayerId player, object connection)
+    private sealed class Search(Participant participant)
     {
-        public PlayerId Player { get; } = player;
-
-        public object Connection { get; } = connection;
+        public Participant Participant { get; } = participant;
 
         public ITimer? BotTimer { get; set; }
     }

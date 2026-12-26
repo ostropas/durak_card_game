@@ -93,6 +93,58 @@ public sealed class QuickMatchTests
     }
 
     [Theory]
+    [InlineData(true, SeatStatus.Disconnected)]
+    [InlineData(false, SeatStatus.PlayedByBot)]
+    public async Task PlayerWhoGoesAndComesBack_IsShownToTheOpponent(bool byDisconnecting, SeatStatus absent)
+    {
+        using var server = new TestServer();
+        var (alice, _) = await server.SignInAsync("alice");
+        using var _1 = alice;
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _2 = bob;
+        await alice.SendAsync(QuickMatch);
+        await bob.SendAsync(QuickMatch);
+        var match = await ReceiveMatchAsync(alice);
+
+        if (byDisconnecting)
+        {
+            await alice.CloseAsync();
+        }
+        else
+        {
+            await alice.SendAsync(new Envelope(MessageType.QueueLeave, 2, ProtocolSerializer.Serialize(new QueueLeave())));
+        }
+
+        Assert.Equal(absent, await ReceiveStatusAsync(bob));
+
+        var (returned, welcome) = await server.ReceiveWelcomeAsync("alice");
+        using var _3 = returned;
+        await returned.SendAsync(QuickMatch);
+
+        Assert.Equal(match, welcome.ActiveMatchId);
+        Assert.Equal(SeatStatus.Connected, await ReceiveStatusAsync(bob));
+    }
+
+    [Fact]
+    public async Task PlayerWhoReconnectsWithoutAskingForTheMatch_IsStillAbsent()
+    {
+        using var server = new TestServer();
+        var (alice, _) = await server.SignInAsync("alice");
+        using var _1 = alice;
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _2 = bob;
+        await alice.SendAsync(QuickMatch);
+        await bob.SendAsync(QuickMatch);
+        await ReceiveMatchAsync(alice);
+
+        var (menu, _) = await server.SignInAsync("alice");
+        using var _3 = menu;
+        await alice.CloseAsync();
+
+        Assert.Equal(SeatStatus.Disconnected, await ReceiveStatusAsync(bob));
+    }
+
+    [Theory]
     [InlineData(MessageType.Attack, new byte[] { 0xC0 })]
     [InlineData(MessageType.QueueJoin, new byte[0])]
     public async Task MalformedMessage_ClosesTheConnection(MessageType type, byte[] payload)
@@ -104,6 +156,18 @@ public sealed class QuickMatchTests
         await client.SendAsync(new Envelope(type, 1, payload));
 
         Assert.Equal(WebSocketCloseStatus.InvalidPayloadData, await client.ReceiveCloseAsync());
+    }
+
+    private static async Task<SeatStatus> ReceiveStatusAsync(TestClient client)
+    {
+        Envelope changed;
+        do
+        {
+            changed = await client.ReceiveAsync();
+        }
+        while (changed.Type != MessageType.SeatStatusChanged);
+
+        return ProtocolSerializer.Deserialize<SeatStatusChanged>(changed.Payload).Status;
     }
 
     private static async Task<Guid> ReceiveMatchAsync(TestClient client)

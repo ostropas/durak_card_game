@@ -18,6 +18,7 @@ namespace Durak.Client.Tests.EditMode
 
         private FakeTransport _transport;
         private FakeIdTokenSource _idTokens;
+        private FakeAppLifecycle _lifecycle;
         private FakeTimeProvider _time;
         private ExtremeRandom _random;
         private RecordingLogHandler _log;
@@ -29,11 +30,12 @@ namespace Durak.Client.Tests.EditMode
         {
             _transport = new FakeTransport();
             _idTokens = new FakeIdTokenSource();
+            _lifecycle = new FakeAppLifecycle();
             _time = new FakeTimeProvider();
             _random = new ExtremeRandom();
             _log = new RecordingLogHandler();
             _app = new CancellationTokenSource();
-            _client = new RealtimeClient(_transport, _idTokens, _time, _random, new Logger(_log));
+            _client = new RealtimeClient(_transport, _idTokens, _lifecycle, _time, _random, new Logger(_log));
         }
 
         [TearDown]
@@ -379,6 +381,66 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
             Assert.That(_log.Messages[0], Does.Not.StartWith("Realtime"), "a warning would not reach Crashlytics");
             Assert.That(Status, Is.EqualTo(ConnectionStatus.Retrying));
+        }
+
+        [Test]
+        public void PausedApp_ClosesTheConnectionAndConnectsAtOnceWhenResumed()
+        {
+            Start();
+            Welcome();
+            var closed = _transport.Last;
+
+            _lifecycle.Paused.Value = true;
+            Assert.That(closed.Disposed, Is.True);
+            Assert.That(Status, Is.EqualTo(ConnectionStatus.Retrying));
+            Seconds(120);
+            Assert.That(_transport.Attempts, Is.EqualTo(1));
+
+            _lifecycle.Paused.Value = false;
+            Welcome();
+
+            Assert.That(_transport.Attempts, Is.EqualTo(2));
+            Assert.That(Status, Is.EqualTo(ConnectionStatus.Connected));
+        }
+
+        [Test]
+        public void ResumedApp_DoesNotWaitForTheRetryDelay()
+        {
+            _transport.Unreachable = true;
+            Start();
+            Seconds(1 + 2 + 4);
+            var attempts = _transport.Attempts;
+
+            _lifecycle.Paused.Value = true;
+            _lifecycle.Paused.Value = false;
+
+            Assert.That(_transport.Attempts, Is.EqualTo(attempts + 1));
+        }
+
+        [Test]
+        public void ResumedApp_StaysOfflineAfterAFinalRefusal()
+        {
+            Start();
+            Welcome();
+            _transport.Last.Receive(MessageType.SessionReplaced);
+
+            _lifecycle.Paused.Value = true;
+            _lifecycle.Paused.Value = false;
+
+            Assert.That(Status, Is.EqualTo(ConnectionStatus.SignedInElsewhere));
+            Assert.That(_transport.Attempts, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AppClosedWhilePaused_NeverConnectsAgain()
+        {
+            Start();
+            _lifecycle.Paused.Value = true;
+
+            _app.Cancel();
+            _lifecycle.Paused.Value = false;
+
+            Assert.That(_transport.Attempts, Is.EqualTo(1));
         }
 
         private ConnectionStatus Status => _client.Status.CurrentValue;
