@@ -12,6 +12,8 @@ public sealed class MatchHostTests
     private const string AliceHand = "6♦ 9♣ 10♣ 9♠ 10♠ K♥";
     private const string BobHand = "7♦ 8♦ Q♣ K♣ Q♠ K♠";
 
+    private readonly object _phone = new();
+
     [Fact]
     public async Task Snapshot_ShowsAPlayerOnlyTheirOwnHand()
     {
@@ -274,7 +276,7 @@ public sealed class MatchHostTests
                 time.Advance(TurnTime);
             }
         };
-        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), [], inboxes, time, TurnTime);
+        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, time, Options);
         _ = host.RunAsync();
         await inboxes.NextAsync(Alice);
         var start = ProtocolSerializer.Deserialize<MatchSnapshot>((await inboxes.NextAsync(Alice)).Payload);
@@ -284,7 +286,7 @@ public sealed class MatchHostTests
 
         Assert.Equal(MessageType.CommandReply, (await inboxes.NextAsync(Alice)).Type);
         Assert.Equal(MessageType.MatchUpdate, (await inboxes.NextAsync(Alice)).Type);
-        host.TryRejoin(Alice);
+        host.TryRejoin(new Participant(Alice, _phone));
 
         Assert.Equal(MessageType.MatchFound, (await inboxes.NextAsync(Alice)).Type);
         Assert.Equal(1, ProtocolSerializer.Deserialize<MatchSnapshot>((await inboxes.NextAsync(Alice)).Payload).StateVersion);
@@ -339,7 +341,7 @@ public sealed class MatchHostTests
     public async Task FailedMatch_TakesNoMoreCommands()
     {
         var game = DurakGame.Create([Alice, Bob], new StubRandomSource(0));
-        var host = new MatchHost(MatchId, game, [], new BrokenMessenger(), new FakeTimeProvider(), TurnTime);
+        var host = new MatchHost(MatchId, game, [new Participant(Alice, _phone), new Participant(Bob, _phone)], new BrokenMessenger(), new FakeTimeProvider(), Options);
 
         await Assert.ThrowsAsync<IOException>(host.RunAsync);
 

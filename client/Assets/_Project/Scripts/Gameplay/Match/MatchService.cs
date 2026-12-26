@@ -14,6 +14,7 @@ namespace Durak.Client.Gameplay.Match
     public sealed class MatchService : IMatchModel, IMatchService, IInitializable, IDisposable
     {
         private readonly ReactiveProperty<MatchState> _state = new();
+        private readonly ReactiveProperty<SeatStatus> _opponentStatus = new();
         private readonly IRealtimeClient _client;
         private readonly IConnectionStatusModel _connection;
         private readonly ISceneNavigation _navigation;
@@ -36,6 +37,7 @@ namespace Durak.Client.Gameplay.Match
         }
 
         public ReadOnlyReactiveProperty<MatchState> State => _state;
+        public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => _opponentStatus;
 
         public void Initialize()
         {
@@ -53,12 +55,13 @@ namespace Durak.Client.Gameplay.Match
 
         public void Dispose()
         {
-            if (_match == null)
+            if (_state.Value is not { IsFinished: true })
             {
                 _client.SendIfConnected(MessageType.QueueLeave, new QueueLeave());
             }
 
             _state.Dispose();
+            _opponentStatus.Dispose();
         }
 
         public void Join()
@@ -104,11 +107,15 @@ namespace Durak.Client.Gameplay.Match
                     break;
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);
+                    _opponentStatus.Value = snapshot.Statuses?[1 - snapshot.View.Seat] ?? SeatStatus.Connected;
                     Show(snapshot.StateVersion, snapshot.View, snapshot.AvailableActions, snapshot.Clocks);
                     break;
                 case MessageType.MatchUpdate:
                     var update = ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload);
                     Show(update.StateVersion, update.View, update.AvailableActions, update.Clocks);
+                    break;
+                case MessageType.SeatStatusChanged:
+                    _opponentStatus.Value = ProtocolSerializer.Deserialize<SeatStatusChanged>(envelope.Payload).Status;
                     break;
                 case MessageType.CommandReply:
                     Report(ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload));

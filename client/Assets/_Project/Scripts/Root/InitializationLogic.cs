@@ -5,7 +5,7 @@ using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Progress;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Loading;
-using Durak.Client.Infrastructure.SceneFlow;
+using Durak.Client.Root.Navigation;
 using UnityEngine;
 using VContainer.Unity;
 
@@ -15,18 +15,18 @@ namespace Durak.Client.Root
     {
         private readonly IReadOnlyList<IInitializationStep> _steps;
         private readonly ILoadingScreen _loadingScreen;
-        private readonly ISceneFlow _sceneFlow;
+        private readonly SceneNavigation _navigation;
         private readonly ILogger _logger;
 
         public InitializationLogic(
             IReadOnlyList<IInitializationStep> steps,
             ILoadingScreen loadingScreen,
-            ISceneFlow sceneFlow,
+            SceneNavigation navigation,
             ILogger logger)
         {
             _steps = steps;
             _loadingScreen = loadingScreen;
-            _sceneFlow = sceneFlow;
+            _navigation = navigation;
             _logger = logger;
         }
 
@@ -57,9 +57,7 @@ namespace Durak.Client.Root
             }
 
             var sceneProgress = new ProgressRange(_loadingScreen, _steps.Count / stageCount, 1f);
-            await _sceneFlow.GoToMainMenu(sceneProgress, cancellation);
-
-            _loadingScreen.Hide();
+            await _navigation.LaunchAsync(sceneProgress, cancellation);
         }
     }
 }

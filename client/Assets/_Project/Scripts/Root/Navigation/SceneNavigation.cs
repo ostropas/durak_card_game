@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Loading;
@@ -31,6 +32,8 @@ namespace Durak.Client.Root.Navigation
             Gameplay
         }
 
+        public UniTask LaunchAsync(IProgress<float> progress, CancellationToken cancellation) => LoadWantedAsync(progress, cancellation);
+
         public void OpenMainMenu() => Open(Destination.MainMenu);
 
         public void OpenGameplay() => Open(Destination.Gameplay);
@@ -47,19 +50,10 @@ namespace Durak.Client.Root.Navigation
 
         private async UniTaskVoid SwitchAsync()
         {
-            _switching = true;
             try
             {
                 _loadingScreen.Show();
-                Destination opened;
-                do
-                {
-                    opened = _wanted;
-                    await Load(opened);
-                }
-                while (opened != _wanted);
-
-                _loadingScreen.Hide();
+                await LoadWantedAsync(_loadingScreen, _lifetime.Token);
             }
             catch (OperationCanceledException) when (_lifetime.Token.IsCancellationRequested)
             {
@@ -68,16 +62,33 @@ namespace Durak.Client.Root.Navigation
             {
                 _logger.LogException(exception);
             }
+        }
+
+        private async UniTask LoadWantedAsync(IProgress<float> progress, CancellationToken cancellation)
+        {
+            _switching = true;
+            try
+            {
+                Destination opened;
+                do
+                {
+                    opened = _wanted;
+                    await Load(opened, progress, cancellation);
+                }
+                while (opened != _wanted);
+
+                _loadingScreen.Hide();
+            }
             finally
             {
                 _switching = false;
             }
         }
 
-        private UniTask Load(Destination destination) => destination switch
+        private UniTask Load(Destination destination, IProgress<float> progress, CancellationToken cancellation) => destination switch
         {
-            Destination.MainMenu => _scenes.GoToMainMenu(_loadingScreen, _lifetime.Token),
-            Destination.Gameplay => _scenes.GoToGameplay(_loadingScreen, _lifetime.Token),
+            Destination.MainMenu => _scenes.GoToMainMenu(progress, cancellation),
+            Destination.Gameplay => _scenes.GoToGameplay(progress, cancellation),
             _ => throw new ArgumentOutOfRangeException(nameof(destination), destination, null)
         };
     }

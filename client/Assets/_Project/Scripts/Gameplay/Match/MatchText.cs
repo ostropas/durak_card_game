@@ -7,6 +7,13 @@ namespace Durak.Client.Gameplay.Match
     {
         public static string Opponent(MatchState state) => state.IsOpponentBot ? "Bot" : "Opponent";
 
+        public static string OpponentName(MatchState state, SeatStatus status) => status switch
+        {
+            SeatStatus.Disconnected => "Offline",
+            SeatStatus.PlayedByBot => "Bot",
+            _ => Opponent(state)
+        };
+
         public static string Status(MatchState state)
         {
             if (state == null)

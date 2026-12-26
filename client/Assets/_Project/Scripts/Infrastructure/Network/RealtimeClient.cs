@@ -4,6 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Randomness;
 using Durak.Client.Infrastructure.Initialization;
+using Durak.Client.Infrastructure.Lifecycle;
 using Durak.Contracts;
 using MessagePack;
 using R3;
@@ -25,15 +26,23 @@ namespace Durak.Client.Infrastructure.Network
         private readonly Subject<Envelope> _received = new();
         private readonly IRealtimeTransport _transport;
         private readonly IIdTokenSource _idTokens;
+        private readonly IAppLifecycle _lifecycle;
         private readonly TimeProvider _time;
         private readonly IRandom _random;
         private readonly ILogger _logger;
         private ChannelWriter<Envelope> _outgoing;
 
-        public RealtimeClient(IRealtimeTransport transport, IIdTokenSource idTokens, TimeProvider time, IRandom random, ILogger logger)
+        public RealtimeClient(
+            IRealtimeTransport transport,
+            IIdTokenSource idTokens,
+            IAppLifecycle lifecycle,
+            TimeProvider time,
+            IRandom random,
+            ILogger logger)
         {
             _transport = transport;
             _idTokens = idTokens;
+            _lifecycle = lifecycle;
             _time = time;
             _random = random;
             _logger = logger;
@@ -69,7 +78,7 @@ namespace Durak.Client.Infrastructure.Network
         {
             try
             {
-                _status.Value = await RunSessionsAsync(cancellation);
+                _status.Value = await RunWhileResumedAsync(cancellation);
             }
             catch (Exception) when (cancellation.IsCancellationRequested)
             {
@@ -78,6 +87,36 @@ namespace Durak.Client.Infrastructure.Network
             {
                 _logger.LogException(exception);
             }
+        }
+
+        // Android stops a paused app, so the connection would die unnoticed. It is closed on the pause and opened anew on the resume.
+        private async UniTask<ConnectionStatus> RunWhileResumedAsync(CancellationToken cancellation)
+        {
+            while (true)
+            {
+                await WaitForResumeAsync(cancellation);
+                using var untilPause = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                using var pausing = _lifecycle.IsPaused
+                    .Where(static paused => paused)
+                    .Subscribe(untilPause, static (_, source) => source.Cancel());
+                try
+                {
+                    return await RunSessionsAsync(untilPause.Token);
+                }
+                catch (Exception) when (untilPause.IsCancellationRequested && !cancellation.IsCancellationRequested)
+                {
+                    _status.Value = ConnectionStatus.Retrying;
+                }
+            }
+        }
+
+        private async UniTask WaitForResumeAsync(CancellationToken cancellation)
+        {
+            var resumed = new UniTaskCompletionSource();
+            using var waiting = _lifecycle.IsPaused
+                .Where(static paused => !paused)
+                .Subscribe(resumed, static (_, source) => source.TrySetResult());
+            await resumed.Task.AttachExternalCancellation(cancellation);
         }
 
         private async UniTask<ConnectionStatus> RunSessionsAsync(CancellationToken cancellation)

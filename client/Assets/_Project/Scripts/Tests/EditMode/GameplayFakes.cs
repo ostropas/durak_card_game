@@ -29,10 +29,12 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeMatch : IMatchModel, IMatchService
     {
         public readonly ReactiveProperty<MatchState> Value = new();
+        public readonly ReactiveProperty<SeatStatus> Status = new();
         public readonly List<MatchAction> Played = new();
         public int Joins;
 
         public ReadOnlyReactiveProperty<MatchState> State => Value;
+        public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => Status;
 
         public void Join() => Joins++;
 

@@ -3,10 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
 using Durak.Client.Root;
+using Durak.Client.Root.Navigation;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -20,6 +22,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeLoadingScreen _loadingScreen;
         private FakeSceneFlow _sceneFlow;
         private RecordingLogHandler _logHandler;
+        private ScopeLifetime _lifetime;
 
         [SetUp]
         public void SetUp()
@@ -28,7 +31,11 @@ namespace Durak.Client.Tests.EditMode
             _loadingScreen = new FakeLoadingScreen(_log);
             _sceneFlow = new FakeSceneFlow(_log);
             _logHandler = new RecordingLogHandler();
+            _lifetime = new ScopeLifetime();
         }
+
+        [TearDown]
+        public void TearDown() => _lifetime.Dispose();
 
         [UnityTest]
         public IEnumerator StartAsync_RunsStepsInOrder_ThenOpensMainMenu_ThenHidesScreen() => UniTask.ToCoroutine(async () =>
@@ -86,8 +93,11 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_logHandler.Exceptions, Has.Exactly(1).InstanceOf<OperationCanceledException>());
         });
 
-        private InitializationLogic CreateLogic(params IInitializationStep[] steps) =>
-            new(steps, _loadingScreen, _sceneFlow, new Logger(_logHandler));
+        private InitializationLogic CreateLogic(params IInitializationStep[] steps)
+        {
+            var logger = new Logger(_logHandler);
+            return new InitializationLogic(steps, _loadingScreen, new SceneNavigation(_sceneFlow, _loadingScreen, logger, _lifetime), logger);
+        }
 
         private sealed class RecordingStep : IInitializationStep
         {

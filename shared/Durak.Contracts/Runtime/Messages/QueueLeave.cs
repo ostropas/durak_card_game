@@ -2,7 +2,7 @@ using MessagePack;
 
 namespace Durak.Contracts
 {
-    /// <summary>Stops looking for a match. Changes nothing once a match has been found.</summary>
+    /// <summary>Leaves the table. It ends the search for a match, and in a running match a bot plays the seat until <see cref="QueueJoin"/> returns the player to it.</summary>
     [MessagePackObject]
     public sealed record QueueLeave;
 }

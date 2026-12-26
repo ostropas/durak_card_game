@@ -21,10 +21,11 @@ namespace Durak.Client.Gameplay.Opponent
 
         public void Initialize() =>
             _model.State
-                .Subscribe(_view, static (state, view) => Show(state, view))
+                .CombineLatest(_model.OpponentStatus, static (state, status) => (state, status))
+                .Subscribe(_view, static (opponent, view) => Show(opponent.state, opponent.status, view))
                 .AddTo(_lifetime);
 
-        private static void Show(MatchState state, OpponentView view)
+        private static void Show(MatchState state, SeatStatus status, OpponentView view)
         {
             if (state == null)
             {
@@ -33,7 +34,7 @@ namespace Durak.Client.Gameplay.Opponent
             }
 
             var takes = state.View.Phase == MatchPhase.Taking && !state.IsDefending;
-            view.Show(MatchText.Opponent(state), state.View.CardCounts[state.OpponentSeat], takes);
+            view.Show(MatchText.OpponentName(state, status), state.View.CardCounts[state.OpponentSeat], takes);
         }
     }
 }

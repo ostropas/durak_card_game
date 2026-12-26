@@ -126,8 +126,10 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeAppLifecycle : IAppLifecycle
     {
         public readonly Subject<Unit> Background = new();
+        public readonly ReactiveProperty<bool> Paused = new();
 
         public Observable<Unit> Backgrounded => Background;
+        public ReadOnlyReactiveProperty<bool> IsPaused => Paused;
     }
 
     internal sealed class FakeVibrator : IVibrator

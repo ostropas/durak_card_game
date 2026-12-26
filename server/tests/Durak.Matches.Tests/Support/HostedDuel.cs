@@ -14,13 +14,26 @@ internal sealed class HostedDuel
 
     public static readonly TimeSpan TurnTime = TimeSpan.FromSeconds(30);
 
+    // Shorter than a turn, so that a test can tell which of the two has run out.
+    public static readonly TimeSpan ReturnTime = TimeSpan.FromSeconds(20);
+
+    public static readonly MatchOptions Options = new() { TurnTime = TurnTime, ReturnTime = ReturnTime };
+
     private readonly Inboxes _inboxes = new();
+    private readonly Dictionary<PlayerId, object> _connections;
     private readonly MatchHost _host;
 
     private HostedDuel(DurakGame game, PlayerId[] bots)
     {
-        _host = new MatchHost(MatchId, game, bots, _inboxes, Time, TurnTime);
+        _connections = game.Seats.Except(bots).ToDictionary(player => player, _ => new object());
+        _host = new MatchHost(MatchId, game, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Time, Options);
         Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
+    }
+
+    public event Action<PlayerId, Envelope> Sending
+    {
+        add => _inboxes.Sending += value;
+        remove => _inboxes.Sending -= value;
     }
 
     public FakeTimeProvider Time { get; } = new();
@@ -60,7 +73,28 @@ internal sealed class HostedDuel
 
     public bool Rejoin(PlayerId player)
     {
-        return _host.TryRejoin(player);
+        _connections[player] = new object();
+        return _host.TryRejoin(CurrentParticipant(player));
+    }
+
+    public Participant CurrentParticipant(PlayerId player)
+    {
+        return new Participant(player, _connections[player]);
+    }
+
+    public void Disconnect(Participant participant)
+    {
+        _host.Disconnect(participant);
+    }
+
+    public void LoseConnection(PlayerId player)
+    {
+        Disconnect(CurrentParticipant(player));
+    }
+
+    public void Leave(PlayerId player)
+    {
+        _host.Leave(CurrentParticipant(player));
     }
 
     public bool Send<T>(PlayerId player, MessageType type, T message, uint requestId = 1)
@@ -89,6 +123,11 @@ internal sealed class HostedDuel
     public Task<MatchUpdate> UpdateAsync(PlayerId player)
     {
         return ReceiveAsync<MatchUpdate>(player, MessageType.MatchUpdate);
+    }
+
+    public Task<SeatStatusChanged> StatusAsync(PlayerId player)
+    {
+        return ReceiveAsync<SeatStatusChanged>(player, MessageType.SeatStatusChanged);
     }
 
     public Task<CommandReply> ReplyAsync(PlayerId player)

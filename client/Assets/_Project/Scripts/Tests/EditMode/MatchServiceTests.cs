@@ -90,20 +90,48 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void LeavingTheTable_StopsTheSearchButNotAMatch([Values] bool matchFound)
+        public void LeavingTheTable_IsToldToTheServer([Values] bool matchFound)
         {
             if (matchFound)
             {
                 Found(Match);
+                Snapshot(3, SixOfClubs);
             }
 
             _client.Sent.Clear();
 
             _service.Dispose();
 
-            Assert.That(
-                _client.Sent.Select(sent => sent.Type),
-                Is.EqualTo(matchFound ? Array.Empty<MessageType>() : new[] { MessageType.QueueLeave }));
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueLeave }));
+        }
+
+        [Test]
+        public void LeavingTheTable_AfterTheEnd_SendsNothing()
+        {
+            Found(Match);
+            Finish(8);
+            _client.Sent.Clear();
+
+            _service.Dispose();
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void OpponentStatus_FollowsTheServerAndKeepsTheState()
+        {
+            Found(Match, againstBot: false);
+            Snapshot(3, SixOfClubs, SeatStatus.Disconnected, SeatStatus.Connected);
+            var state = State;
+            Assert.That(_service.OpponentStatus.CurrentValue, Is.EqualTo(SeatStatus.Disconnected));
+
+            _client.Receive(MessageType.SeatStatusChanged, new SeatStatusChanged(0, SeatStatus.PlayedByBot));
+
+            Assert.That(_service.OpponentStatus.CurrentValue, Is.EqualTo(SeatStatus.PlayedByBot));
+            Assert.That(State, Is.SameAs(state), "a new state restarts the turn timer and drops the selected card");
+
+            Snapshot(4, SixOfClubs);
+            Assert.That(_service.OpponentStatus.CurrentValue, Is.EqualTo(SeatStatus.Connected), "an older server names no statuses");
         }
 
         [Test]
@@ -232,8 +260,8 @@ namespace Durak.Client.Tests.EditMode
         private void Found(Guid match, bool againstBot = true) =>
             _client.Receive(MessageType.MatchFound, new MatchFound(match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }));
 
-        private void Snapshot(int version, Card card) =>
-            _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(version, View(new[] { card }), new[] { Attack(card) }));
+        private void Snapshot(int version, Card card, params SeatStatus[] statuses) =>
+            _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(version, View(new[] { card }), new[] { Attack(card) }, null, statuses.Length == 0 ? null : statuses));
 
         private void Update(int version, Card card) =>
             _client.Receive(MessageType.MatchUpdate, new MatchUpdate(version, Array.Empty<MatchEvent>(), View(new[] { card }), new[] { Attack(card) }));

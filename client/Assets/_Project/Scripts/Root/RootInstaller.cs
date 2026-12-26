@@ -37,7 +37,9 @@ namespace Durak.Client.Root
             builder.RegisterInstance(MotionScheduler.UpdateIgnoreTimeScale);
             // Not UpdateRealtime: in R3 1.3.1 its timers fire on their first frame.
             builder.RegisterInstance(UnityTimeProvider.UpdateIgnoreTimeScale);
-            builder.Register<AppLifecycle>(Lifetime.Singleton).As<IAppLifecycle>();
+            builder.RegisterComponentOnNewGameObject<AppLifecycle>(Lifetime.Singleton)
+                .UnderTransform(root.transform)
+                .As<IAppLifecycle>();
             builder.RegisterScopeLifetime();
 
             builder.RegisterComponentInNewPrefab(loadingScreen, Lifetime.Singleton)
@@ -48,7 +50,8 @@ namespace Durak.Client.Root
             builder.Register<SceneFlow>(Lifetime.Singleton)
                 .As<ISceneFlow>()
                 .WithParameter<LifetimeScope>(root);
-            builder.Register<SceneNavigation>(Lifetime.Singleton).As<ISceneNavigation>();
+            builder.Register<SceneNavigation>(Lifetime.Singleton).AsSelf().As<ISceneNavigation>();
+            builder.RegisterEntryPoint<RunningMatchReturn>();
 
             builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();

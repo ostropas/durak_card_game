@@ -1,3 +1,4 @@
+using Durak.Contracts;
 using R3;
 
 namespace Durak.Client.Gameplay.Match
@@ -6,5 +7,6 @@ namespace Durak.Client.Gameplay.Match
     {
         // Null while the player waits for a match.
         ReadOnlyReactiveProperty<MatchState> State { get; }
+        ReadOnlyReactiveProperty<SeatStatus> OpponentStatus { get; }
     }
 }

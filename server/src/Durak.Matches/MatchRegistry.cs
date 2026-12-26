@@ -20,19 +20,22 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
         }
     }
 
-    public bool TryRejoin(PlayerId player)
+    public bool TryRejoin(Participant participant)
     {
+        ArgumentNullException.ThrowIfNull(participant);
+
         lock (_gate)
         {
-            return _matches.TryGetValue(player, out var match) && match.TryRejoin(player);
+            return _matches.TryGetValue(participant.Player, out var match) && match.TryRejoin(participant);
         }
     }
 
-    public void Start(params PlayerId[] players)
+    public void Start(params Participant[] participants)
     {
-        ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(participants);
 
-        var match = Create(players);
+        PlayerId[] players = [.. participants.Select(participant => participant.Player)];
+        var match = Create(participants);
         Task[] previous;
         lock (_gate)
         {
@@ -50,25 +53,41 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        MatchHost? match;
-        lock (_gate)
-        {
-            match = _matches.GetValueOrDefault(player);
-        }
-
-        if (match is null || !match.TryPost(player, command))
+        if (Find(player) is not { } match || !match.TryPost(player, command))
         {
             var reply = new CommandReply(CommandOutcome.Rejected, Contracts.RejectionReason.GameFinished);
             messenger.Send(player, new Envelope(MessageType.CommandReply, command.RequestId, ProtocolSerializer.Serialize(reply)));
         }
     }
 
-    private MatchHost Create(PlayerId[] players)
+    public void Disconnect(Participant participant)
     {
-        PlayerId[] bots = [.. Enumerable.Range(players.Length, SeatsPerMatch - players.Length).Select(_ => new PlayerId(Guid.NewGuid()))];
+        ArgumentNullException.ThrowIfNull(participant);
+
+        Find(participant.Player)?.Disconnect(participant);
+    }
+
+    public void Leave(Participant participant)
+    {
+        ArgumentNullException.ThrowIfNull(participant);
+
+        Find(participant.Player)?.Leave(participant);
+    }
+
+    private MatchHost? Find(PlayerId player)
+    {
+        lock (_gate)
+        {
+            return _matches.GetValueOrDefault(player);
+        }
+    }
+
+    private MatchHost Create(Participant[] participants)
+    {
+        var bots = Enumerable.Range(participants.Length, SeatsPerMatch - participants.Length).Select(_ => new PlayerId(Guid.NewGuid()));
         var random = new SeededRandomSource(RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength));
-        var game = DurakGame.Create([.. players, .. bots], random);
-        return new MatchHost(Guid.NewGuid(), game, bots, messenger, time, options.TurnTime);
+        var game = DurakGame.Create([.. participants.Select(participant => participant.Player), .. bots], random);
+        return new MatchHost(Guid.NewGuid(), game, participants, messenger, time, options);
     }
 
     private async Task RunAsync(MatchHost match, PlayerId[] players, Task previousEnded)
