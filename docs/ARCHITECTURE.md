@@ -402,7 +402,7 @@ The loading screen is an overlay owned by Root, not a scene. `RootLifetimeScope`
 
 A separate loading scene was rejected. It has to load before it can show anything, it adds a load and an unload to every switch, and it needs camera and Canvas sorting coordinated across three scenes.
 
-Bootstrap has no camera and no EventSystem. Each child scene brings its own Main Camera (with the AudioListener) and EventSystem, and only one child scene is loaded at a time.
+Bootstrap has no camera and no EventSystem. Its `RootLifetimeScope` object holds the only AudioListener, so the music goes on while scenes switch; a camera in a child scene has none. Each child scene brings its own Main Camera and EventSystem, and only one child scene is loaded at a time.
 
 #### IScopeLifetime: Subscription Lifetime
 
