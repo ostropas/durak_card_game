@@ -17,7 +17,8 @@ public sealed class MatchRegistryTests
 
     public MatchRegistryTests()
     {
-        _matches = new MatchRegistry(_inboxes, _time, new MatchOptions(), NullLogger<MatchRegistry>.Instance);
+        var options = new MatchOptions { MinBotThinkTime = TimeSpan.Zero, MaxBotThinkTime = TimeSpan.Zero };
+        _matches = new MatchRegistry(_inboxes, _time, options, NullLogger<MatchRegistry>.Instance);
     }
 
     [Fact]

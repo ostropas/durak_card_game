@@ -143,6 +143,7 @@ public sealed class MatchHostTests
         var attack = await duel.UpdateAsync(Alice);
         Assert.Equal(1, attack.StateVersion);
         Assert.Empty(attack.Clocks);
+        duel.Time.Advance(BotThinkTime);
         var answer = await duel.UpdateAsync(Alice);
         Assert.Equal(2, answer.StateVersion);
         Assert.Equal([new MatchEvent(MatchEventKind.CardDefended, 1, Card("Q♣"), Card("9♣"), 0)], answer.Events);
@@ -155,9 +156,50 @@ public sealed class MatchHostTests
         var duel = Deal(AliceHand, BobHand, stock: "7♥ 8♥ A♦", bots: Alice);
         await duel.SnapshotAsync(Bob);
 
+        duel.Time.Advance(BotThinkTime);
         var opening = await duel.UpdateAsync(Bob);
 
         Assert.Equal([new MatchEvent(MatchEventKind.CardAttacked, 0, Card("9♣"), null, 0)], opening.Events);
+    }
+
+    [Theory]
+    [InlineData(false, 1000)]
+    [InlineData(true, 2000)]
+    public async Task Bot_ThinksForARandomTimeWithinTheBounds(bool longest, int milliseconds)
+    {
+        var duel = Deal(AliceHand, BobHand, stock: "7♥ 8♥ A♦", new EdgeRandomSource(longest), Alice);
+        await duel.SnapshotAsync(Bob);
+
+        duel.Time.Advance(TimeSpan.FromMilliseconds(milliseconds - 1));
+        duel.Rejoin(Bob);
+        Assert.Equal(0, (await duel.SnapshotAsync(Bob)).StateVersion);
+        duel.Time.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(1, (await duel.UpdateAsync(Bob)).StateVersion);
+    }
+
+    [Fact]
+    public async Task ThrowIn_MakesTheBotThinkAnew()
+    {
+        var duel = Deal(AliceHand, BobHand, stock: "7♥ 8♥ A♦", bots: Bob);
+        await duel.SnapshotAsync(Alice);
+        duel.Send(Alice, MessageType.Attack, new Attack(0, Card("9♣")));
+        await duel.ReplyAsync(Alice);
+        await duel.UpdateAsync(Alice);
+
+        duel.Time.Advance(BotThinkTime - TimeSpan.FromMilliseconds(1));
+        duel.Send(Alice, MessageType.Attack, new Attack(1, Card("9♠")));
+        await duel.ReplyAsync(Alice);
+        Assert.Equal(2, (await duel.UpdateAsync(Alice)).StateVersion);
+
+        duel.Time.Advance(BotThinkTime - TimeSpan.FromMilliseconds(1));
+        duel.Rejoin(Alice);
+        Assert.Equal(2, (await duel.SnapshotAsync(Alice)).StateVersion);
+        duel.Time.Advance(TimeSpan.FromMilliseconds(1));
+
+        var answer = await duel.UpdateAsync(Alice);
+        Assert.Equal(3, answer.StateVersion);
+        Assert.Equal(MatchEventKind.CardDefended, Assert.Single(answer.Events).Kind);
     }
 
     [Fact]
@@ -276,7 +318,7 @@ public sealed class MatchHostTests
                 time.Advance(TurnTime);
             }
         };
-        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, time, Options);
+        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, time, Options, BotPace);
         _ = host.RunAsync();
         await inboxes.NextAsync(Alice);
         var start = ProtocolSerializer.Deserialize<MatchSnapshot>((await inboxes.NextAsync(Alice)).Payload);
@@ -341,7 +383,7 @@ public sealed class MatchHostTests
     public async Task FailedMatch_TakesNoMoreCommands()
     {
         var game = DurakGame.Create([Alice, Bob], new StubRandomSource(0));
-        var host = new MatchHost(MatchId, game, [new Participant(Alice, _phone), new Participant(Bob, _phone)], new BrokenMessenger(), new FakeTimeProvider(), Options);
+        var host = new MatchHost(MatchId, game, [new Participant(Alice, _phone), new Participant(Bob, _phone)], new BrokenMessenger(), new FakeTimeProvider(), Options, BotPace);
 
         await Assert.ThrowsAsync<IOException>(host.RunAsync);
 
@@ -368,6 +410,14 @@ public sealed class MatchHostTests
         await duel.SnapshotAsync(Alice);
         await duel.SnapshotAsync(Bob);
         return duel;
+    }
+
+    private sealed class EdgeRandomSource(bool highest) : IRandomSource
+    {
+        public int NextBelow(int exclusiveMax)
+        {
+            return highest ? exclusiveMax - 1 : 0;
+        }
     }
 
     private sealed class BrokenMessenger : IPlayerMessenger

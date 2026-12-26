@@ -12,11 +12,21 @@ public sealed class WholeMatchTests
     {
         var duel = HostedDuel.Shuffle(seed, bots: HostedDuel.Bob);
 
-        var (_, end) = await Client(duel, HostedDuel.Alice, seed).PlayAsync();
+        var (_, end) = await new RandomClient(ReceiveAsync, envelope => duel.Send(HostedDuel.Alice, envelope), seed).PlayAsync();
         await duel.Completion;
 
         Assert.Equal(MatchPhase.Finished, end.Phase);
         Assert.True(duel.HasNoMessages(HostedDuel.Bob));
+
+        Task<Envelope> ReceiveAsync()
+        {
+            if (duel.HasNoMessages(HostedDuel.Alice))
+            {
+                duel.Time.Advance(HostedDuel.BotThinkTime);
+            }
+
+            return duel.NextAsync(HostedDuel.Alice);
+        }
     }
 
     [Property]
