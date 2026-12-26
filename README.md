@@ -38,4 +38,4 @@ Client: open `client/` in Unity Hub with the editor version from `client/Project
 
 ## AI-Assisted Development
 
-Rules for AI agents live in [AGENTS.md](AGENTS.md). Every non-trivial change goes through a code-review agent that checks it against those rules (`.agents/skills/code-review/SKILL.md`).
+Rules for AI agents live in [AGENTS.md](AGENTS.md). Every non-trivial change goes through a code-review agent that checks it against those rules (`.agents/skills/code-review/SKILL.md`). On a pull request, a second model (Gemini, `.github/workflows/ai-review.yml`) reviews the diff against the same rules and leaves one comment, updated on every push.
