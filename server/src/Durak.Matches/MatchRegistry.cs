@@ -85,9 +85,13 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
     private MatchHost Create(Participant[] participants)
     {
         var bots = Enumerable.Range(participants.Length, SeatsPerMatch - participants.Length).Select(_ => new PlayerId(Guid.NewGuid()));
-        var random = new SeededRandomSource(RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength));
-        var game = DurakGame.Create([.. participants.Select(participant => participant.Player), .. bots], random);
-        return new MatchHost(Guid.NewGuid(), game, participants, messenger, time, options);
+        var game = DurakGame.Create([.. participants.Select(participant => participant.Player), .. bots], CreateRandom());
+        return new MatchHost(Guid.NewGuid(), game, participants, messenger, time, options, botPace: CreateRandom());
+    }
+
+    private static SeededRandomSource CreateRandom()
+    {
+        return new SeededRandomSource(RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength));
     }
 
     private async Task RunAsync(MatchHost match, PlayerId[] players, Task previousEnded)

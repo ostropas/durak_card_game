@@ -17,16 +17,26 @@ internal sealed class HostedDuel
     // Shorter than a turn, so that a test can tell which of the two has run out.
     public static readonly TimeSpan ReturnTime = TimeSpan.FromSeconds(20);
 
-    public static readonly MatchOptions Options = new() { TurnTime = TurnTime, ReturnTime = ReturnTime };
+    public static readonly TimeSpan BotThinkTime = TimeSpan.FromSeconds(1.25);
+
+    public static readonly MatchOptions Options = new()
+    {
+        TurnTime = TurnTime,
+        ReturnTime = ReturnTime,
+        MinBotThinkTime = TimeSpan.FromSeconds(1),
+        MaxBotThinkTime = TimeSpan.FromSeconds(2),
+    };
+
+    public static readonly IRandomSource BotPace = new StubRandomSource((int)(BotThinkTime - Options.MinBotThinkTime).TotalMilliseconds);
 
     private readonly Inboxes _inboxes = new();
     private readonly Dictionary<PlayerId, object> _connections;
     private readonly MatchHost _host;
 
-    private HostedDuel(DurakGame game, PlayerId[] bots)
+    private HostedDuel(DurakGame game, PlayerId[] bots, IRandomSource? botPace = null)
     {
         _connections = game.Seats.Except(bots).ToDictionary(player => player, _ => new object());
-        _host = new MatchHost(MatchId, game, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Time, Options);
+        _host = new MatchHost(MatchId, game, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Time, Options, botPace ?? BotPace);
         Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
     }
 
@@ -40,14 +50,14 @@ internal sealed class HostedDuel
 
     public Task Completion { get; }
 
-    public static HostedDuel Deal(string alice, string bob, string stock = "", params PlayerId[] bots)
+    public static HostedDuel Deal(string alice, string bob, string stock = "", IRandomSource? botPace = null, params PlayerId[] bots)
     {
         var deck = Cards.Hand(alice).Zip(Cards.Hand(bob), (first, second) => new[] { first, second })
             .SelectMany(pair => pair)
             .Concat(Cards.Hand(stock))
             .ToList();
 
-        return new HostedDuel(DurakGame.Create([Alice, Bob], deck, new StubRandomSource(0)), bots);
+        return new HostedDuel(DurakGame.Create([Alice, Bob], deck, new StubRandomSource(0)), bots, botPace);
     }
 
     public static HostedDuel Shuffle(int seed, params PlayerId[] bots)

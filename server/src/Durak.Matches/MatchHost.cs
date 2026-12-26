@@ -18,17 +18,20 @@ public sealed class MatchHost
     private readonly IPlayerMessenger _messenger;
     private readonly TimeProvider _time;
     private readonly MatchOptions _options;
+    private readonly IRandomSource _botPace;
     private volatile bool _isOver;
     private long _turnStartedAt;
     private ITimer? _turnTimer;
+    private ITimer? _botTimer;
 
-    public MatchHost(Guid id, DurakGame game, IReadOnlyCollection<Participant> participants, IPlayerMessenger messenger, TimeProvider time, MatchOptions options)
+    public MatchHost(Guid id, DurakGame game, IReadOnlyCollection<Participant> participants, IPlayerMessenger messenger, TimeProvider time, MatchOptions options, IRandomSource botPace)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(messenger);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(botPace);
 
         Id = id;
         _game = game;
@@ -37,6 +40,7 @@ public sealed class MatchHost
         _messenger = messenger;
         _time = time;
         _options = options;
+        _botPace = botPace;
     }
 
     public Guid Id { get; }
@@ -79,8 +83,6 @@ public sealed class MatchHost
                 Welcome(seat.Player);
             }
 
-            PostBotTurn();
-
             await foreach (var post in _mailbox.Reader.ReadAllAsync())
             {
                 Handle(post);
@@ -90,6 +92,7 @@ public sealed class MatchHost
         {
             Close();
             _turnTimer?.Dispose();
+            StopBotTurn();
             foreach (var seat in _humans)
             {
                 seat.ReturnTimer?.Dispose();
@@ -186,13 +189,13 @@ public sealed class MatchHost
 
         seat.ReturnTimer?.Dispose();
         seat.Status = status;
+        EnsureBotTurn();
+
         var changed = new SeatStatusChanged(_seats.IndexOf(seat), status);
         foreach (var other in _humans.Where(other => other != seat))
         {
             Send(other.Player, MessageType.SeatStatusChanged, NoRequest, changed);
         }
-
-        PostBotTurn();
     }
 
     private void Execute(PlayerId player, MatchCommand command)
@@ -233,19 +236,23 @@ public sealed class MatchHost
 
     private void MoveForBot(int version)
     {
-        if (version != StateVersion)
+        if (version == StateVersion && ChooseBotMove() is var (player, move))
         {
-            return;
+            Advance(_game.Execute(player, move).Events);
         }
+    }
 
+    private (PlayerId Player, GameCommand Move)? ChooseBotMove()
+    {
         foreach (var seat in _seats.Where(IsBotToMove))
         {
             if (EasyBot.Choose(_game.GetViewFor(seat.Player), _game.GetAvailableActions(seat.Player)) is { } move)
             {
-                Advance(_game.Execute(seat.Player, move).Events);
-                return;
+                return (seat.Player, move);
             }
         }
+
+        return null;
     }
 
     private bool IsBotToMove(Seat seat)
@@ -259,19 +266,13 @@ public sealed class MatchHost
         StateVersion++;
         StartTurn();
 
-        var ended = events.OfType<GameEvent.GameEnded>().Any();
-        if (ended)
+        if (events.OfType<GameEvent.GameEnded>().Any())
         {
             // Before the last update: a player who has seen it may ask for a new match at once.
             Close();
         }
 
         SendUpdates(events);
-
-        if (!ended)
-        {
-            PostBotTurn();
-        }
     }
 
     private void StartTurn()
@@ -280,11 +281,33 @@ public sealed class MatchHost
         _turnTimer?.Dispose();
         _turnStartedAt = _time.GetTimestamp();
         _turnTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.TurnExpired(version)), null, _options.TurnTime, Timeout.InfiniteTimeSpan);
+
+        StopBotTurn();
+        EnsureBotTurn();
     }
 
-    private void PostBotTurn()
+    private void EnsureBotTurn()
     {
-        _mailbox.Writer.TryWrite(new Post.BotTurn(StateVersion));
+        if (ChooseBotMove() is null)
+        {
+            StopBotTurn();
+            return;
+        }
+
+        var version = StateVersion;
+        _botTimer ??= _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.BotTurn(version)), null, NextBotThinkTime(), Timeout.InfiniteTimeSpan);
+    }
+
+    private void StopBotTurn()
+    {
+        _botTimer?.Dispose();
+        _botTimer = null;
+    }
+
+    private TimeSpan NextBotThinkTime()
+    {
+        var spread = (int)(_options.MaxBotThinkTime - _options.MinBotThinkTime).TotalMilliseconds;
+        return _options.MinBotThinkTime + TimeSpan.FromMilliseconds(_botPace.NextBelow(spread + 1));
     }
 
     private void Reply(PlayerId player, MatchCommand command, CommandReply reply)

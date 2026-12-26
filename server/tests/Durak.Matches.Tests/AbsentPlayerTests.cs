@@ -29,6 +29,7 @@ public sealed class AbsentPlayerTests
 
         duel.Time.Advance(Moment);
         Assert.Equal(new SeatStatusChanged(0, SeatStatus.PlayedByBot), await duel.StatusAsync(Bob));
+        duel.Time.Advance(BotThinkTime);
         var move = await duel.UpdateAsync(Bob);
         Assert.Equal([new MatchEvent(MatchEventKind.CardAttacked, 0, Card("9♣"), null, 0)], move.Events);
     }
@@ -82,6 +83,7 @@ public sealed class AbsentPlayerTests
         await duel.StatusAsync(Bob);
         duel.Time.Advance(ReturnTime);
         await duel.StatusAsync(Bob);
+        duel.Time.Advance(BotThinkTime);
         await duel.UpdateAsync(Bob);
 
         var snapshot = await SnapshotAfterRejoinAsync(duel, Alice, skipped: 1);
@@ -119,6 +121,9 @@ public sealed class AbsentPlayerTests
         duel.LoseConnection(Alice);
 
         Assert.Equal(new SeatStatusChanged(0, SeatStatus.PlayedByBot), await duel.StatusAsync(Bob));
+        duel.Time.Advance(BotThinkTime - Moment);
+        Assert.Equal(0, (await SnapshotAfterRejoinAsync(duel, Bob)).StateVersion);
+        duel.Time.Advance(Moment);
         var move = await duel.UpdateAsync(Bob);
         Assert.Equal([new MatchEvent(MatchEventKind.CardAttacked, 0, Card("9♣"), null, 0)], move.Events);
         Assert.Equal([new SeatClock(1, 30_000, 30_000)], move.Clocks);
@@ -135,6 +140,7 @@ public sealed class AbsentPlayerTests
                 && ProtocolSerializer.Deserialize<SeatStatusChanged>(envelope.Payload).Status == SeatStatus.PlayedByBot)
             {
                 duel.Rejoin(Alice);
+                duel.Time.Advance(BotThinkTime);
             }
         };
 
@@ -143,6 +149,40 @@ public sealed class AbsentPlayerTests
         await duel.StatusAsync(Bob);
         Assert.Equal(SeatStatus.Connected, (await duel.StatusAsync(Bob)).Status);
         Assert.Equal(0, (await SnapshotAfterRejoinAsync(duel, Bob)).StateVersion);
+    }
+
+    [Fact]
+    public async Task OpponentWhoseConnectionBlinks_DoesNotHoldTheBotBack()
+    {
+        var duel = await DealAsync();
+        duel.Leave(Alice);
+        await duel.StatusAsync(Bob);
+
+        duel.Time.Advance(BotThinkTime - Moment);
+        duel.LoseConnection(Bob);
+        Assert.Equal(0, (await SnapshotAfterRejoinAsync(duel, Bob)).StateVersion);
+        duel.Time.Advance(Moment);
+
+        Assert.Equal(1, (await duel.UpdateAsync(Bob)).StateVersion);
+    }
+
+    [Fact]
+    public async Task PlayerWhoReturnsAndLeavesAgain_LeavesABotThatThinksAnew()
+    {
+        var duel = await DealAsync();
+        duel.Leave(Alice);
+        await duel.StatusAsync(Bob);
+        duel.Time.Advance(BotThinkTime - Moment);
+
+        duel.Rejoin(Alice);
+        duel.Leave(Alice);
+        await duel.StatusAsync(Bob);
+        await duel.StatusAsync(Bob);
+        duel.Time.Advance(BotThinkTime - Moment);
+        Assert.Equal(0, (await SnapshotAfterRejoinAsync(duel, Bob)).StateVersion);
+        duel.Time.Advance(Moment);
+
+        Assert.Equal(1, (await duel.UpdateAsync(Bob)).StateVersion);
     }
 
     [Fact]
@@ -176,6 +216,7 @@ public sealed class AbsentPlayerTests
         Assert.Equal(0, snapshot.StateVersion);
         Assert.Equal([SeatStatus.PlayedByBot, SeatStatus.Connected], snapshot.Statuses);
         Assert.Empty(snapshot.Clocks);
+        duel.Time.Advance(BotThinkTime);
         Assert.Equal(1, (await duel.UpdateAsync(Bob)).StateVersion);
     }
 

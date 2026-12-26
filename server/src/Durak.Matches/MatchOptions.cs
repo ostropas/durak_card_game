@@ -6,5 +6,9 @@ public sealed class MatchOptions
 
     public TimeSpan ReturnTime { get; init; } = TimeSpan.FromSeconds(60);
 
+    public TimeSpan MinBotThinkTime { get; init; } = TimeSpan.FromSeconds(0.7);
+
+    public TimeSpan MaxBotThinkTime { get; init; } = TimeSpan.FromSeconds(1.5);
+
     public TimeSpan BotDelay { get; init; } = TimeSpan.FromSeconds(10);
 }

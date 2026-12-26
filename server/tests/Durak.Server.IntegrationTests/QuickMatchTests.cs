@@ -16,7 +16,11 @@ public sealed class QuickMatchTests
     [Fact]
     public async Task Player_PlaysAWholeMatchAgainstABot()
     {
-        using var server = new TestServer(BotAtOnce, ("Realtime:MaxMessagesPerSecond", "10000"));
+        using var server = new TestServer(
+            BotAtOnce,
+            ("Matches:MinBotThinkTime", "00:00:00"),
+            ("Matches:MaxBotThinkTime", "00:00:00"),
+            ("Realtime:MaxMessagesPerSecond", "10000"));
         var (client, _) = await server.SignInAsync("alice");
         using var _1 = client;
 
