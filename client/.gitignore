@@ -103,6 +103,9 @@ InitTestScene*.unity*
 # files in platform-specific subfolders, for example:
 # /Assets/AddressableAssetsData/OSX/addressables_content_state.bin
 /[Aa]ssets/AddressableAssetsData/*/*.bin*
+# The Android content build writes its script cache here
+/[Aa]ssets/AddressableAssetsData/Android/
+/[Aa]ssets/AddressableAssetsData/Android.meta
 
 # Visual Scripting auto-generated files
 /[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db

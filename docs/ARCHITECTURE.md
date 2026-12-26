@@ -1090,6 +1090,8 @@ A schema migration must leave the previous revision working: after a deploy that
 **`client.yml`**:
 GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → APK (the Addressables content build runs as part of the player build) as an artifact and in **GitHub Releases** on a `v*` tag. Until that build runs in CI, a release carries an APK built locally from the tagged commit.
 
+**Merge gate:** `main` takes a change only through a pull request whose `build-and-test` and `editmode-tests` jobs passed (the `Protect main` ruleset). Both jobs report on every pull request, because a required check that never starts blocks the merge; `editmode-tests` skips its work when the pull request leaves `client/` and `shared/` alone.
+
 **`ai-review.yml`**, on pull requests:
 `.github/scripts/ai-review.sh` sends the diff, without Unity's serialized assets, to the Gemini API together with the rules of `AGENTS.md` as they stand on the base branch. It keeps one comment per pull request and updates it on every push with which earlier problems were fixed. It is a second opinion from a model that did not write the code and it sees only the diff, so it does not block a merge unless the `AI_REVIEW_BLOCKING` variable is set. It needs the `GEMINI_API_KEY` secret.
 
@@ -1136,10 +1138,11 @@ The order is risk first. M2 proves the whole path from a commit to a device and 
 | **M3. Match slice** | In progress | 1v1 throw-in against a bot or a player, through the cloud: protocol messages, Firebase token verification in `Hello`, the match host, turn timers, snapshot and reconnect; the Gameplay scene with table, hand, animation queue, turn timer, result screen and sound; an Editor tool that plays a recorded match into the Gameplay scene | **Server-side game logic**, UI/UX, animation, audio, tools |
 | **M4. Accounts & Progress** | Planned | Profile, wallet and Elo rating through the idempotent grant path, PostgreSQL on Cloud SQL, the command log (ADR 0005) | Progress sync, **Firebase**, **GCP** |
 | **M5. Showcase** | Planned | The README of §15 with a 60–90 s video, the APK in GitHub Releases, the built / not built table, "How I used AI" | Presentation |
-| **M6. Stronger bot** | Later | `HardBot` on sampled deals, with its win rate against `EasyBot` measured and published | Game AI |
-| **M7. Live ops** | Later | A weekly leaderboard tournament, Remote Config flags and the force update, a themed event (Addressables content in the APK, switched on by Remote Config), emotes | **Live operations** |
-| **M8. Full table** | Later | 2–6 players, transfer mode, finishing order, OpenSkill rating | Rules depth |
-| **M9. Scale-out** | Later | Several server processes: Orleans or routing by match id, GKE, Terraform, OpenTelemetry, a load test with a deploy under load. Each step with its own ADR | Distributed systems, DevOps |
+| **M6. Localization** | Later | English, German, French, Spanish and Italian on Unity's built-in localization: every player-facing text by key with plural forms, a language switch in the settings, the glyphs the font atlases lack (`œ`, `Œ`, `„`), layouts checked with the longest translations | Localization, UI/UX |
+| **M7. Stronger bot** | Later | `HardBot` on sampled deals, with its win rate against `EasyBot` measured and published | Game AI |
+| **M8. Live ops** | Later | A weekly leaderboard tournament, Remote Config flags and the force update, a themed event (Addressables content in the APK, switched on by Remote Config), emotes | **Live operations** |
+| **M9. Full table** | Later | 2–6 players, transfer mode, finishing order, OpenSkill rating | Rules depth |
+| **M10. Scale-out** | Later | Several server processes: Orleans or routing by match id, GKE, Terraform, OpenTelemetry, a load test with a deploy under load. Each step with its own ADR | Distributed systems, DevOps |
 
 Without a milestone yet: global chat, FCM push, the analytics pipeline to BigQuery, the LiveOps console, a replay viewer, linking a Google account.
 
