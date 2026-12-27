@@ -129,6 +129,22 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void SearchForTheNextMatch_HasItsOwnPanel_SoTheActionBarStaysEmpty()
+        {
+            Assert.That(_bar.Action, Is.EqualTo("Cancel"));
+
+            _match.Search.Value = NextMatchStage.Looking;
+
+            Assert.That(_bar.Action, Is.Null);
+            Assert.That(_bar.Status, Is.EqualTo(""));
+
+            _match.Search.Value = NextMatchStage.NotSearching;
+
+            Assert.That(_bar.Action, Is.EqualTo("Cancel"));
+            Assert.That(_bar.Status, Is.EqualTo("Looking for an opponent..."));
+        }
+
+        [Test]
         public void Status_TellsTheDefenderWhatToDo()
         {
             var answers = new[] { Take() };
@@ -198,15 +214,15 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void ResultButtons_JoinAgainOrLeave()
+        public void ResultButtons_PlayAgainOrLeave()
         {
             _result.PlayAgain.OnNext(Unit.Default);
-            Assert.That(_match.Joins, Is.EqualTo(1));
+            Assert.That(_match.SearchesForTheNextMatch, Is.EqualTo(1));
             Assert.That(_navigation.Opened, Is.Empty);
 
             _result.MainMenu.OnNext(Unit.Default);
 
-            Assert.That(_match.Joins, Is.EqualTo(1));
+            Assert.That(_match.SearchesForTheNextMatch, Is.EqualTo(1));
             Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
         }
 

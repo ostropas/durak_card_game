@@ -4,6 +4,7 @@ using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
+using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using UnityEngine;
 using VContainer;

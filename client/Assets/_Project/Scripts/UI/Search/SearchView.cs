@@ -7,7 +7,7 @@ using TMPro;
 using UnityEngine;
 using VContainer;
 
-namespace Durak.Client.MainMenu.Search
+namespace Durak.Client.UI.Search
 {
     [RequireComponent(typeof(CanvasGroup))]
     [DisallowMultipleComponent]

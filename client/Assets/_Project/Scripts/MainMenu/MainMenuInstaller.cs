@@ -6,6 +6,7 @@ using Durak.Client.MainMenu.Navigation;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
+using Durak.Client.UI.Search;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;

@@ -46,8 +46,12 @@ namespace Durak.Client.Gameplay.ActionBar
         public void Initialize()
         {
             _playback.Shown
-                .CombineLatest(_playback.ActionsOnceShown, _model.IsMatchFound, static (shown, actions, found) => (shown?.State, actions, found))
-                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.found))
+                .CombineLatest(
+                    _playback.ActionsOnceShown,
+                    _model.IsMatchFound,
+                    _model.NextMatchSearch,
+                    static (shown, actions, found, search) => (shown?.State, actions, found, search))
+                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.found, match.search))
                 .AddTo(_lifetime);
 
             _view.ActionClicked
@@ -75,10 +79,11 @@ namespace Durak.Client.Gameplay.ActionBar
             }
         }
 
-        private void Show(MatchState state, IReadOnlyList<MatchAction> actions, bool isMatchFound)
+        private void Show(MatchState state, IReadOnlyList<MatchAction> actions, bool isMatchFound, NextMatchStage search)
         {
-            _view.ShowStatus(MatchText.Status(state, actions, isMatchFound));
-            var label = ButtonLabel(state, actions);
+            var isSearchOnItsOwnPanel = search != NextMatchStage.NotSearching;
+            _view.ShowStatus(isSearchOnItsOwnPanel ? "" : MatchText.Status(state, actions, isMatchFound));
+            var label = isSearchOnItsOwnPanel ? null : ButtonLabel(state, actions);
             if (label != _shown)
             {
                 _shown = label;

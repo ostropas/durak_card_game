@@ -1,6 +1,6 @@
 using R3;
 
-namespace Durak.Client.MainMenu.Search
+namespace Durak.Client.UI.Search
 {
     public interface ISearchView
     {
