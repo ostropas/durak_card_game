@@ -61,7 +61,8 @@ namespace Durak.Client.Gameplay.Hand
             {
                 var card = _shown[i];
                 var position = new Vector2(left + (i - from) * step, y + Offset(card.Pose) - cardWidth * CardView.Aspect / 2f);
-                places.Add(new CardPlace(card.Card, position, cardWidth, isDimmed: card.Pose == HandCardPose.Dimmed));
+                var entersAfter = _motion == MatchMotion.Deal ? (float)MatchFrames.DealTurnOfOwnCard(i).TotalSeconds : 0f;
+                places.Add(new CardPlace(card.Card, position, cardWidth, isDimmed: card.Pose == HandCardPose.Dimmed, entersAfterSeconds: entersAfter));
             }
         }
 

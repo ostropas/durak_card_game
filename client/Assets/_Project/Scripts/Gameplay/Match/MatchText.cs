@@ -15,11 +15,11 @@ namespace Durak.Client.Gameplay.Match
             _ => Opponent(state)
         };
 
-        public static string Status(MatchState state, IReadOnlyList<MatchAction> actions)
+        public static string Status(MatchState state, IReadOnlyList<MatchAction> actions, bool isMatchFound)
         {
             if (state == null)
             {
-                return "Looking for an opponent...";
+                return isMatchFound ? "Waiting for the opponent..." : "Looking for an opponent...";
             }
 
             if (state.IsFinished)

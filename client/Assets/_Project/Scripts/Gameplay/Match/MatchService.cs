@@ -15,6 +15,7 @@ namespace Durak.Client.Gameplay.Match
     {
         private readonly ReactiveProperty<MatchState> _state = new();
         private readonly ReactiveProperty<SeatStatus> _opponentStatus = new();
+        private readonly ReactiveProperty<bool> _isMatchFound = new();
         private readonly Subject<Unit> _playRejected = new();
         private readonly IRealtimeClient _client;
         private readonly IConnectionStatusModel _connection;
@@ -41,6 +42,7 @@ namespace Durak.Client.Gameplay.Match
 
         public ReadOnlyReactiveProperty<MatchState> State => _state;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => _opponentStatus;
+        public ReadOnlyReactiveProperty<bool> IsMatchFound => _isMatchFound;
         public Observable<Unit> PlayRejected => _playRejected;
 
         public void Initialize()
@@ -66,12 +68,14 @@ namespace Durak.Client.Gameplay.Match
 
             _state.Dispose();
             _opponentStatus.Dispose();
+            _isMatchFound.Dispose();
             _playRejected.Dispose();
         }
 
         public void Join()
         {
             _match = null;
+            _isMatchFound.Value = false;
             _state.Value = null;
             AskForMatch();
         }
@@ -121,6 +125,8 @@ namespace Durak.Client.Gameplay.Match
                 case MessageType.MatchFound:
                     _match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
                     _unansweredCardPlays.Clear();
+                    _isMatchFound.Value = true;
+                    _client.SendIfConnected(MessageType.TableReady, new TableReady(_match.MatchId));
                     break;
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);

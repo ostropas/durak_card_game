@@ -20,6 +20,7 @@ namespace Durak.Client.Gameplay.Cards
         private readonly Dictionary<Card, CardView> _inPlay = new();
         private readonly HashSet<Card> _unclaimed = new();
         private readonly List<CardView> _leaving = new();
+        private readonly List<CardView> _arriving = new();
         private readonly Stack<CardView> _free = new();
         private readonly Subject<CardView> _tapped = new();
         private ISettingsModel _settings;
@@ -76,18 +77,40 @@ namespace Durak.Client.Gameplay.Cards
                     var place = layout.Places[i];
                     _unclaimed.Remove(place.Card);
                     var position = PointOf(layout.Space, place.Position);
-                    if (!_inPlay.TryGetValue(place.Card, out var view))
+                    var isNew = !_inPlay.TryGetValue(place.Card, out var view);
+                    if (isNew)
                     {
                         view = Rent();
-                        view.Place(layout.From ? PointOf(layout.From, Vector2.zero) : position, place.Width);
+                        Enter(view, layout, place, position);
                         _inPlay.Add(place.Card, view);
+                    }
+
+                    var changesArea = isNew || view.Area != area;
+                    if (area == CardArea.Table && changesArea)
+                    {
+                        _arriving.Add(view);
                     }
 
                     view.Show(place.Card, area, place.IsDimmed, place.IsHighlighted);
                     view.transform.SetSiblingIndex(order++);
-                    view.MoveTo(position, place.Width, FlightSeconds, _scheduler);
+                    if (changesArea)
+                    {
+                        view.FlyTo(position, place.Width, place.TiltDegrees, FlightSeconds, isNew ? place.EntersAfterSeconds : 0f, _scheduler);
+                    }
+                    else
+                    {
+                        view.SlideTo(position, place.Width, place.TiltDegrees, FlightSeconds, _scheduler);
+                    }
                 }
             }
+
+            // A card on its way to the table passes over the hand it leaves.
+            foreach (var view in _arriving)
+            {
+                view.transform.SetAsLastSibling();
+            }
+
+            _arriving.Clear();
 
             foreach (var card in _unclaimed)
             {
@@ -99,9 +122,20 @@ namespace Durak.Client.Gameplay.Cards
                     continue;
                 }
 
-                view.MoveTo(PointOf(exit, Vector2.zero), view.Width, FlightSeconds, _scheduler);
+                view.FlyTo(PointOf(exit, Vector2.zero), WidthOf(exit, view.Width), TiltOf(exit), FlightSeconds, 0f, _scheduler);
                 _leaving.Add(view);
             }
+        }
+
+        private void Enter(CardView view, Layout layout, CardPlace place, Vector2 position)
+        {
+            if (layout.From)
+            {
+                view.PlaceFaceDown(PointOf(layout.From, Vector2.zero), WidthOf(layout.From, place.Width));
+                return;
+            }
+
+            view.Place(position, place.Width, place.TiltDegrees);
         }
 
         private void ReturnArrived()
@@ -138,6 +172,15 @@ namespace Durak.Client.Gameplay.Cards
         }
 
         private Vector2 PointOf(Transform space, Vector2 position) => transform.InverseTransformPoint(space.TransformPoint(position));
+
+        // A pile is as wide as its card. A place without a size, such as the opponent's fan, leaves the card as it is.
+        private float WidthOf(Transform pile, float otherwise)
+        {
+            var width = ((RectTransform)pile).rect.width;
+            return width > 0f ? transform.InverseTransformVector(pile.TransformVector(width, 0f, 0f)).magnitude : otherwise;
+        }
+
+        private float TiltOf(Transform pile) => Mathf.DeltaAngle(transform.eulerAngles.z, pile.eulerAngles.z);
 
         private void OnDestroy() => _tapped.Dispose();
 

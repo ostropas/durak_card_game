@@ -5,6 +5,7 @@ using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Settings;
@@ -23,6 +24,8 @@ namespace Durak.Client.Tests.EditMode
         private FakeConnectionStatus _connection;
         private FakeWindowService _windows;
         private FakeSceneNavigation _scenes;
+        private FakeRealtimeClient _client;
+        private OpponentSearch _search;
         private RecordingLogHandler _log;
         private Logger _logger;
 
@@ -36,6 +39,8 @@ namespace Durak.Client.Tests.EditMode
             _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
             _windows = new FakeWindowService();
             _scenes = new FakeSceneNavigation();
+            _client = new FakeRealtimeClient();
+            _search = new OpponentSearch(_client, _connection, _scenes, new FakeTimeProvider(), _lifetime);
             _log = new RecordingLogHandler();
             _logger = new Logger(_log);
         }
@@ -44,6 +49,7 @@ namespace Durak.Client.Tests.EditMode
         public void TearDown()
         {
             _lifetime.Dispose();
+            _search.Dispose();
             _navigation.Dispose();
         }
 
@@ -161,13 +167,25 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void Home_QuickMatchOpensTheTableAndChangeRulesIsLogged()
+        public void Home_PlaysItsOpeningOnce()
         {
             var view = new FakeHomeView();
-            new HomePresenter(view, _connection, _scenes, _logger, _lifetime).Initialize();
+
+            new HomePresenter(view, _connection, _search, _logger, _lifetime).Initialize();
+            _connection.Value.Value = ConnectionStatus.Connecting;
+
+            Assert.That(view.Openings, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Home_QuickMatchLooksForAnOpponentAndChangeRulesIsLogged()
+        {
+            var view = new FakeHomeView();
+            new HomePresenter(view, _connection, _search, _logger, _lifetime).Initialize();
 
             view.QuickMatch.OnNext(Unit.Default);
-            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
+            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+            Assert.That(_scenes.Opened, Is.Empty);
             view.ChangeRules.OnNext(Unit.Default);
 
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
@@ -178,7 +196,7 @@ namespace Durak.Client.Tests.EditMode
         public void Home_QuickMatchIsAvailableOnlyWhileConnected()
         {
             var view = new FakeHomeView();
-            new HomePresenter(view, _connection, _scenes, _logger, _lifetime).Initialize();
+            new HomePresenter(view, _connection, _search, _logger, _lifetime).Initialize();
             var rules = view.Caption;
             Assert.That(view.QuickMatchAvailable, Is.True);
 
@@ -203,7 +221,7 @@ namespace Durak.Client.Tests.EditMode
             new WalletPresenter(wallet, _profile, _wallet, _navigation, _lifetime).Initialize();
             new TabBarPresenter(tabBar, _navigation, _lifetime).Initialize();
             new ContentPresenter(content, _navigation, _lifetime).Initialize();
-            new HomePresenter(home, _connection, _scenes, _logger, _lifetime).Initialize();
+            new HomePresenter(home, _connection, _search, _logger, _lifetime).Initialize();
 
             _lifetime.Dispose();
             _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);

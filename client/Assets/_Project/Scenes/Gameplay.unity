@@ -328,6 +328,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Durak.Client.Gameplay::Durak.Client.Gameplay.Opponent.OpponentView
   _fan: {fileID: 1056761078}
   _cardBack: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  _deck: {fileID: 1310990117}
   _name: {fileID: 1322337414}
   _cardCount: {fileID: 1016767097}
   _takes: {fileID: 1783577145}

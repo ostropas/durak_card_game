@@ -6,9 +6,9 @@
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
-- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the Gameplay scope with a playable match against a player or a bot (search, table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without modes, table sizes and ratings. `Durak.Persistence` is empty.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `MatchFound` without `Rules`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
+- **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the opponent search in the main menu, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without modes, table sizes and ratings. `Durak.Persistence` is empty.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `MatchFound` without `Rules`, `TableReady`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
 - **Not started:** the transfer mode, `HardBot`, the other protocol messages, REST on the client, persistence and the database.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
@@ -146,6 +146,7 @@ durak/
 │  │  │  │  └─ Tests/EditMode/      # EditMode tests (PlayMode planned)
 │  │  │  ├─ Addressables/           # (planned) Content directories shipped in the APK: card skins, tables, event themes
 │  │  │  ├─ Art/AppIcon/            # Layers of the adaptive launcher icon
+│  │  │  ├─ Art/Loading/            # The logo of the loading screen
 │  │  │  ├─ Art/UI/                 # Generated sprites, felt textures and icon PNGs, the UI_Common sprite atlas, fonts
 │  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), ServerConfig (server addresses), UI/UiTheme
 │  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs; UI/Windows: Window_Popup and its variants; UI/Gameplay: the card and the card back
@@ -216,7 +217,7 @@ Each assembly also references everything below it directly. `Durak.Client.Editor
 
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
 - Anything both scopes need lives in `Root` or below. Shared UI (widgets, the window service, safe area, theme) lives in `UI`. `UI`, `MainMenu` and `Gameplay` reference uGUI and TextMeshPro (`Infrastructure` references TextMeshPro only to load its settings and fonts): a feature view holds its own `Image` and `TMP_Text` fields next to shared widgets.
-- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `Infrastructure`, `UI`, `Gameplay` and `Root` reference `LitMotion` (`UI` also `LitMotion.Extensions` for its uGUI bindings).
+- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `Infrastructure`, `UI`, `MainMenu`, `Gameplay` and `Root` reference `LitMotion` (`UI` and `MainMenu` also `LitMotion.Extensions` for its uGUI bindings).
 - Addressables (`Unity.Addressables`, `Unity.ResourceManager`, `UniTask.Addressables`) are referenced only by `Infrastructure`, which implements `IAssetProvider`. Scope assemblies load assets through that interface, so a raw `Addressables.LoadAssetAsync` outside `Infrastructure` doesn't compile.
 
 ### 4.2 DI Scopes (VContainer)
@@ -399,7 +400,7 @@ As networking and player data arrive, each registers through an extension method
 
 #### Loading Screen
 
-The loading screen is an overlay owned by Root, not a scene. `RootLifetimeScope` instantiates the prefab under itself, so the overlay lives in the Bootstrap scene and goes away with it on a soft restart. `ILoadingScreen` is `Show()`, `Hide()` and `IProgress<float>`. It covers startup and every scene switch, appears in the same frame because nothing has to load, and sits above every scene's UI: an overlay Canvas with sort order 1000 and a `GraphicRaycaster` that swallows input. Each initialization step counts as one stage of equal weight, and the scene load is the last stage. `ProgressRange` maps the scene's 0–1 onto that stage.
+The loading screen is an overlay owned by Root, not a scene. `RootLifetimeScope` instantiates the prefab under itself, so the overlay lives in the Bootstrap scene and goes away with it on a soft restart. `ILoadingScreen` is `Show()`, `Hide()` and `IProgress<float>`. It covers startup and every scene switch, appears in the same frame because nothing has to load, and sits above every scene's UI: an overlay Canvas with sort order 1000 and a `GraphicRaycaster` that swallows input. Each initialization step counts as one stage of equal weight, and the scene load is the last stage. `ProgressRange` maps the scene's 0–1 onto that stage. `Hide()` returns at once and the overlay fades out by itself, through black, so nobody awaits it and a `Show()` during the fade simply takes over; in performance mode it disappears at once. Its logo is a sprite of its own (`Art/Loading`), a picture with the name drawn in, because the overlay can use neither the `UI_Common` atlas (§4.7) nor TextMeshPro (§4.9).
 
 A separate loading scene was rejected. It has to load before it can show anything, it adds a load and an unload to every switch, and it needs camera and Canvas sorting coordinated across three scenes.
 
@@ -474,7 +475,7 @@ Rules:
 
 MainMenu and Gameplay can't see each other, and they hand each other nothing: each scope asks the server for what it needs.
 
-- **MainMenu → Gameplay:** Quick match only opens the table. `MatchService` in the Gameplay scope sends `QueueJoin` and gets `MatchFound` with a snapshot. The first match, "Play again" and a reconnect take this one path, and the search for an opponent happens at the table. "Cancel" and the match menu lead back to the main menu, and leaving the table before the match ends sends `QueueLeave`: it stops the search, or puts a bot on the seat at once. Without a connection the message is lost, and the bot comes after the reconnect window (§5.6).
+- **MainMenu → Gameplay:** the first opponent is found in the menu. `OpponentSearch` (MainMenu scope) sends `QueueJoin`, shows the search panel over the menu and, on `MatchFound`, shows the opponent for a moment and opens the table. It hands the table nothing: `MatchService` in the Gameplay scope sends `QueueJoin` again, which returns the player to the match the server already holds, and answers `MatchFound` with `TableReady`. The server deals only then (§5.3), so the scene switch costs the player no turn time and the deal is seen from its first card. A reconnect takes the same path, and so does "Play again", which searches at the table. Closing the search panel, "Cancel" at the table and the match menu lead back to the main menu, and leaving the table before the match ends sends `QueueLeave`: it stops the search, or puts a bot on the seat at once. Without a connection the message is lost, and the bot comes after the reconnect window (§5.6).
 - **Gameplay → MainMenu:** the match result is already on the server. `IProfileModel` in Root receives `ProfileChanged`, and the menu shows current data when it opens. For a "you won 120 coins" popup, `MatchResult` goes into a Root service, `IPendingRewards`, which the menu reads on start.
 - **Return at launch:** if the first `Welcome` after the launch names an active match, `RunningMatchReturn` in Root opens the table. Later ones do not: a player in the menu left the table on purpose and returns to the match through Quick match.
 
@@ -512,12 +513,12 @@ For IL2CPP builds, the VContainer Source Generator can wire dependencies with ge
 stateDiagram-v2
     [*] --> Bootstrap
     Bootstrap --> MainMenu: Firebase init, Remote Config fetch
-    MainMenu --> Gameplay: Quick match (needs a connection), or Welcome names an active match
-    Gameplay --> Gameplay: QueueJoin → MatchFound, also for Play again
+    MainMenu --> Gameplay: Quick match finds an opponent (needs a connection), or Welcome names an active match
+    Gameplay --> Gameplay: QueueJoin → MatchFound → TableReady, also for Play again
     Gameplay --> MainMenu: result screen or match menu → exit
     MainMenu --> ForceUpdate: protocol version not supported
     Gameplay --> Reconnecting: connection lost
-    Reconnecting --> Gameplay: the same match is running, snapshot received
+    Reconnecting --> Gameplay: the same match is running
     Reconnecting --> MainMenu: the match is gone
     MainMenu --> Bootstrap: account switch (soft restart)
 ```
@@ -692,7 +693,7 @@ The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows 
 - The MainMenu scene holds one canvas: the felt and its noise run under the notch; inside `SafeAreaFitter` sit the header (`HeaderView`: the `PlayerHeader` widget, chat and settings buttons), the wallet (`WalletView`: two `CurrencyPill`s), the content area (`ContentView`) and the `TabBar`. `MainMenuLifetimeScope` holds the views and calls `InstallMainMenu`.
 - `MainMenuNavigation` owns the current tab (`MainMenuTab`, whose order is the tab bar's, left to right; an EditMode test taps each tab of the `TabBar` prefab and fails if it reports another index). `TabBarPresenter` turns a tap into `Open`, and the selection follows the model. `ContentPresenter` shows `HomeView` on the Home tab and a "Coming soon" placeholder on the others until their screens exist.
 - The header and the wallet read Root's `IProfileModel` and `IWalletModel`. Points are the player's rating (`PlayerProfile.Rating`), gold is the coin balance, and the gold pill's "+" opens the Shop tab. Until sign-in exists, `GuestProfileStep` (Root) fills both models with a local guest profile; the server's profile replaces it later, with no change to the presenters.
-- The settings button opens the settings window; a failed open is logged through `ILogger`. Quick match, Change rules and chat only log for now: they come with matchmaking, rules and chat.
+- The settings button opens the settings window; a failed open is logged through `ILogger`. Quick match starts `OpponentSearch`, and `SearchView`, a panel of the scene canvas under the windows, covers the menu until the table opens or the player cancels. Change rules and chat only log for now: they come with rules and chat.
 
 **Settings.**
 - `SettingsService` (Infrastructure, registered in Root) owns the settings and implements both `ISettingsModel` (read-only reactive properties: music and effects volume from 0 to 1, vibration, performance mode) and `ISettingsService` (the setters, which clamp volumes). Readers depend on the model; only the settings window writes through the service.
@@ -729,7 +730,7 @@ The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows 
 
 **Art pipeline.** `Durak/UI/Generate Art` (`Durak.Client.Editor`) draws every UI sprite procedurally from `UiSpriteCatalog`, which records each shape's size, radius, gradient, border, highlight, shadow and 9-slice border; the felt background and its tiling noise come from `FeltTextures`. It also rasterizes the icons, sets the import settings of the sprites and textures, creates the theme asset if it is missing, adds default colours for tokens the asset lacks without overwriting existing ones, and builds the `UI_Common` sprite atlas (ASTC 4×4 on Android). Icons and suits are drawn as SVG in `client/ArtSource/UI/`, which is gitignored: the generator tessellates them with Unity's vector graphics module, rasterizes them on the CPU into 128 px PNGs under `Art/UI/Icons` and `Art/UI/Suits`, and only the PNGs are committed. Without the sources, as in a fresh clone, the generator keeps the committed PNGs. Rerunning the generator is safe: files are overwritten in place, so GUIDs and references stay.
 
-The app icon (`Art/AppIcon`) is an adaptive icon with three layers: background, foreground and the monochrome one for themed icons on Android 13 and later. The lowest supported Android draws adaptive icons, so there are no legacy ones. The layers are rendered by hand from SVG in `client/ArtSource/AppIcon/`, not by the generator.
+The app icon (`Art/AppIcon`) is an adaptive icon with three layers: background, foreground and the monochrome one for themed icons on Android 13 and later. The lowest supported Android draws adaptive icons, so there are no legacy ones. The layers are rendered by hand from SVG in `client/ArtSource/AppIcon/`, not by the generator. The logo of the loading screen is that icon's foreground with the game's name under it, rendered by `client/ArtSource/Loading/logo.swift`.
 
 ---
 
@@ -758,7 +759,7 @@ Positional records compile in Unity and on netstandard2.1 because `shared/Durak.
 
 Both sides read and write messages through `ProtocolSerializer`. It allows only the formatters MessagePack generates at compile time, so a type IL2CPP could not serialize fails in the server tests already.
 
-The envelope has no sequence numbers. TCP already orders what is sent on one connection, and nothing is resumed across connections: a reconnect always starts from a snapshot (§5.6). What has to stay ordered across connections is the state of a match, and that is the `StateVersion` inside the match messages (§5.5).
+The envelope has no sequence numbers. TCP already orders what is sent on one connection, and nothing is resumed across connections: a reconnect never replays missed messages (§5.6). What has to stay ordered across connections is the state of a match, and that is the `StateVersion` inside the match messages (§5.5).
 
 ### 5.3 Messages
 
@@ -768,6 +769,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 |---|---|
 | `Hello` | `ProtocolVersion`, `IdToken` |
 | `QueueJoin` / `QueueLeave` | `Mode` (Podkidnoy / Perevodnoy), `Players` (2–6), `Stake` |
+| `TableReady` | `MatchId`: the player's screen shows the table of this match |
 | `Attack` | `StateVersion`, `Card` (the first card of a bout or a card thrown in) |
 | `Defend` | `StateVersion`, `AttackCard`, `Card` |
 | `Transfer` | `StateVersion`, `Card` (transfer variant) |
@@ -784,7 +786,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `Welcome` | `PlayerId`, `ActiveMatchId?` |
 | `UpdateRequired` | `MinVersion`, `DownloadUrl` |
 | `SessionReplaced` | The player connected somewhere else; this connection is closed |
-| `MatchFound` | `MatchId`, `Seats` (which of them a bot plays), `Rules`. A `MatchSnapshot` follows |
+| `MatchFound` | `MatchId`, `Seats` (which of them a bot plays), `Rules`. The first `MatchSnapshot` follows once the players are at the table |
 | `MatchSnapshot` | `StateVersion`, `View`, `AvailableActions`, `Clocks`, the status of every seat. Sent when a player joins or rejoins a match |
 | `MatchUpdate` | `StateVersion`, `Events`, `View`, `AvailableActions`, `Clocks`. Sent to every player after each accepted command |
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
@@ -799,8 +801,9 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 - `View` is the match as this player may see it: own hand, opponents' card counts, table, trump, deck and discard sizes, attacker, defender, phase. The server builds it with `DurakGame.GetViewFor`.
 - `Events` say what happened, for animation: `CardAttacked`, `CardDefended`, `TakeDeclared`, `PlayerDone`, `TrickBeaten`, `CardsTaken`, `CardsDrawn`, `TurnChanged`, `GameEnded`. They carry only what every player may know; a drawn card is a count. An event is one flat record with a `Kind`, not a MessagePack union: a client skips a kind it does not know, while an unknown union key would make the whole message unreadable.
 - A player inside a match is a seat: an index into the players in playing order. `MatchFound` says who sits where.
-- `QueueJoin` has no reply: `MatchFound` comes with `RequestId` 0 when there is a match. A player whose match is still running returns to it and gets the same `MatchFound` with the current snapshot.
+- `QueueJoin` has no reply: `MatchFound` comes with `RequestId` 0 when there is a match. A player whose match is still running returns to it and gets the same `MatchFound`, with the current snapshot once the match is dealt.
 - A new connection may receive messages of the player's running match before `MatchFound`. The client ignores them.
+- **A match is dealt when its players are at the table.** `MatchFound` only seats them. The cards, the first snapshot, the turn clock and a bot's first move come when every human seat has sent `TableReady`, or after a seating time for those who have not. A client from before `TableReady` is therefore dealt in late instead of being locked out, which is why the message did not bump `ProtocolVersion`. A command sent before the deal is stale.
 - `QueueLeave` has no reply either. It ends the search; in a running match a bot takes the seat at once, and `QueueJoin` returns the player to it. A closed connection ends its search too, but holds the seat of a running match (§5.6).
 - `Clocks` lists every seat the game is waiting for with the time it has left and the time of a whole turn (§5.5). A bot has no clock.
 - **State comes from `View`, never from applying `Events`.** The client replaces its model from the view in every message and uses the events only to animate the change (§4.5). It cannot drift from the server, and it handles a snapshot and an update with the same code.
@@ -822,6 +825,8 @@ sequenceDiagram
     S->>MM: Enqueue(playerId, rating)
     MM->>M: Create(seats, rules, seed)
     M-->>C: MatchFound
+    C->>S: TableReady(matchId)
+    S->>M: post to the mailbox
     M-->>C: MatchSnapshot(version 0)
     C->>S: Attack(version 0, 7♥)
     S->>M: post to the mailbox
@@ -852,7 +857,7 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 ### 5.6 Connection Reliability
 
 - **Heartbeat:** `Ping` every 5 s; either side closes the connection after 15 s of silence.
-- **Reconnect:** a disconnected player's seat is held for the reconnect window (60 s to start with) while its turn time keeps running; after that a bot plays the seat until the player returns. The client reconnects with a fresh `Hello`, and `Welcome` names the player's running match. A client at the table compares that id with its own match: the same id means it asks for the match with `QueueJoin` and gets a snapshot, and any other answer means the match is gone and the client returns to the menu. It is always a snapshot, never a replay of missed messages.
+- **Reconnect:** a disconnected player's seat is held for the reconnect window (60 s to start with) while its turn time keeps running; after that a bot plays the seat until the player returns. The client reconnects with a fresh `Hello`, and `Welcome` names the player's running match. A client at the table compares that id with its own match: the same id means it asks for the match with `QueueJoin` and gets a snapshot, or only `MatchFound` while the match is not dealt yet, and any other answer means the match is gone and the client returns to the menu. Missed messages are never replayed.
 - **A seat belongs to a connection:** the one that sent `QueueJoin`. Only its end starts the reconnect window and only its `QueueLeave` gives the seat away, so an old connection that is found dead late changes nothing, and a player who reconnects without asking for the match is still absent.
 - **An empty table:** when every player has left, the match goes on at the pace of the turn timer instead of the bots' own (§6.2), so a player can still return to it.
 - **One connection per player:** a new `Hello` replaces the player's earlier connection, which receives `SessionReplaced`. A client that was replaced does not connect again by itself, or two devices would keep replacing each other.
@@ -923,6 +928,7 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 - **Only its loop touches a match.** Commands, timer expiries, bot moves and connection changes are posted to the match's mailbox (`System.Threading.Channels`) and handled one at a time, so match code takes no locks.
 - **The loop never blocks.** It awaits the command log's write. A search bot computes on the thread pool and posts its move as a command with the `StateVersion` it was computed for, so a result that comes late is stale like any other command.
 - **Timers come from the injected `TimeProvider`,** and the callback of a match's timer only posts to the mailbox.
+- **Seating is part of the match, not of the matchmaker.** A host starts undealt and deals inside its own loop, on the `TableReady` of its last human seat or on its seating timer (`MatchOptions.SeatingTime`). The matchmaker and the registry only create the host and pass `TableReady` on.
 - **The matchmaker takes a lock, not a mailbox.** Joining, leaving and the timer that calls the bot are short steps that await nothing. Its lock is always taken before the registry's.
 - **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares the three things it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log and the result writer (implemented by `Durak.Persistence`; in memory in tests and until the database exists). `Durak.Server` composes them.
 - **The seam for scaling out.** Posting to a match by id and sending to a player by id are the only calls that cross the boundary of `Durak.Matches`. With several processes they become routed calls, which is the roadmap's scale-out step (§14) and gets its own ADR.

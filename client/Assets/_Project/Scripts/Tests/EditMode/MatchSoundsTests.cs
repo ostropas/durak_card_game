@@ -36,7 +36,7 @@ namespace Durak.Client.Tests.EditMode
             _log = new RecordingLogHandler();
             _lifetime = new ScopeLifetime();
             _scope = new CancellationTokenSource();
-            _playback = new MatchPlayback(_match, _time, _lifetime);
+            _playback = new MatchPlayback(_match, new FakeSettings(), _time, _lifetime);
             _sounds = new MatchSounds(_playback, _bank, _audio, new Logger(_log), _lifetime);
             _playback.Initialize();
             _sounds.StartAsync(_scope.Token).Forget();
@@ -56,9 +56,9 @@ namespace Durak.Client.Tests.EditMode
         {
             _bank.Complete();
 
-            _match.Value.Value = State(hand: new[] { SixOfClubs }, version: 0);
+            Show(State(hand: new[] { SixOfClubs }, version: 0));
 
-            Assert.That(_audio.Played, Is.EqualTo(new[] { SoundId.CardsDealt }));
+            Assert.That(Heard(), Is.EqualTo(new[] { SoundId.CardsDealt }));
         }
 
         [Test]

@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
@@ -112,12 +113,29 @@ namespace Durak.Client.Tests.EditMode
 
         public string Caption;
         public bool QuickMatchAvailable;
+        public int Openings;
 
         public void ShowQuickMatch(string caption, bool available)
         {
             Caption = caption;
             QuickMatchAvailable = available;
         }
+
+        public void PlayOpening() => Openings++;
+    }
+
+    internal sealed class FakeSearchView : ISearchView
+    {
+        public readonly Subject<Unit> Cancel = new();
+        public readonly List<string> Shown = new();
+
+        public Observable<Unit> CancelClicked => Cancel;
+
+        public void Hide() => Shown.Add("hidden");
+
+        public void ShowLooking() => Shown.Add("looking");
+
+        public void ShowOpponent(string opponentName) => Shown.Add(opponentName);
     }
 
     internal sealed class RecordingLogHandler : ILogHandler

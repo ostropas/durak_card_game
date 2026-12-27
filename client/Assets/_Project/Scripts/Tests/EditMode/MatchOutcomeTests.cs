@@ -29,9 +29,9 @@ namespace Durak.Client.Tests.EditMode
             _navigation = new FakeSceneNavigation();
             _time = new FakeTimeProvider();
             _lifetime = new ScopeLifetime();
-            _playback = new MatchPlayback(_match, _time, _lifetime);
+            _playback = new MatchPlayback(_match, new FakeSettings(), _time, _lifetime);
             _playback.Initialize();
-            new ActionBarPresenter(_bar, _playback, _match, _navigation, _time, _lifetime).Initialize();
+            new ActionBarPresenter(_bar, _playback, _match, _match, _navigation, _time, _lifetime).Initialize();
             new ResultPresenter(_result, _playback, _match, _navigation, _lifetime).Initialize();
         }
 
@@ -156,6 +156,8 @@ namespace Durak.Client.Tests.EditMode
         public void Status_WithoutARunningMatch()
         {
             Assert.That(_bar.Status, Is.EqualTo("Looking for an opponent..."));
+            _match.Found.Value = true;
+            Assert.That(_bar.Status, Is.EqualTo("Waiting for the opponent..."));
             AssertStatus("", State(phase: MatchPhase.Finished));
         }
 

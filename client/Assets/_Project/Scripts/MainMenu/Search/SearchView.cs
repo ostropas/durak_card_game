@@ -1,0 +1,122 @@
+using Durak.Client.Infrastructure.Settings;
+using Durak.Client.UI.Widgets;
+using LitMotion;
+using LitMotion.Extensions;
+using R3;
+using TMPro;
+using UnityEngine;
+using VContainer;
+
+namespace Durak.Client.MainMenu.Search
+{
+    [RequireComponent(typeof(CanvasGroup))]
+    [DisallowMultipleComponent]
+    public sealed class SearchView : MonoBehaviour, ISearchView
+    {
+        private const float FadeSeconds = 0.2f;
+        private const float TurnSeconds = 1.4f;
+        private const float PopSeconds = 0.3f;
+        private const float PopFromScale = 0.6f;
+
+        [SerializeField] private CanvasGroup _group;
+        [SerializeField] private GameObject _looking;
+        [SerializeField] private RectTransform _spinner;
+        [SerializeField] private RectTransform _opponent;
+        [SerializeField] private TMP_Text _opponentName;
+        [SerializeField] private UiButton _cancel;
+
+        private ISettingsModel _settings;
+        private IMotionScheduler _scheduler;
+        private MotionHandle _fade;
+        private MotionHandle _spin;
+        private MotionHandle _pop;
+
+        public Observable<Unit> CancelClicked => _cancel.Clicked;
+
+        private bool IsAnimated => !_settings.PerformanceMode.CurrentValue;
+
+        [Inject]
+        public void Construct(ISettingsModel settings, IMotionScheduler scheduler)
+        {
+            _settings = settings;
+            _scheduler = scheduler;
+        }
+
+        public void Hide()
+        {
+            StopMotion();
+            _group.blocksRaycasts = false;
+            if (!gameObject.activeSelf || !IsAnimated)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
+            _fade = LMotion.Create(_group.alpha, 0f, FadeSeconds)
+                .WithEase(Ease.OutQuad)
+                .WithScheduler(_scheduler)
+                .Bind(this, static (alpha, view) => view.FadeOut(alpha));
+        }
+
+        private void FadeOut(float alpha)
+        {
+            _group.alpha = alpha;
+            if (alpha <= 0f)
+            {
+                gameObject.SetActive(false);
+            }
+        }
+
+        public void ShowLooking()
+        {
+            StopMotion();
+            _looking.SetActive(true);
+            _opponent.gameObject.SetActive(false);
+            _cancel.gameObject.SetActive(true);
+            _group.blocksRaycasts = true;
+            gameObject.SetActive(true);
+            if (!IsAnimated)
+            {
+                _group.alpha = 1f;
+                return;
+            }
+
+            _fade = LMotion.Create(_group.alpha, 1f, FadeSeconds).WithEase(Ease.OutQuad).WithScheduler(_scheduler).BindToAlpha(_group);
+            _spin = LMotion.Create(0f, -360f, TurnSeconds)
+                .WithLoops(-1)
+                .WithScheduler(_scheduler)
+                .BindToLocalEulerAnglesZ(_spinner);
+        }
+
+        public void ShowOpponent(string opponentName)
+        {
+            StopMotion();
+            _opponentName.text = opponentName;
+            _looking.SetActive(false);
+            _opponent.gameObject.SetActive(true);
+            _opponent.localScale = Vector3.one;
+            _cancel.gameObject.SetActive(false);
+            _group.alpha = 1f;
+            _group.blocksRaycasts = true;
+            gameObject.SetActive(true);
+            if (IsAnimated)
+            {
+                _pop = LMotion.Create(Vector3.one * PopFromScale, Vector3.one, PopSeconds)
+                    .WithEase(Ease.OutBack)
+                    .WithScheduler(_scheduler)
+                    .BindToLocalScale(_opponent);
+            }
+        }
+
+        private void StopMotion()
+        {
+            _fade.TryCancel();
+            _spin.TryCancel();
+            _pop.TryCancel();
+        }
+
+        private void OnDestroy() => StopMotion();
+
+        private void Reset() => _group = GetComponent<CanvasGroup>();
+    }
+}
