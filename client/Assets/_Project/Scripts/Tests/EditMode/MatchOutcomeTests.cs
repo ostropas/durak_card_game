@@ -118,10 +118,12 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_bar.Action, Is.EqualTo("Cancel"));
             _bar.Clicks.OnNext(Unit.Default);
             Assert.That(_navigation.Opened, Is.Empty, "The second tap on \"Play again\" must not cancel the search");
+            Assert.That(_match.LeavesBeforeTheDeal, Is.Zero);
             Wait(1);
 
             _bar.Clicks.OnNext(Unit.Default);
 
+            Assert.That(_match.LeavesBeforeTheDeal, Is.EqualTo(1));
             Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
             Assert.That(_match.Played, Is.Empty);
         }

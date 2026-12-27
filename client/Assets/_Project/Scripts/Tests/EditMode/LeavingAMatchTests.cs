@@ -30,7 +30,7 @@ namespace Durak.Client.Tests.EditMode
             _lifetime = new ScopeLifetime();
             _view = new FakeLeaveMatchView();
             _untilClosed = new CompositeDisposable();
-            _exit = new TableExit(_match, _windows, _navigation, new Logger(_log), _lifetime);
+            _exit = new TableExit(_match, _match, _windows, _navigation, new Logger(_log), _lifetime);
         }
 
         [TearDown]
@@ -49,6 +49,7 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_windows.Opened, Is.EqualTo(new[] { typeof(LeaveMatchPresenter) }));
             Assert.That(_navigation.Opened, Is.Empty);
+            Assert.That(_match.LeavesBeforeTheDeal, Is.Zero);
         }
 
         [Test]
@@ -58,6 +59,7 @@ namespace Durak.Client.Tests.EditMode
 
             _exit.LeaveOrAskFirst();
 
+            Assert.That(_match.LeavesBeforeTheDeal, Is.EqualTo(1));
             Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
             Assert.That(_windows.Opened, Is.Empty);
         }

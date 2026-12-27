@@ -64,6 +64,7 @@ namespace Durak.Client.Gameplay.ActionBar
 
             if (_playback.Shown.CurrentValue == null)
             {
+                _match.LeaveBeforeTheDeal();
                 _navigation.OpenMainMenu();
                 return;
             }

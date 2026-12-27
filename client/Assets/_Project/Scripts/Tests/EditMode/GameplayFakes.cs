@@ -46,6 +46,7 @@ namespace Durak.Client.Tests.EditMode
         public readonly Subject<Unit> Rejections = new();
         public int Joins;
         public int Concessions;
+        public int LeavesBeforeTheDeal;
 
         public ReadOnlyReactiveProperty<MatchState> State => Value;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => Status;
@@ -57,6 +58,8 @@ namespace Durak.Client.Tests.EditMode
         public void Play(MatchAction action) => Played.Add(action);
 
         public void Concede() => Concessions++;
+
+        public void LeaveBeforeTheDeal() => LeavesBeforeTheDeal++;
     }
 
     internal sealed class FakeLeaveMatchView : ILeaveMatchView
