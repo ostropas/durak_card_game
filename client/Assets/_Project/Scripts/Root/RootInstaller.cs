@@ -51,7 +51,7 @@ namespace Durak.Client.Root
                 .As<ISceneFlow>()
                 .WithParameter<LifetimeScope>(root);
             builder.Register<SceneNavigation>(Lifetime.Singleton).AsSelf().As<ISceneNavigation>();
-            builder.RegisterEntryPoint<RunningMatchReturn>();
+            builder.RegisterEntryPoint<InterruptedMatch>().AsSelf();
 
             builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();

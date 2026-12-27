@@ -84,6 +84,14 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
         }
     }
 
+    public void Concede(PlayerId player, Guid matchId)
+    {
+        if (Find(player) is { } match && match.Id == matchId)
+        {
+            match.Concede(player);
+        }
+    }
+
     private MatchHost? Find(PlayerId player)
     {
         lock (_gate)

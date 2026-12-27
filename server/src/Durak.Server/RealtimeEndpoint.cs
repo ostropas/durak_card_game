@@ -138,6 +138,11 @@ internal sealed partial class RealtimeEndpoint(
                 matches.TakeSeat(new Participant(player, connection), ready.MatchId);
                 break;
 
+            case MessageType.Concede:
+                var conceded = ProtocolSerializer.Deserialize<Concede>(envelope.Payload);
+                matches.Concede(player, conceded.MatchId);
+                break;
+
             default:
                 matches.Execute(player, MatchCommand.Read(envelope));
                 break;

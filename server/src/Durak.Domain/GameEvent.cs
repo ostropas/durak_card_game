@@ -22,5 +22,7 @@ public abstract record GameEvent
 
     public sealed record TurnChanged(PlayerId Attacker, PlayerId Defender) : GameEvent;
 
+    public sealed record PlayerConceded(PlayerId Player) : GameEvent;
+
     public sealed record GameEnded(PlayerId? Loser) : GameEvent;
 }

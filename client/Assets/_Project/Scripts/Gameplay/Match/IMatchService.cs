@@ -8,5 +8,7 @@ namespace Durak.Client.Gameplay.Match
         Observable<Unit> PlayRejected { get; }
         void Join();
         void Play(MatchAction action);
+        void Concede();
+        void LeaveBeforeTheDeal();
     }
 }

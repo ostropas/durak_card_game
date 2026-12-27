@@ -11,6 +11,7 @@ namespace Durak.Contracts
         CardsTaken = 5,
         CardsDrawn = 6,
         TurnChanged = 7,
-        GameEnded = 8
+        GameEnded = 8,
+        Conceded = 9
     }
 }

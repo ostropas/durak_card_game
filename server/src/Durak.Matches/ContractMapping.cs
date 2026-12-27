@@ -43,6 +43,7 @@ internal static class ContractMapping
             GameEvent.CardsTaken e => new(Contracts.MatchEventKind.CardsTaken, seats.SeatOf(e.Player), null, null, e.CardCount),
             GameEvent.CardsDrawn e => new(Contracts.MatchEventKind.CardsDrawn, seats.SeatOf(e.Player), null, null, e.CardCount),
             GameEvent.TurnChanged e => new(Contracts.MatchEventKind.TurnChanged, seats.SeatOf(e.Attacker), null, null, 0),
+            GameEvent.PlayerConceded e => new(Contracts.MatchEventKind.Conceded, seats.SeatOf(e.Player), null, null, 0),
             GameEvent.GameEnded e => new(Contracts.MatchEventKind.GameEnded, seats.SeatOf(e.Loser), null, null, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(gameEvent)),
         };

@@ -151,6 +151,33 @@ public sealed class QuickMatchTests
         Assert.Equal(SeatStatus.Disconnected, await ReceiveStatusAsync(bob));
     }
 
+    [Fact]
+    public async Task PlayerWhoConcedesWithoutReturningToTheTable_LosesTheMatchAndHasNoneLeft()
+    {
+        using var server = new TestServer();
+        var (table, _) = await server.SignInAsync("alice");
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _1 = bob;
+        await table.SendAsync(QuickMatch);
+        await bob.SendAsync(QuickMatch);
+        var match = await ReceiveMatchAsync(table);
+        table.Dispose();
+        var (menu, welcome) = await server.ReceiveWelcomeAsync("alice");
+
+        await menu.SendAsync(new Envelope(MessageType.Concede, 2, ProtocolSerializer.Serialize(new Concede(Guid.NewGuid()))));
+        await menu.SendAsync(new Envelope(MessageType.Concede, 3, ProtocolSerializer.Serialize(new Concede(match))));
+        var end = await ReceiveUpdateAsync(bob);
+        menu.Dispose();
+        var (later, afterwards) = await server.ReceiveWelcomeAsync("alice");
+        using var _2 = later;
+
+        Assert.Equal(match, welcome.ActiveMatchId);
+        Assert.Equal([MatchEventKind.Conceded, MatchEventKind.GameEnded], end.Events.Select(played => played.Kind));
+        Assert.Equal(MatchPhase.Finished, end.View.Phase);
+        Assert.Equal(1 - end.View.Seat, end.View.Loser);
+        Assert.Null(afterwards.ActiveMatchId);
+    }
+
     [Theory]
     [InlineData(MessageType.Attack, new byte[] { 0xC0 })]
     [InlineData(MessageType.QueueJoin, new byte[0])]
@@ -175,6 +202,18 @@ public sealed class QuickMatchTests
         while (changed.Type != MessageType.SeatStatusChanged);
 
         return ProtocolSerializer.Deserialize<SeatStatusChanged>(changed.Payload).Status;
+    }
+
+    private static async Task<MatchUpdate> ReceiveUpdateAsync(TestClient client)
+    {
+        Envelope update;
+        do
+        {
+            update = await client.ReceiveAsync();
+        }
+        while (update.Type != MessageType.MatchUpdate);
+
+        return ProtocolSerializer.Deserialize<MatchUpdate>(update.Payload);
     }
 
     private static async Task<Guid> ReceiveMatchAsync(TestClient client)

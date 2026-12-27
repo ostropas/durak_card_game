@@ -122,6 +122,13 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
+    public void Concede_MatchesTheAgreedBytes()
+    {
+        const string id = "00112233-4455-6677-8899-aabbccddeeff";
+        AssertBytes("91" + GuidBytes(id), new Concede(Guid.Parse(id)));
+    }
+
+    [Fact]
     public void MatchFound_MatchesTheAgreedBytes()
     {
         const string id = "00112233-4455-6677-8899-aabbccddeeff";

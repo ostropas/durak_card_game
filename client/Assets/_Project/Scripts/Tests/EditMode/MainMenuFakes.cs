@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Navigation;
@@ -157,9 +158,23 @@ namespace Durak.Client.Tests.EditMode
         public void OpenGameplay() => Opened.Add("Gameplay");
     }
 
+    internal sealed class FakeReturnToMatchView : IReturnToMatchView
+    {
+        public readonly Subject<Unit> Return = new();
+        public readonly Subject<Unit> Leave = new();
+
+        public bool? LeaveEnabled;
+
+        public Observable<Unit> ReturnClicked => Return;
+        public Observable<Unit> LeaveClicked => Leave;
+
+        public void SetLeaveEnabled(bool enabled) => LeaveEnabled = enabled;
+    }
+
     internal sealed class FakeWindowService : IWindowService
     {
         public readonly List<Type> Opened = new();
+        public readonly List<Type> Closed = new();
         public Exception Failure;
 
         public UniTask OpenAsync<TPresenter>(CancellationToken cancellation) where TPresenter : IWindowPresenter
@@ -167,5 +182,7 @@ namespace Durak.Client.Tests.EditMode
             Opened.Add(typeof(TPresenter));
             return Failure == null ? UniTask.CompletedTask : UniTask.FromException(Failure);
         }
+
+        public void Close<TPresenter>() where TPresenter : IWindowPresenter => Closed.Add(typeof(TPresenter));
     }
 }

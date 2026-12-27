@@ -104,11 +104,26 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void LeavingTheTable_IsToldToTheServer([Values] bool matchFound)
+        public void LeavingBeforeTheDeal_IsToldToTheServerAtOnce([Values] bool matchFound)
         {
             if (matchFound)
             {
                 Found(Match);
+            }
+
+            _client.Sent.Clear();
+
+            _service.LeaveBeforeTheDeal();
+
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueLeave }));
+        }
+
+        [Test]
+        public void ClosingTheTable_SendsNothing_SoTheSeatWaitsForAReturn([Values] bool dealt)
+        {
+            Found(Match);
+            if (dealt)
+            {
                 Snapshot(3, SixOfClubs);
             }
 
@@ -116,7 +131,47 @@ namespace Durak.Client.Tests.EditMode
 
             _service.Dispose();
 
-            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueLeave }));
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void LeaveBeforeTheDeal_OfADealtMatch_SendsNothing()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _client.Sent.Clear();
+
+            _service.LeaveBeforeTheDeal();
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void Concede_GivesUpTheMatchInPlay()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _client.Sent.Clear();
+
+            _service.Concede();
+
+            Assert.That(_client.Sent, Is.EqualTo(new[] { (MessageType.Concede, (object)new Concede(Match)) }));
+        }
+
+        [Test]
+        public void Concede_WithoutAMatchInPlay_SendsNothing([Values] bool finished)
+        {
+            Found(Match);
+            if (finished)
+            {
+                Finish(8);
+            }
+
+            _client.Sent.Clear();
+
+            _service.Concede();
+
+            Assert.That(_client.Sent, Is.Empty);
         }
 
         [Test]

@@ -125,6 +125,24 @@ public sealed class MatchRegistryTests
     }
 
     [Fact]
+    public async Task ConcededMatch_IsNoLongerThePlayersMatch()
+    {
+        _matches.Start(Join(Alice), Join(Bob));
+        var match = ProtocolSerializer.Deserialize<MatchFound>((await NextAsync(Alice, MessageType.MatchFound)).Payload);
+
+        _matches.Concede(Alice, Guid.NewGuid());
+        _matches.Execute(Alice, new MatchCommand(1, 0, new GameCommand.Take()));
+        var afterAnotherMatchWasConceded = await _inboxes.NextAsync(Alice);
+        _matches.Concede(Alice, match.MatchId);
+        var end = ProtocolSerializer.Deserialize<MatchUpdate>((await NextAsync(Bob, MessageType.MatchUpdate)).Payload);
+
+        Assert.Equal(MessageType.CommandReply, afterAnotherMatchWasConceded.Type);
+        Assert.Equal(end.View.Seat, 1 - end.View.Loser);
+        Assert.Null(_matches.FindMatch(Alice));
+        Assert.Null(_matches.FindMatch(Bob));
+    }
+
+    [Fact]
     public async Task CommandWithoutAMatch_IsAnswered()
     {
         _matches.Execute(Alice, new MatchCommand(42, 0, new GameCommand.Take()));

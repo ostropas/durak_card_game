@@ -118,10 +118,12 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_bar.Action, Is.EqualTo("Cancel"));
             _bar.Clicks.OnNext(Unit.Default);
             Assert.That(_navigation.Opened, Is.Empty, "The second tap on \"Play again\" must not cancel the search");
+            Assert.That(_match.LeavesBeforeTheDeal, Is.Zero);
             Wait(1);
 
             _bar.Clicks.OnNext(Unit.Default);
 
+            Assert.That(_match.LeavesBeforeTheDeal, Is.EqualTo(1));
             Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
             Assert.That(_match.Played, Is.Empty);
         }
@@ -182,6 +184,17 @@ namespace Durak.Client.Tests.EditMode
 
             _match.Value.Value = null;
             Assert.That(_result.Shown, Is.Null);
+        }
+
+        [Test]
+        public void Result_OfAMatchTheOpponentConceded_SaysTheyLeft()
+        {
+            _match.Value.Value = State();
+
+            _match.Value.Value = State(phase: MatchPhase.Finished, loser: 0, events: new[] { Conceded(0) });
+            _time.Advance(MatchFrames.Flight);
+
+            Assert.That(_result.Shown, Is.EqualTo("You win!: Opponent left the match"));
         }
 
         [Test]

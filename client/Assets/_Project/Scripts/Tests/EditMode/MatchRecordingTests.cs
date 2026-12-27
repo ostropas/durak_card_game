@@ -150,6 +150,21 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Concede_StopsTheMatch()
+        {
+            Play(
+                Message(TimeSpan.Zero, MessageType.MatchFound, Found(Match)),
+                Message(TimeSpan.FromSeconds(2), MessageType.MatchSnapshot, Snapshot(3)));
+            _played.SendIfConnected(MessageType.QueueJoin, new QueueJoin());
+            _time.Advance(TimeSpan.FromSeconds(1));
+
+            _played.SendIfConnected(MessageType.Concede, new Concede(Match));
+            _time.Advance(TimeSpan.FromSeconds(10));
+
+            Assert.That(_received.Select(envelope => envelope.Type), Is.EqualTo(new[] { MessageType.MatchFound }));
+        }
+
+        [Test]
         public void QueueLeave_StopsTheMatch()
         {
             Play(

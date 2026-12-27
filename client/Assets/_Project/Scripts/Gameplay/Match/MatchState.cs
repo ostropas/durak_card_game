@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Durak.Contracts;
 
 namespace Durak.Client.Gameplay.Match
@@ -30,6 +31,7 @@ namespace Durak.Client.Gameplay.Match
         public bool IsOpponentBot { get; }
 
         public bool IsFinished => View.Phase == MatchPhase.Finished;
+        public bool IsConceded => EventsSincePrevious.Any(static played => played.Kind == MatchEventKind.Conceded);
         public bool IsDefending => View.Defender == View.Seat;
         public int OpponentSeat => 1 - View.Seat;
 

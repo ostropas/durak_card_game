@@ -6,6 +6,7 @@ using Durak.Client.Gameplay;
 using Durak.Client.Gameplay.ActionBar;
 using Durak.Client.Gameplay.Connection;
 using Durak.Client.Gameplay.Hand;
+using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Menu;
 using Durak.Client.Gameplay.Opponent;
@@ -95,6 +96,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IMatchModel>(), Is.SameAs(entryPoints.OfType<MatchService>().Single()));
             Assert.That(container.Resolve<IMatchService>(), Is.SameAs(container.Resolve<IMatchModel>()));
             Assert.That(container.Resolve<CardPlay>(), Is.SameAs(entryPoints.OfType<CardPlay>().Single()));
+            Assert.That(container.Resolve<TableExit>(), Is.SameAs(container.Resolve<TableExit>()));
         }
 
         // A copy in a preview scene, so painting it never dirties the scene the Editor has open.
