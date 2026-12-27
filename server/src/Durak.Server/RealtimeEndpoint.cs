@@ -133,6 +133,11 @@ internal sealed partial class RealtimeEndpoint(
                 matches.Leave(new Participant(player, connection));
                 break;
 
+            case MessageType.TableReady:
+                var ready = ProtocolSerializer.Deserialize<TableReady>(envelope.Payload);
+                matches.TakeSeat(new Participant(player, connection), ready.MatchId);
+                break;
+
             default:
                 matches.Execute(player, MatchCommand.Read(envelope));
                 break;

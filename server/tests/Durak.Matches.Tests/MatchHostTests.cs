@@ -320,6 +320,8 @@ public sealed class MatchHostTests
         };
         var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, time, Options, BotPace);
         _ = host.RunAsync();
+        host.TakeSeat(new Participant(Alice, _phone));
+        host.TakeSeat(new Participant(Bob, _phone));
         await inboxes.NextAsync(Alice);
         var start = ProtocolSerializer.Deserialize<MatchSnapshot>((await inboxes.NextAsync(Alice)).Payload);
         var card = start.AvailableActions[0].Card!;

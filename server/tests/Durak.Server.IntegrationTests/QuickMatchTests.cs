@@ -11,6 +11,8 @@ public sealed class QuickMatchTests
 
     private static readonly (string, string) BotAtOnce = ("Matches:BotDelay", "00:00:00");
 
+    private static readonly (string, string) DealtOnlyToSeatedPlayers = ("Matches:SeatingTime", "01:00:00");
+
     private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin()));
 
     [Fact]
@@ -18,6 +20,7 @@ public sealed class QuickMatchTests
     {
         using var server = new TestServer(
             BotAtOnce,
+            DealtOnlyToSeatedPlayers,
             ("Matches:MinBotThinkTime", "00:00:00"),
             ("Matches:MaxBotThinkTime", "00:00:00"),
             ("Realtime:MaxMessagesPerSecond", "10000"));
@@ -52,7 +55,7 @@ public sealed class QuickMatchTests
     [Fact]
     public async Task TwoPlayers_PlayAWholeMatchAgainstEachOther()
     {
-        using var server = new TestServer(("Realtime:MaxMessagesPerSecond", "10000"));
+        using var server = new TestServer(DealtOnlyToSeatedPlayers, ("Realtime:MaxMessagesPerSecond", "10000"));
         var (alice, _) = await server.SignInAsync("alice");
         using var _1 = alice;
         var (bob, _) = await server.SignInAsync("bob");

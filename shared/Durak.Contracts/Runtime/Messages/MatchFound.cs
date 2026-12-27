@@ -3,7 +3,10 @@ using MessagePack;
 
 namespace Durak.Contracts
 {
-    /// <summary>The player is in a match, new or already running. A <see cref="MatchSnapshot"/> follows.</summary>
+    /// <summary>
+    /// The player is in a match, new or already running. A <see cref="MatchSnapshot"/> follows at once when the match is already dealt.
+    /// A new match is dealt once every player has sent <see cref="TableReady"/>, or when the server stops waiting for them.
+    /// </summary>
     /// <param name="MatchId">The match, as the server's log names it.</param>
     /// <param name="Seats">Who plays, in playing order. <see cref="MatchView.Seat"/> is the receiving player's index.</param>
     [MessagePackObject]

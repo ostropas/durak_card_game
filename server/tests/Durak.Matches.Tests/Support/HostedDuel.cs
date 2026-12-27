@@ -19,12 +19,15 @@ internal sealed class HostedDuel
 
     public static readonly TimeSpan BotThinkTime = TimeSpan.FromSeconds(1.25);
 
+    public static readonly TimeSpan SeatingTime = TimeSpan.FromSeconds(8);
+
     public static readonly MatchOptions Options = new()
     {
         TurnTime = TurnTime,
         ReturnTime = ReturnTime,
         MinBotThinkTime = TimeSpan.FromSeconds(1),
         MaxBotThinkTime = TimeSpan.FromSeconds(2),
+        SeatingTime = SeatingTime,
     };
 
     public static readonly IRandomSource BotPace = new StubRandomSource((int)(BotThinkTime - Options.MinBotThinkTime).TotalMilliseconds);
@@ -33,11 +36,18 @@ internal sealed class HostedDuel
     private readonly Dictionary<PlayerId, object> _connections;
     private readonly MatchHost _host;
 
-    private HostedDuel(DurakGame game, PlayerId[] bots, IRandomSource? botPace = null)
+    private HostedDuel(DurakGame game, PlayerId[] bots, IRandomSource? botPace = null, bool seated = true)
     {
         _connections = game.Seats.Except(bots).ToDictionary(player => player, _ => new object());
         _host = new MatchHost(MatchId, game, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Time, Options, botPace ?? BotPace);
         Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
+        if (seated)
+        {
+            foreach (var player in _connections.Keys)
+            {
+                TakeSeat(player);
+            }
+        }
     }
 
     public event Action<PlayerId, Envelope> Sending
@@ -52,12 +62,12 @@ internal sealed class HostedDuel
 
     public static HostedDuel Deal(string alice, string bob, string stock = "", IRandomSource? botPace = null, params PlayerId[] bots)
     {
-        var deck = Cards.Hand(alice).Zip(Cards.Hand(bob), (first, second) => new[] { first, second })
-            .SelectMany(pair => pair)
-            .Concat(Cards.Hand(stock))
-            .ToList();
+        return new HostedDuel(DurakGame.Create([Alice, Bob], Deck(alice, bob, stock), new StubRandomSource(0)), bots, botPace);
+    }
 
-        return new HostedDuel(DurakGame.Create([Alice, Bob], deck, new StubRandomSource(0)), bots, botPace);
+    public static HostedDuel DealBeforeThePlayersSit(string alice, string bob, string stock, params PlayerId[] bots)
+    {
+        return new HostedDuel(DurakGame.Create([Alice, Bob], Deck(alice, bob, stock), new StubRandomSource(0)), bots, seated: false);
     }
 
     public static HostedDuel Shuffle(int seed, params PlayerId[] bots)
@@ -78,6 +88,12 @@ internal sealed class HostedDuel
 
     public bool Send(PlayerId player, Envelope envelope)
     {
+        if (envelope.Type == MessageType.TableReady)
+        {
+            TakeSeat(player);
+            return true;
+        }
+
         return _host.TryPost(player, MatchCommand.Read(envelope));
     }
 
@@ -105,6 +121,11 @@ internal sealed class HostedDuel
     public void Leave(PlayerId player)
     {
         _host.Leave(CurrentParticipant(player));
+    }
+
+    public void TakeSeat(PlayerId player)
+    {
+        _host.TakeSeat(CurrentParticipant(player));
     }
 
     public bool Send<T>(PlayerId player, MessageType type, T message, uint requestId = 1)
@@ -148,5 +169,13 @@ internal sealed class HostedDuel
     public bool HasNoMessages(PlayerId player)
     {
         return _inboxes.IsEmpty(player);
+    }
+
+    private static List<Domain.Card> Deck(string alice, string bob, string stock)
+    {
+        return Cards.Hand(alice).Zip(Cards.Hand(bob), (first, second) => new[] { first, second })
+            .SelectMany(pair => pair)
+            .Concat(Cards.Hand(stock))
+            .ToList();
     }
 }

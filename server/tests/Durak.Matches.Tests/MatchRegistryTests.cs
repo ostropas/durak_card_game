@@ -109,6 +109,22 @@ public sealed class MatchRegistryTests
     }
 
     [Fact]
+    public async Task SeatTakenInAnotherMatch_DoesNotDealThisOne()
+    {
+        _matches.Start(Join(Alice));
+        var match = ProtocolSerializer.Deserialize<MatchFound>((await NextAsync(Alice, MessageType.MatchFound)).Payload);
+
+        _matches.TakeSeat(Join(Alice), Guid.NewGuid());
+        _matches.Execute(Alice, new MatchCommand(1, 0, new GameCommand.Take()));
+        var answer = await _inboxes.NextAsync(Alice);
+        _matches.TakeSeat(Join(Alice), match.MatchId);
+        var dealt = await _inboxes.NextAsync(Alice);
+
+        Assert.Equal(MessageType.CommandReply, answer.Type);
+        Assert.Equal(MessageType.MatchSnapshot, dealt.Type);
+    }
+
+    [Fact]
     public async Task CommandWithoutAMatch_IsAnswered()
     {
         _matches.Execute(Alice, new MatchCommand(42, 0, new GameCommand.Take()));
@@ -136,6 +152,7 @@ public sealed class MatchRegistryTests
     private async Task<(MatchFound Match, MatchSnapshot Snapshot)> ReceiveMatchAsync(PlayerId player)
     {
         var match = ProtocolSerializer.Deserialize<MatchFound>((await NextAsync(player, MessageType.MatchFound)).Payload);
+        _matches.TakeSeat(Join(player), match.MatchId);
         var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>((await NextAsync(player, MessageType.MatchSnapshot)).Payload);
         return (match, snapshot);
     }
@@ -159,6 +176,17 @@ public sealed class MatchRegistryTests
 
     private RandomClient Client(PlayerId player)
     {
-        return new RandomClient(() => _inboxes.NextAsync(player), envelope => _matches.Execute(player, MatchCommand.Read(envelope)), Seed);
+        return new RandomClient(() => _inboxes.NextAsync(player), envelope => Send(player, envelope), Seed);
+    }
+
+    private void Send(PlayerId player, Envelope envelope)
+    {
+        if (envelope.Type == MessageType.TableReady)
+        {
+            _matches.TakeSeat(Join(player), ProtocolSerializer.Deserialize<TableReady>(envelope.Payload).MatchId);
+            return;
+        }
+
+        _matches.Execute(player, MatchCommand.Read(envelope));
     }
 }

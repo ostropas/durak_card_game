@@ -74,6 +74,16 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
         Find(participant.Player)?.Leave(participant);
     }
 
+    public void TakeSeat(Participant participant, Guid matchId)
+    {
+        ArgumentNullException.ThrowIfNull(participant);
+
+        if (Find(participant.Player) is { } match && match.Id == matchId)
+        {
+            match.TakeSeat(participant);
+        }
+    }
+
     private MatchHost? Find(PlayerId player)
     {
         lock (_gate)
