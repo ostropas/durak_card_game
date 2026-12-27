@@ -1,3 +1,5 @@
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using Durak.Client.Infrastructure.Settings;
 using LitMotion;
 using UnityEngine;
@@ -12,6 +14,11 @@ namespace Durak.Client.Infrastructure.Loading
 
         private const float FullyDarkAtProgress = 0.4f;
 
+        // The project renders in linear colour space, where a black layer hides far less than its alpha says:
+        // at 0.8 the scene under it is still seen at half its brightness. With this power the darkness seen
+        // grows evenly with the fade.
+        private const float LinearToSeen = 2.2f;
+
         [SerializeField] private RectTransform _progressFill;
         [SerializeField] private CanvasGroup _content;
         [SerializeField] private CanvasGroup _shade;
@@ -19,6 +26,7 @@ namespace Durak.Client.Infrastructure.Loading
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
         private MotionHandle _fade;
+        private float _darkness;
         private int? _hiddenInFrame;
 
         [Inject]
@@ -34,6 +42,28 @@ namespace Durak.Client.Infrastructure.Loading
             Report(0f);
             Fade(0f);
             gameObject.SetActive(true);
+        }
+
+        public async UniTask DarkenAsync(CancellationToken cancellation)
+        {
+            var coversTheScene = gameObject.activeSelf;
+            StopFade();
+            if (!coversTheScene)
+            {
+                _content.alpha = 0f;
+                Shade(0f);
+                gameObject.SetActive(true);
+            }
+
+            if (!_settings.PerformanceMode.CurrentValue)
+            {
+                _fade = LMotion.Create(_darkness, 1f, FadeSeconds * FullyDarkAtProgress)
+                    .WithScheduler(_scheduler)
+                    .Bind(this, static (darkness, screen) => screen.Shade(darkness));
+                await _fade.ToUniTask(cancellation);
+            }
+
+            Fade(FullyDarkAtProgress);
         }
 
         public void Hide()
@@ -57,13 +87,19 @@ namespace Durak.Client.Infrastructure.Loading
         {
             var isDark = progress >= FullyDarkAtProgress;
             _content.alpha = isDark ? 0f : 1f;
-            _shade.alpha = isDark
+            Shade(isDark
                 ? 1f - (progress - FullyDarkAtProgress) / (1f - FullyDarkAtProgress)
-                : progress / FullyDarkAtProgress;
+                : progress / FullyDarkAtProgress);
             if (progress >= 1f)
             {
                 gameObject.SetActive(false);
             }
+        }
+
+        private void Shade(float darkness)
+        {
+            _darkness = darkness;
+            _shade.alpha = 1f - Mathf.Pow(1f - darkness, LinearToSeen);
         }
 
         // The frame that hides the screen has also built the scene under it. A motion alive in the next
@@ -76,7 +112,8 @@ namespace Durak.Client.Infrastructure.Loading
             }
 
             _hiddenInFrame = null;
-            _fade = LMotion.Create(0f, 1f, FadeSeconds)
+            var from = _content.alpha > 0f ? 0f : FullyDarkAtProgress;
+            _fade = LMotion.Create(from, 1f, FadeSeconds * (1f - from))
                 .WithScheduler(_scheduler)
                 .Bind(this, static (progress, screen) => screen.Fade(progress));
         }

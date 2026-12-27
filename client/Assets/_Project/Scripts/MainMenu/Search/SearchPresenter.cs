@@ -45,6 +45,8 @@ namespace Durak.Client.MainMenu.Search
                 case SearchStage.FoundBot:
                     view.ShowOpponent("Bot");
                     break;
+                case SearchStage.FoundWhileOffline:
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(stage), stage, null);
             }

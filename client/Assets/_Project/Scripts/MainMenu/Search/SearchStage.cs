@@ -5,6 +5,7 @@ namespace Durak.Client.MainMenu.Search
         Idle,
         Looking,
         FoundPlayer,
-        FoundBot
+        FoundBot,
+        FoundWhileOffline
     }
 }

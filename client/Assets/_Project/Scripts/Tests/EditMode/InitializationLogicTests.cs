@@ -180,6 +180,8 @@ namespace Durak.Client.Tests.EditMode
 
             public void Show() => _log.Add("show");
 
+            public UniTask DarkenAsync(CancellationToken cancellation) => UniTask.CompletedTask;
+
             public void Hide() => _log.Add("hide");
 
             public void Report(float value) => Progress.Add(value);

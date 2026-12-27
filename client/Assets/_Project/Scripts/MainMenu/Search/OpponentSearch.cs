@@ -101,7 +101,8 @@ namespace Durak.Client.MainMenu.Search
                         .Subscribe(_navigation, static (_, navigation) => navigation.OpenGameplay());
                     break;
                 case (SearchStage.FoundPlayer or SearchStage.FoundBot, MessageType.MatchSnapshot):
-                    OpenTheRunningMatch();
+                    _opening.Disposable = null;
+                    _navigation.OpenGameplay();
                     break;
             }
         }
@@ -114,13 +115,7 @@ namespace Durak.Client.MainMenu.Search
                 return;
             }
 
-            OpenTheRunningMatch();
-        }
-
-        private void OpenTheRunningMatch()
-        {
-            _opening.Disposable = null;
-            _stage.Value = SearchStage.Idle;
+            _stage.Value = SearchStage.FoundWhileOffline;
             _navigation.OpenGameplay();
         }
     }
