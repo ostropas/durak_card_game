@@ -65,7 +65,7 @@ namespace Durak.Client.Root
             builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
             builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
-            builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel, IRealtimeClient>();
+            builder.RegisterRealtimeClient();
 
             builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
             builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();

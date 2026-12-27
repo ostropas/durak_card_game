@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Durak.Client.Core.Randomness;
 using Durak.Client.Infrastructure.Audio;
@@ -8,6 +10,7 @@ using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Lifecycle;
 using Durak.Client.Infrastructure.Network;
+using Durak.Client.Infrastructure.Network.Recording;
 using Durak.Client.Infrastructure.Performance;
 using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.SceneFlow;
@@ -20,6 +23,7 @@ using NUnit.Framework;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
+using Object = UnityEngine.Object;
 
 namespace Durak.Client.Tests.EditMode
 {
@@ -30,10 +34,19 @@ namespace Durak.Client.Tests.EditMode
         private SceneCatalog _scenes;
         private SoundCatalog _sounds;
         private ServerConfig _server;
+        private string _recording;
+        private bool _recordsOutsideTheTest;
+        private string _playedFileOutsideTheTest;
 
         [SetUp]
         public void SetUp()
         {
+            _recordsOutsideTheTest = EditorMatchRecordings.Records;
+            _playedFileOutsideTheTest = EditorMatchRecordings.PlayedFile;
+            EditorMatchRecordings.Records = false;
+            EditorMatchRecordings.PlayedFile = string.Empty;
+            _recording = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+
             _rootObject = new GameObject("Root");
             _rootObject.SetActive(false);
             _rootObject.AddComponent<RootLifetimeScope>();
@@ -55,6 +68,9 @@ namespace Durak.Client.Tests.EditMode
             Object.DestroyImmediate(_scenes);
             Object.DestroyImmediate(_sounds);
             Object.DestroyImmediate(_server);
+            File.Delete(_recording);
+            EditorMatchRecordings.Records = _recordsOutsideTheTest;
+            EditorMatchRecordings.PlayedFile = _playedFileOutsideTheTest;
         }
 
         [Test]
@@ -73,6 +89,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.SameAs(container.Resolve<IConnectionStatusModel>()));
+            Assert.That(container.Resolve<IRealtimeClient>(), Is.InstanceOf<RealtimeClient>());
             Assert.That(container.Resolve<ISceneNavigation>(), Is.SameAs(container.Resolve<SceneNavigation>()));
             Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
             Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
@@ -81,6 +98,7 @@ namespace Durak.Client.Tests.EditMode
             var initializables = container.Resolve<IReadOnlyList<IInitializable>>();
             Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<RunningMatchReturn>());
+            Assert.That(initializables, Has.None.InstanceOf<MatchRecorder>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<AudioService>());
             Assert.That(container.Resolve<IAudioService>(), Is.SameAs(initializables.OfType<AudioService>().Single()));
             Assert.That(container.Resolve<ISoundBank>(), Is.SameAs(container.Resolve<IAudioService>()));
@@ -94,6 +112,34 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IBackButton>(), Is.InstanceOf<BackButton>());
             Assert.That(container.Resolve<IAppLifecycle>(), Is.InstanceOf<AppLifecycle>());
             Assert.That(container.Resolve<IMotionScheduler>(), Is.SameAs(MotionScheduler.UpdateIgnoreTimeScale));
+        }
+
+        [Test]
+        public void InstallRoot_WhileMatchesAreRecorded_AddsTheRecorderToTheLiveClient()
+        {
+            EditorMatchRecordings.Records = true;
+            var builder = new ContainerBuilder();
+            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _sounds, _server, _loadingScreenObject.GetComponent<LoadingScreen>());
+
+            using var container = builder.Build();
+
+            Assert.That(container.Resolve<IReadOnlyList<IInitializable>>(), Has.Exactly(1).InstanceOf<MatchRecorder>());
+            Assert.That(container.Resolve<IRealtimeClient>(), Is.InstanceOf<RealtimeClient>());
+        }
+
+        [Test]
+        public void InstallRoot_WithARecordedMatchToPlay_PutsItInPlaceOfTheLiveClient()
+        {
+            File.WriteAllBytes(_recording, Array.Empty<byte>());
+            EditorMatchRecordings.PlayedFile = _recording;
+            var builder = new ContainerBuilder();
+            builder.InstallRoot(_rootObject.GetComponent<RootLifetimeScope>(), _scenes, _sounds, _server, _loadingScreenObject.GetComponent<LoadingScreen>());
+
+            using var container = builder.Build();
+
+            Assert.That(container.Resolve<IRealtimeClient>(), Is.InstanceOf<RecordedMatchClient>());
+            Assert.That(container.Resolve<IConnectionStatusModel>(), Is.SameAs(container.Resolve<IRealtimeClient>()));
+            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IRealtimeClient>()));
         }
     }
 }
