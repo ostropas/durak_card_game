@@ -47,8 +47,8 @@
 - **Match loop:** a match is touched only by its own loop (`docs/ARCHITECTURE.md` §6.3). Commands, timer expiries, bot moves and connection changes are posted to its mailbox. No blocking (`.Result`, `.Wait()`, `Thread.Sleep`) and no long CPU work inside the loop: a search bot computes outside it and posts its move. Timers come from `TimeProvider`
 - **Commands name their state:** a match command carries the `StateVersion` its sender saw. The server applies it only at that version and never re-interprets a stale one
 - **Restarts:** a running match survives a restart only through its command log (`docs/adr/0005-match-command-log.md`): append and await before applying, and send nothing that is not in the log
-- **Idempotent side effects:** reward grants, purchases and match results reach the same end state when retried or re-run after a crash halfway through. Use the unique keys on `reward_grants` and the `Idempotency-Key` header
-- Coins, XP and rating change only through the grant path (`docs/ARCHITECTURE.md` §7.3), inside one database transaction
+- **Idempotent side effects:** every wallet change (an entry, a prize, a refund, a daily reward) and every match result reach the same end state when retried or re-run after a crash halfway through. Use the unique keys on `reward_grants`
+- Coins and rating change only through the grant path (`docs/ARCHITECTURE.md` §7.3), inside one database transaction
 - Structured logging with message templates. No personal data beyond the player id
 
 ## Contracts & Protocol

@@ -26,7 +26,7 @@ Areas that need extra care:
 - **Thin client:** game rules, reward amounts or legality checks computed on the client
 - **Authority (server):** a client value trusted beyond intent; a command applied without validation; another player's cards in a per-player message
 - **Match loop:** a blocking call or long CPU work inside the loop; match state touched from outside the loop; a timer callback that does more than post to the mailbox; a stale command applied; an event sent before its command is in the log
-- **Idempotency:** a grant, purchase or match result that double-applies when retried or re-run after a crash halfway through
+- **Idempotency:** a wallet change (an entry, a prize, a refund, a daily reward) or a match result that double-applies when retried or re-run after a crash halfway through
 - **Contracts:** a reused or reordered MessagePack key, a reordered enum, a breaking change without a `ProtocolVersion` bump
 - **Speculative code:** an interface with none of the reasons `AGENTS.md` lists; handling for a state no caller reaches; an `Infrastructure`, `UI` or `Editor` type no feature uses
 
@@ -50,7 +50,7 @@ Action:
 
 Fixed severities:
 - Another player's cards reachable in a message to a player: **Critical**
-- A grant, purchase or match result that is not idempotent: **Critical**
+- A wallet change or a match result that is not idempotent: **Critical**
 - A MessagePack key reused or reordered, or a serialized enum reordered: **Critical**
 - A schema change without an EF Core migration: **Major**
 - A subscription with no owner that disposes it: **Major**
