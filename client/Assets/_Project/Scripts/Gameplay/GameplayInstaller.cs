@@ -6,9 +6,11 @@ using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Menu;
 using Durak.Client.Gameplay.Opponent;
 using Durak.Client.Gameplay.Result;
+using Durak.Client.Gameplay.Search;
 using Durak.Client.Gameplay.Table;
 using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Mvp;
+using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
 using UnityEngine;
@@ -28,6 +30,7 @@ namespace Durak.Client.Gameplay
             ActionBarView actionBar,
             TurnTimerView turnTimer,
             ResultView result,
+            SearchView search,
             ConnectionOverlay connectionOverlay,
             UiButton menuButton,
             RectTransform windows)
@@ -50,6 +53,7 @@ namespace Durak.Client.Gameplay
             builder.RegisterViewPresenter<IActionBarView, ActionBarView, ActionBarPresenter>(actionBar);
             builder.RegisterViewPresenter<ITurnTimerView, TurnTimerView, TurnTimerPresenter>(turnTimer);
             builder.RegisterViewPresenter<IResultView, ResultView, ResultPresenter>(result);
+            builder.RegisterViewPresenter<ISearchView, SearchView, NextMatchSearchPresenter>(search);
             builder.RegisterViewPresenter<ConnectionOverlay, ConnectionOverlay, ConnectionOverlayPresenter>(connectionOverlay);
         }
     }

@@ -203,7 +203,7 @@ namespace Durak.Client.Tests.EditMode
                 Message(TimeSpan.Zero, MessageType.MatchFound, Found(Match)),
                 Message(TimeSpan.FromSeconds(2), MessageType.MatchSnapshot, Snapshot(3)),
                 Message(TimeSpan.FromSeconds(5), MessageType.MatchUpdate, Update(4)));
-            using var service = new MatchService(_played, _played, new FakeSceneNavigation(), new Logger(new RecordingLogHandler()), _lifetime);
+            using var service = new MatchService(_played, _played, new FakeSceneNavigation(), new Logger(new RecordingLogHandler()), new FakeTimeProvider(), _lifetime);
 
             service.Initialize();
             _time.Advance(TimeSpan.FromSeconds(2));

@@ -1,5 +1,6 @@
 using System;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.UI.Search;
 using R3;
 using VContainer.Unity;
 

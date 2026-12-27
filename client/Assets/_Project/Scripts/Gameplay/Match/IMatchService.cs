@@ -6,7 +6,7 @@ namespace Durak.Client.Gameplay.Match
     public interface IMatchService
     {
         Observable<Unit> PlayRejected { get; }
-        void Join();
+        void PlayAgain();
         void Play(MatchAction action);
         void Concede();
         void LeaveBeforeTheDeal();

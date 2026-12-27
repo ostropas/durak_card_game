@@ -11,6 +11,7 @@ using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Menu;
 using Durak.Client.Gameplay.Opponent;
 using Durak.Client.Gameplay.Result;
+using Durak.Client.Gameplay.Search;
 using Durak.Client.Gameplay.Table;
 using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Assets;
@@ -19,6 +20,7 @@ using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Root.Navigation;
+using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using LitMotion;
 using NUnit.Framework;
@@ -75,6 +77,7 @@ namespace Durak.Client.Tests.EditMode
                 canvas.GetComponentInChildren<ActionBarView>(true),
                 canvas.GetComponentInChildren<TurnTimerView>(true),
                 canvas.GetComponentInChildren<ResultView>(true),
+                canvas.GetComponentInChildren<SearchView>(true),
                 canvas.GetComponentInChildren<ConnectionOverlay>(true),
                 canvas.transform.Find("SafeArea/Button_Menu").GetComponent<UiButton>(),
                 (RectTransform)canvas.transform.Find("Windows"));
@@ -90,6 +93,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ActionBarPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TurnTimerPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ResultPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<NextMatchSearchPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ConnectionOverlayPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<MatchMenuOpener>());
             Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<MatchSounds>());

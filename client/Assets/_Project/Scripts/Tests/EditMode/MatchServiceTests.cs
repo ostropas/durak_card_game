@@ -21,6 +21,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeConnectionStatus _connection;
         private FakeSceneNavigation _navigation;
         private RecordingLogHandler _log;
+        private FakeTimeProvider _time;
         private ScopeLifetime _lifetime;
         private MatchService _service;
 
@@ -31,8 +32,9 @@ namespace Durak.Client.Tests.EditMode
             _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
             _navigation = new FakeSceneNavigation();
             _log = new RecordingLogHandler();
+            _time = new FakeTimeProvider();
             _lifetime = new ScopeLifetime();
-            _service = new MatchService(_client, _connection, _navigation, new Logger(_log), _lifetime);
+            _service = new MatchService(_client, _connection, _navigation, new Logger(_log), _time, _lifetime);
             _service.Initialize();
         }
 
@@ -67,6 +69,7 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.TableReady, new TableReady(Match)) }));
             Assert.That(_service.IsMatchFound.CurrentValue, Is.True);
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
             Assert.That(State, Is.Null);
         }
 
@@ -381,13 +384,73 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void JoinAgain_ClearsTheTableAndIgnoresTheOldMatch()
+        public void PlayAgain_ShowsTheSearch_ThenTheFoundOpponent_ThenTakesTheSeatAndWaitsAtTheTable([Values] bool againstBot)
+        {
+            Found(Match);
+            Finish(8);
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+
+            _service.PlayAgain();
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.Looking));
+            _client.Sent.Clear();
+
+            Found(OtherMatch, againstBot);
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(againstBot ? NextMatchStage.FoundBot : NextMatchStage.FoundPlayer));
+            _time.Advance(MatchService.OpponentShownFor - TimeSpan.FromMilliseconds(1));
+            Assert.That(_client.Sent, Is.Empty);
+
+            _time.Advance(TimeSpan.FromMilliseconds(1));
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.TableReady, new TableReady(OtherMatch)) }));
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+            Assert.That(State, Is.Null);
+        }
+
+        [Test]
+        public void ReconnectWhileTheFoundOpponentIsShown_ShowsThemAgain_AndTakesTheSeatOnce()
+        {
+            var half = MatchService.OpponentShownFor / 2;
+            Found(Match);
+            Finish(8);
+            _service.PlayAgain();
+            Found(OtherMatch, againstBot: false);
+            _time.Advance(half);
+            _client.Sent.Clear();
+
+            Welcome(OtherMatch);
+            Found(OtherMatch, againstBot: false);
+            _time.Advance(half);
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.FoundPlayer));
+
+            _time.Advance(half);
+            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin, MessageType.TableReady }));
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+        }
+
+        [Test]
+        public void MatchDealtWhileItsOpponentIsShown_EndsTheSearch_AndTheSeatIsNotAskedForLater()
+        {
+            Found(Match);
+            Finish(8);
+            _service.PlayAgain();
+            Found(OtherMatch);
+            _client.Sent.Clear();
+
+            Snapshot(0, TenOfClubs);
+            _time.Advance(MatchService.OpponentShownFor);
+
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void PlayAgain_ClearsTheTableAndIgnoresTheOldMatch()
         {
             Found(Match);
             Finish(8);
             _client.Sent.Clear();
 
-            _service.Join();
+            _service.PlayAgain();
             Update(9, SixOfClubs);
 
             Assert.That(State, Is.Null);

@@ -13,14 +13,19 @@ namespace Durak.Client.Gameplay.Match
 {
     public sealed class MatchService : IMatchModel, IMatchService, IInitializable, IDisposable
     {
+        public static readonly TimeSpan OpponentShownFor = TimeSpan.FromSeconds(1.2);
+
         private readonly ReactiveProperty<MatchState> _state = new();
         private readonly ReactiveProperty<SeatStatus> _opponentStatus = new();
         private readonly ReactiveProperty<bool> _isMatchFound = new();
+        private readonly ReactiveProperty<NextMatchStage> _nextMatchSearch = new(NextMatchStage.NotSearching);
+        private readonly SerialDisposable _takingTheSeat = new();
         private readonly Subject<Unit> _playRejected = new();
         private readonly IRealtimeClient _client;
         private readonly IConnectionStatusModel _connection;
         private readonly ISceneNavigation _navigation;
         private readonly ILogger _logger;
+        private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
         private readonly Dictionary<uint, MatchAction> _unansweredCardPlays = new();
         private MatchFound _match;
@@ -31,18 +36,21 @@ namespace Durak.Client.Gameplay.Match
             IConnectionStatusModel connection,
             ISceneNavigation navigation,
             ILogger logger,
+            TimeProvider time,
             IScopeLifetime lifetime)
         {
             _client = client;
             _connection = connection;
             _navigation = navigation;
             _logger = logger;
+            _time = time;
             _lifetime = lifetime;
         }
 
         public ReadOnlyReactiveProperty<MatchState> State => _state;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => _opponentStatus;
         public ReadOnlyReactiveProperty<bool> IsMatchFound => _isMatchFound;
+        public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => _nextMatchSearch;
         public Observable<Unit> PlayRejected => _playRejected;
 
         public void Initialize()
@@ -56,7 +64,7 @@ namespace Durak.Client.Gameplay.Match
                 .Subscribe(_navigation, static (_, navigation) => navigation.OpenMainMenu())
                 .AddTo(_lifetime);
 
-            Join();
+            AskForMatch();
         }
 
         public void Dispose()
@@ -64,13 +72,16 @@ namespace Durak.Client.Gameplay.Match
             _state.Dispose();
             _opponentStatus.Dispose();
             _isMatchFound.Dispose();
+            _takingTheSeat.Dispose();
+            _nextMatchSearch.Dispose();
             _playRejected.Dispose();
         }
 
-        public void Join()
+        public void PlayAgain()
         {
             _match = null;
             _isMatchFound.Value = false;
+            _nextMatchSearch.Value = NextMatchStage.Looking;
             _state.Value = null;
             AskForMatch();
         }
@@ -137,7 +148,7 @@ namespace Durak.Client.Gameplay.Match
                     _match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
                     _unansweredCardPlays.Clear();
                     _isMatchFound.Value = true;
-                    _client.SendIfConnected(MessageType.TableReady, new TableReady(_match.MatchId));
+                    TakeTheSeatOrShowTheOpponentFirst();
                     break;
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);
@@ -163,6 +174,27 @@ namespace Durak.Client.Gameplay.Match
                     break;
             }
         }
+
+        private void TakeTheSeatOrShowTheOpponentFirst()
+        {
+            if (_nextMatchSearch.Value == NextMatchStage.NotSearching)
+            {
+                TakeTheSeat();
+                return;
+            }
+
+            _nextMatchSearch.Value = _match.Seats.Any(static seat => seat.IsBot) ? NextMatchStage.FoundBot : NextMatchStage.FoundPlayer;
+            _takingTheSeat.Disposable = Observable.Timer(OpponentShownFor, _time)
+                .Subscribe(this, static (_, match) => match.TakeTheSeatAndWaitAtTheTable());
+        }
+
+        private void TakeTheSeatAndWaitAtTheTable()
+        {
+            TakeTheSeat();
+            _nextMatchSearch.Value = NextMatchStage.NotSearching;
+        }
+
+        private void TakeTheSeat() => _client.SendIfConnected(MessageType.TableReady, new TableReady(_match.MatchId));
 
         private void ReturnToMatchOrLeave(Guid? activeMatchId)
         {
@@ -191,6 +223,8 @@ namespace Durak.Client.Gameplay.Match
             {
                 var isOpponentBot = _match.Seats[1 - view.Seat].IsBot;
                 _state.Value = new MatchState(version, events, view, availableActions, clocks?.FirstOrDefault(), isOpponentBot);
+                _takingTheSeat.Disposable = null;
+                _nextMatchSearch.Value = NextMatchStage.NotSearching;
             }
         }
 

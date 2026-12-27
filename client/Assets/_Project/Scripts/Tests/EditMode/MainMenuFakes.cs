@@ -10,6 +10,7 @@ using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
+using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
 using Object = UnityEngine.Object;

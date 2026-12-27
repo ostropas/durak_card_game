@@ -30,7 +30,7 @@ namespace Durak.Client.Gameplay.Result
                 .AddTo(_lifetime);
 
             _view.PlayAgainClicked
-                .Subscribe(_match, static (_, match) => match.Join())
+                .Subscribe(_match, static (_, match) => match.PlayAgain())
                 .AddTo(_lifetime);
 
             _view.MainMenuClicked

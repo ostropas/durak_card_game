@@ -44,16 +44,18 @@ namespace Durak.Client.Tests.EditMode
         public readonly ReactiveProperty<bool> Found = new();
         public readonly List<MatchAction> Played = new();
         public readonly Subject<Unit> Rejections = new();
-        public int Joins;
+        public readonly ReactiveProperty<NextMatchStage> Search = new(NextMatchStage.NotSearching);
+        public int SearchesForTheNextMatch;
         public int Concessions;
         public int LeavesBeforeTheDeal;
 
         public ReadOnlyReactiveProperty<MatchState> State => Value;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => Status;
         public ReadOnlyReactiveProperty<bool> IsMatchFound => Found;
+        public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => Search;
         public Observable<Unit> PlayRejected => Rejections;
 
-        public void Join() => Joins++;
+        public void PlayAgain() => SearchesForTheNextMatch++;
 
         public void Play(MatchAction action) => Played.Add(action);
 
