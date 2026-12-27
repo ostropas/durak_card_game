@@ -75,6 +75,12 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 90e441ccdd9754eba9576213726c8ad6
+    m_Address: Window_LeaveMatch
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 91701ee0841d34c38b9b1c534c9be615
     m_Address: Sfx_CardsDrawn_1
     m_ReadOnly: 0
@@ -119,6 +125,12 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e36a04c2c40914046a4c5b2b48a28295
     m_Address: Sfx_CardsDrawn_3
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e38a89988b06c4aaab9eefc554bb481e
+    m_Address: Window_ReturnToMatch
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
