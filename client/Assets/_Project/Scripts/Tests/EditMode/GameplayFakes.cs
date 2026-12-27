@@ -5,6 +5,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Gameplay.ActionBar;
 using Durak.Client.Gameplay.Hand;
+using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Table;
@@ -44,6 +45,7 @@ namespace Durak.Client.Tests.EditMode
         public readonly List<MatchAction> Played = new();
         public readonly Subject<Unit> Rejections = new();
         public int Joins;
+        public int Concessions;
 
         public ReadOnlyReactiveProperty<MatchState> State => Value;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => Status;
@@ -53,6 +55,17 @@ namespace Durak.Client.Tests.EditMode
         public void Join() => Joins++;
 
         public void Play(MatchAction action) => Played.Add(action);
+
+        public void Concede() => Concessions++;
+    }
+
+    internal sealed class FakeLeaveMatchView : ILeaveMatchView
+    {
+        public readonly Subject<Unit> Leave = new();
+        public readonly Subject<Unit> Stay = new();
+
+        public Observable<Unit> LeaveClicked => Leave;
+        public Observable<Unit> StayClicked => Stay;
     }
 
     internal sealed class FakeHandView : IHandView
@@ -188,6 +201,8 @@ namespace Durak.Client.Tests.EditMode
         public static MatchEvent Defended(int seat, Card card, Card attack) => new(MatchEventKind.CardDefended, seat, card, attack, 0);
 
         public static MatchEvent Beaten(int count) => new(MatchEventKind.TrickBeaten, null, null, null, count);
+
+        public static MatchEvent Conceded(int seat) => new(MatchEventKind.Conceded, seat, null, null, 0);
 
         public static MatchEvent Taken(int seat, int count) => new(MatchEventKind.CardsTaken, seat, null, null, count);
 

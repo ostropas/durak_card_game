@@ -96,7 +96,11 @@ public sealed class DurakGame
 
         var events = new List<GameEvent>();
         Apply(seat, command, events);
-        FinishTrickIfSettled(events);
+        if (_phase != GamePhase.Finished)
+        {
+            FinishTrickIfSettled(events);
+        }
+
         return CommandResult.Accepted(events);
     }
 
@@ -169,6 +173,7 @@ public sealed class DurakGame
             GameCommand.Defend defend => ValidateDefend(seat, defend.AttackCard, defend.Card),
             GameCommand.Take => ValidateTake(seat),
             GameCommand.Done => ValidateDone(seat),
+            GameCommand.Concede => null,
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
         };
     }
@@ -302,6 +307,13 @@ public sealed class DurakGame
             case GameCommand.Done:
                 _done = _done.Add(seat);
                 events.Add(new GameEvent.PlayerDone(player));
+                break;
+
+            case GameCommand.Concede:
+                _phase = GamePhase.Finished;
+                _loser = player;
+                events.Add(new GameEvent.PlayerConceded(player));
+                events.Add(new GameEvent.GameEnded(_loser));
                 break;
         }
     }

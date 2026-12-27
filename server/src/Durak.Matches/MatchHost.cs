@@ -80,6 +80,11 @@ public sealed class MatchHost
         _mailbox.Writer.TryWrite(new Post.TakeSeat(participant));
     }
 
+    public void Concede(PlayerId player)
+    {
+        _mailbox.Writer.TryWrite(new Post.Concede(player));
+    }
+
     public async Task RunAsync()
     {
         try
@@ -139,6 +144,10 @@ public sealed class MatchHost
 
             case Post.TakeSeat(var participant):
                 TakeSeat(FindSeat(participant));
+                break;
+
+            case Post.Concede(var player):
+                EndAsConcededBy(player);
                 break;
 
             case Post.SeatingExpired:
@@ -277,6 +286,18 @@ public sealed class MatchHost
 
         Reply(player, command, new CommandReply(CommandOutcome.Accepted, null));
         Advance(result.Events);
+    }
+
+    private void EndAsConcededBy(PlayerId player)
+    {
+        // A client shows the end of a match only after its snapshot.
+        Deal();
+
+        var result = _game.Execute(player, new GameCommand.Concede());
+        if (result.IsAccepted)
+        {
+            Advance(result.Events);
+        }
     }
 
     private void MoveForIdlePlayer(int version)
@@ -446,6 +467,8 @@ public sealed class MatchHost
         public sealed record Leave(Participant Participant) : Post;
 
         public sealed record TakeSeat(Participant Participant) : Post;
+
+        public sealed record Concede(PlayerId Player) : Post;
 
         public sealed record SeatingExpired : Post;
 

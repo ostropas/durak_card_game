@@ -61,7 +61,7 @@ namespace Durak.Client.Gameplay.Match
 
         public void Dispose()
         {
-            if (_state.Value is not { IsFinished: true })
+            if (_state.Value == null)
             {
                 _client.SendIfConnected(MessageType.QueueLeave, new QueueLeave());
             }
@@ -89,6 +89,14 @@ namespace Durak.Client.Gameplay.Match
             }
 
             Send(action, requestId);
+        }
+
+        public void Concede()
+        {
+            if (_state.Value is { IsFinished: false })
+            {
+                _client.SendIfConnected(MessageType.Concede, new Concede(_match.MatchId));
+            }
         }
 
         private void Send(MatchAction action, uint requestId)

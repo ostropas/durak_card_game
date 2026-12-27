@@ -1,6 +1,7 @@
 using Durak.Client.Gameplay.ActionBar;
 using Durak.Client.Gameplay.Connection;
 using Durak.Client.Gameplay.Hand;
+using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Menu;
 using Durak.Client.Gameplay.Opponent;
@@ -39,6 +40,8 @@ namespace Durak.Client.Gameplay
             builder.RegisterWindowService(windows);
             builder.RegisterWindow<MatchMenuView, MatchMenuView, MatchMenuPresenter>(MatchMenuPresenter.Address);
             builder.RegisterEntryPoint<MatchMenuOpener>().WithParameter(menuButton);
+            builder.Register<TableExit>(Lifetime.Singleton);
+            builder.RegisterWindow<ILeaveMatchView, LeaveMatchView, LeaveMatchPresenter>(LeaveMatchPresenter.Address);
 
             builder.RegisterViewPresenter<OpponentView, OpponentView, OpponentPresenter>(opponent);
             builder.RegisterViewPresenter<DeckView, DeckView, DeckPresenter>(deck);

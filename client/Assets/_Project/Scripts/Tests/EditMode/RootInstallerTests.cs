@@ -97,7 +97,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<ISettingsService>(), Is.SameAs(container.Resolve<ISettingsModel>()));
             var initializables = container.Resolve<IReadOnlyList<IInitializable>>();
             Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
-            Assert.That(initializables, Has.Exactly(1).InstanceOf<RunningMatchReturn>());
+            Assert.That(container.Resolve<InterruptedMatch>(), Is.SameAs(initializables.OfType<InterruptedMatch>().Single()));
             Assert.That(initializables, Has.None.InstanceOf<MatchRecorder>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<AudioService>());
             Assert.That(container.Resolve<IAudioService>(), Is.SameAs(initializables.OfType<AudioService>().Single()));

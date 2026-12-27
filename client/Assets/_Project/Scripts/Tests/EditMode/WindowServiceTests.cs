@@ -153,6 +153,21 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Close_HidesTheWindowOfThePresenterOnly()
+        {
+            Open<SettingsPresenter>();
+            Open<SecondPresenter>();
+            var windows = _root.GetComponentsInChildren<WindowFrame>(true);
+
+            _windows.Close<SettingsPresenter>();
+            _windows.Close<ThrowsOnClosePresenter>();
+
+            Assert.That(windows[0].IsShown, Is.False);
+            Assert.That(windows[1].IsShown, Is.True);
+            Assert.That(_log.Messages, Is.Empty);
+        }
+
+        [Test]
         public void OpenAsync_ForAnUnregisteredWindow_Throws()
         {
             Assert.Throws<InvalidOperationException>(

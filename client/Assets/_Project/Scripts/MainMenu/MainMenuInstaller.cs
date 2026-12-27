@@ -3,6 +3,7 @@ using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.UI.Settings;
@@ -30,6 +31,8 @@ namespace Durak.Client.MainMenu
             builder.RegisterEntryPoint<OpponentSearch>().AsSelf();
             builder.RegisterWindowService(windows);
             builder.RegisterSettingsWindow();
+            builder.RegisterWindow<IReturnToMatchView, ReturnToMatchView, ReturnToMatchPresenter>(ReturnToMatchPresenter.Address);
+            builder.RegisterEntryPoint<ReturnToMatchOpener>();
 
             builder.RegisterViewPresenter<IHeaderView, HeaderView, HeaderPresenter>(header);
             builder.RegisterViewPresenter<IWalletView, WalletView, WalletPresenter>(wallet);

@@ -12,6 +12,7 @@ using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Navigation;
@@ -55,7 +56,9 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Retrying));
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
-            builder.RegisterInstance<IRealtimeClient>(new FakeRealtimeClient());
+            var client = new FakeRealtimeClient();
+            builder.RegisterInstance<IRealtimeClient>(client);
+            builder.RegisterInstance(new InterruptedMatch(client, new ScopeLifetime()));
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
@@ -85,6 +88,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(presenters, Has.Exactly(1).InstanceOf<SearchPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<OpponentSearch>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<WindowService>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<ReturnToMatchOpener>());
             Assert.That(container.Resolve<IWindowService>(), Is.SameAs(presenters.OfType<WindowService>().Single()));
         }
 

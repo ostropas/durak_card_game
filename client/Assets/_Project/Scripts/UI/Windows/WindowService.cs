@@ -95,6 +95,14 @@ namespace Durak.Client.UI.Windows
             }
         }
 
+        public void Close<TPresenter>() where TPresenter : IWindowPresenter
+        {
+            if (_loaded.TryGetValue(typeof(TPresenter), out var window))
+            {
+                LogFailure(CloseAsync(window)).Forget();
+            }
+        }
+
         public void Dispose()
         {
             foreach (var window in _open)

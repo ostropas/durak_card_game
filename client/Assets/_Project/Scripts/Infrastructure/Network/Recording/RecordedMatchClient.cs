@@ -30,7 +30,7 @@ namespace Durak.Client.Infrastructure.Network.Recording
         public ReadOnlyReactiveProperty<ConnectionStatus> Status => _status;
         public Observable<Envelope> Received => _received;
 
-        // The Welcome names the recorded match as still running, so the launch opens the table as it does for a real one.
+        // The Welcome names the recorded match as still running, so the main menu offers a return to it as it does for a real one.
         // It waits for the timer, because the launch must have asked for its first scene by then, as a server's answer lets it.
         public UniTask Run(CancellationToken cancellation)
         {
@@ -49,6 +49,7 @@ namespace Durak.Client.Infrastructure.Network.Recording
                     WaitForNextMessage();
                     break;
                 case MessageType.QueueLeave:
+                case MessageType.Concede:
                     _nextMessage.Disposable = null;
                     break;
             }

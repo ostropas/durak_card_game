@@ -123,6 +123,11 @@ internal sealed class HostedDuel
         _host.Leave(CurrentParticipant(player));
     }
 
+    public void Concede(PlayerId player)
+    {
+        _host.Concede(player);
+    }
+
     public void TakeSeat(PlayerId player)
     {
         _host.TakeSeat(CurrentParticipant(player));

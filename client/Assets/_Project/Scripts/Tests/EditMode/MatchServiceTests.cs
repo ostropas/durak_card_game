@@ -104,12 +104,11 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void LeavingTheTable_IsToldToTheServer([Values] bool matchFound)
+        public void LeavingTheTable_BeforeTheDeal_IsToldToTheServer([Values] bool matchFound)
         {
             if (matchFound)
             {
                 Found(Match);
-                Snapshot(3, SixOfClubs);
             }
 
             _client.Sent.Clear();
@@ -117,6 +116,46 @@ namespace Durak.Client.Tests.EditMode
             _service.Dispose();
 
             Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueLeave }));
+        }
+
+        [Test]
+        public void LeavingADealtMatch_SendsNothing_SoTheSeatWaitsForAReturn()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _client.Sent.Clear();
+
+            _service.Dispose();
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void Concede_GivesUpTheMatchInPlay()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _client.Sent.Clear();
+
+            _service.Concede();
+
+            Assert.That(_client.Sent, Is.EqualTo(new[] { (MessageType.Concede, (object)new Concede(Match)) }));
+        }
+
+        [Test]
+        public void Concede_WithoutAMatchInPlay_SendsNothing([Values] bool finished)
+        {
+            Found(Match);
+            if (finished)
+            {
+                Finish(8);
+            }
+
+            _client.Sent.Clear();
+
+            _service.Concede();
+
+            Assert.That(_client.Sent, Is.Empty);
         }
 
         [Test]

@@ -185,6 +185,17 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Result_OfAMatchTheOpponentConceded_SaysTheyLeft()
+        {
+            _match.Value.Value = State();
+
+            _match.Value.Value = State(phase: MatchPhase.Finished, loser: 0, events: new[] { Conceded(0) });
+            _time.Advance(MatchFrames.Flight);
+
+            Assert.That(_result.Shown, Is.EqualTo("You win!: Opponent left the match"));
+        }
+
+        [Test]
         public void ResultButtons_JoinAgainOrLeave()
         {
             _result.PlayAgain.OnNext(Unit.Default);
