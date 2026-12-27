@@ -1,0 +1,195 @@
+using System;
+using System.Linq;
+using Durak.Client.Core.Lifetime;
+using Durak.Client.Infrastructure.Network;
+using Durak.Client.MainMenu.Search;
+using Durak.Contracts;
+using NUnit.Framework;
+using R3;
+
+namespace Durak.Client.Tests.EditMode
+{
+    public sealed class OpponentSearchTests
+    {
+        private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(1);
+        private static readonly Guid Player = new("0a1b2c3d-0000-0000-0000-000000000001");
+        private static readonly Guid Match = new("0a1b2c3d-0000-0000-0000-000000000002");
+
+        private FakeRealtimeClient _client;
+        private FakeConnectionStatus _connection;
+        private FakeSceneNavigation _scenes;
+        private FakeTimeProvider _time;
+        private FakeSearchView _view;
+        private ScopeLifetime _lifetime;
+        private OpponentSearch _search;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _client = new FakeRealtimeClient();
+            _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
+            _scenes = new FakeSceneNavigation();
+            _time = new FakeTimeProvider();
+            _view = new FakeSearchView();
+            _lifetime = new ScopeLifetime();
+            _search = new OpponentSearch(_client, _connection, _scenes, _time, _lifetime);
+            _search.Initialize();
+            new SearchPresenter(_view, _search, _lifetime).Initialize();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _lifetime.Dispose();
+            _search.Dispose();
+        }
+
+        [Test]
+        public void Search_AsksForAMatchOnce()
+        {
+            Assert.That(_view.Shown, Is.EqualTo(new[] { "hidden" }));
+            Assert.That(_client.Sent, Is.Empty);
+
+            _search.Start();
+            _search.Start();
+
+            Assert.That(SentTypes(), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_view.Shown.Last(), Is.EqualTo("looking"));
+        }
+
+        [TestCase(true, "Bot")]
+        [TestCase(false, "Opponent")]
+        public void FoundOpponent_IsShownBeforeTheTableOpens(bool againstBot, string expected)
+        {
+            _search.Start();
+
+            Found(againstBot);
+
+            Assert.That(_view.Shown.Last(), Is.EqualTo(expected));
+            _time.Advance(OpponentSearch.OpponentShownFor - Moment);
+            Assert.That(_scenes.Opened, Is.Empty);
+            _time.Advance(Moment);
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
+        }
+
+        [Test]
+        public void MatchThatIsAlreadyRunning_OpensTheTableAtOnce()
+        {
+            _search.Start();
+            Found(againstBot: true);
+
+            _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(3, Matches.View(), Array.Empty<MatchAction>()));
+
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
+            _time.Advance(OpponentSearch.OpponentShownFor);
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }), "The table is opened once");
+        }
+
+        [Test]
+        public void Cancel_LeavesTheQueueAndHidesThePanel()
+        {
+            _search.Start();
+            _client.Sent.Clear();
+
+            _view.Cancel.OnNext(Unit.Default);
+
+            Assert.That(SentTypes(), Is.EqualTo(new[] { MessageType.QueueLeave }));
+            Assert.That(_view.Shown.Last(), Is.EqualTo("hidden"));
+
+            Found(againstBot: false);
+            _time.Advance(OpponentSearch.OpponentShownFor);
+            Assert.That(_scenes.Opened, Is.Empty, "A match found after the cancel belongs to nobody here");
+        }
+
+        [Test]
+        public void Cancel_AfterTheOpponentIsFound_KeepsTheSeat()
+        {
+            _search.Start();
+            Found(againstBot: false);
+            _client.Sent.Clear();
+
+            _view.Cancel.OnNext(Unit.Default);
+            _time.Advance(OpponentSearch.OpponentShownFor);
+
+            Assert.That(_client.Sent, Is.Empty);
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
+        }
+
+        [Test]
+        public void Reconnect_WhileLooking_AsksAgain()
+        {
+            _search.Start();
+            _client.Sent.Clear();
+
+            _client.Receive(MessageType.Welcome, new Welcome(Player, null));
+
+            Assert.That(SentTypes(), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+        }
+
+        [Test]
+        public void Reconnect_ToAMatchFoundWhileOffline_OpensTheTable()
+        {
+            _search.Start();
+            _client.Sent.Clear();
+
+            _client.Receive(MessageType.Welcome, new Welcome(Player, Match));
+
+            Assert.That(_client.Sent, Is.Empty);
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
+        }
+
+        [Test]
+        public void Welcome_WithoutASearch_IsNotAnswered()
+        {
+            _client.Receive(MessageType.Welcome, new Welcome(Player, null));
+
+            Assert.That(_client.Sent, Is.Empty);
+            Assert.That(_scenes.Opened, Is.Empty);
+        }
+
+        [TestCase(ConnectionStatus.SignInFailed)]
+        [TestCase(ConnectionStatus.UpdateRequired)]
+        [TestCase(ConnectionStatus.SignedInElsewhere)]
+        public void ConnectionThatWillNotComeBack_StopsTheSearch(ConnectionStatus status)
+        {
+            _search.Start();
+
+            _connection.Value.Value = status;
+
+            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Idle));
+            Assert.That(_view.Shown.Last(), Is.EqualTo("hidden"));
+        }
+
+        [Test]
+        public void LostConnection_KeepsLooking()
+        {
+            _search.Start();
+
+            _connection.Value.Value = ConnectionStatus.Retrying;
+
+            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+        }
+
+        [Test]
+        public void ClosingTheMenu_LeavesTheQueueOnlyWhileLooking([Values] bool found)
+        {
+            _search.Start();
+            if (found)
+            {
+                Found(againstBot: false);
+            }
+
+            _client.Sent.Clear();
+
+            _search.Dispose();
+
+            Assert.That(SentTypes(), Is.EqualTo(found ? Array.Empty<MessageType>() : new[] { MessageType.QueueLeave }));
+        }
+
+        private MessageType[] SentTypes() => _client.Sent.Select(sent => sent.Type).ToArray();
+
+        private void Found(bool againstBot) =>
+            _client.Receive(MessageType.MatchFound, new MatchFound(Match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }));
+    }
+}

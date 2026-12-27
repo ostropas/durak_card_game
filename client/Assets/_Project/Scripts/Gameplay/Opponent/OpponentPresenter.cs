@@ -23,20 +23,21 @@ namespace Durak.Client.Gameplay.Opponent
 
         public void Initialize() =>
             _playback.Shown
-                .CombineLatest(_model.OpponentStatus, static (shown, status) => (shown?.State, status))
-                .Subscribe(_view, static (opponent, view) => Show(opponent.State, opponent.status, view))
+                .CombineLatest(_model.OpponentStatus, static (shown, status) => (shown, status))
+                .Subscribe(_view, static (opponent, view) => Show(opponent.shown, opponent.status, view))
                 .AddTo(_lifetime);
 
-        private static void Show(MatchState state, SeatStatus status, OpponentView view)
+        private static void Show(MatchFrame shown, SeatStatus status, OpponentView view)
         {
-            if (state == null)
+            if (shown == null)
             {
                 view.Hide();
                 return;
             }
 
+            var state = shown.State;
             var takes = state.View.Phase == MatchPhase.Taking && !state.IsDefending;
-            view.Show(MatchText.OpponentName(state, status), state.View.CardCounts[state.OpponentSeat], takes);
+            view.Show(MatchText.OpponentName(state, status), state.View.CardCounts[state.OpponentSeat], takes, isDeal: shown.Motion == MatchMotion.Deal);
         }
     }
 }

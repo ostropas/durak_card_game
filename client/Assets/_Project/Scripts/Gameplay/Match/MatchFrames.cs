@@ -7,8 +7,15 @@ namespace Durak.Client.Gameplay.Match
 {
     public static class MatchFrames
     {
-        public static readonly TimeSpan Flight = TimeSpan.FromSeconds(0.25);
+        public static readonly TimeSpan Flight = TimeSpan.FromSeconds(0.3);
         public static readonly TimeSpan LastLook = Flight + TimeSpan.FromSeconds(0.5);
+        public static readonly TimeSpan DealStep = TimeSpan.FromSeconds(0.09);
+
+        public static TimeSpan Deal(MatchView view) => DealTurnOfOwnCard(view.CardCounts.Max() - 1) + Flight;
+
+        public static TimeSpan DealTurnOfOpponentCard(int index) => DealStep * (index * 2);
+
+        public static TimeSpan DealTurnOfOwnCard(int index) => DealStep * (index * 2 + 1);
 
         public static IReadOnlyList<MatchFrame> Between(MatchState previous, MatchState next)
         {

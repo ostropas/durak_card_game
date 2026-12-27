@@ -16,6 +16,7 @@ namespace Durak.Client.Tests.EditMode
         private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(1);
 
         private FakeMatch _match;
+        private FakeSettings _settings;
         private FakeTimeProvider _time;
         private ScopeLifetime _lifetime;
         private MatchPlayback _playback;
@@ -25,9 +26,10 @@ namespace Durak.Client.Tests.EditMode
         public void SetUp()
         {
             _match = new FakeMatch();
+            _settings = new FakeSettings();
             _time = new FakeTimeProvider();
             _lifetime = new ScopeLifetime();
-            _playback = new MatchPlayback(_match, _time, _lifetime);
+            _playback = new MatchPlayback(_match, _settings, _time, _lifetime);
             _playback.Initialize();
             _frames = new List<MatchFrame>();
             _playback.Shown.Skip(1).Subscribe(_frames, static (frame, frames) => frames.Add(frame)).AddTo(_lifetime);
@@ -180,11 +182,58 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void NewMatch_IsDealt()
+        public void NewMatch_IsDealtBeforeItCanBePlayed()
         {
-            _match.Value.Value = State(hand: new[] { SixOfClubs }, version: 0);
+            var dealt = State(hand: new[] { SixOfClubs }, actions: new[] { Attack(SixOfClubs) }, version: 0);
 
-            Assert.That(_frames.Single().Motion, Is.EqualTo(MatchMotion.Move));
+            _match.Value.Value = dealt;
+
+            Assert.That(_frames.Single().Motion, Is.EqualTo(MatchMotion.Deal));
+            Assert.That(_frames.Single().State.View, Is.SameAs(dealt.View));
+            Assert.That(_playback.ActionsOnceShown.CurrentValue, Is.Empty);
+
+            _time.Advance(MatchFrames.Deal(dealt.View) - Moment);
+            Assert.That(_frames, Has.Count.EqualTo(1));
+            _time.Advance(Moment);
+
+            Assert.That(_frames.Last().State, Is.SameAs(dealt));
+            Assert.That(_playback.ActionsOnceShown.CurrentValue, Is.EqualTo(new[] { Attack(SixOfClubs) }));
+        }
+
+        [Test]
+        public void Deal_LastsUntilTheLastCardHasLanded()
+        {
+            var view = View(hand: new[] { SixOfClubs, TenOfClubs });
+
+            var lastTurn = new[] { MatchFrames.DealTurnOfOpponentCard(view.CardCounts[0] - 1), MatchFrames.DealTurnOfOwnCard(view.Hand.Length - 1) }.Max();
+
+            Assert.That(MatchFrames.Deal(view), Is.GreaterThanOrEqualTo(lastTurn + MatchFrames.Flight));
+        }
+
+        [Test]
+        public void NewMatch_WithoutAnimations_CanBePlayedAtOnce()
+        {
+            _settings.Performance.Value = true;
+            var dealt = State(hand: new[] { SixOfClubs }, actions: new[] { Attack(SixOfClubs) }, version: 0);
+
+            _match.Value.Value = dealt;
+
+            Assert.That(_frames.Last().State, Is.SameAs(dealt));
+            Assert.That(_playback.ActionsOnceShown.CurrentValue, Is.EqualTo(new[] { Attack(SixOfClubs) }));
+        }
+
+        [Test]
+        public void MoveMadeDuringTheDeal_IsShownAfterIt()
+        {
+            var dealt = State(version: 0);
+            _match.Value.Value = dealt;
+
+            _match.Value.Value = State(table: Table(SixOfClubs), events: Attacked(0, SixOfClubs));
+
+            _time.Advance(MatchFrames.Deal(dealt.View));
+            Assert.That(ShownAttacks(), Is.Empty);
+            _time.Advance(MatchFrames.Flight);
+            Assert.That(ShownAttacks(), Is.EqualTo(new[] { SixOfClubs }));
         }
 
         [Test]

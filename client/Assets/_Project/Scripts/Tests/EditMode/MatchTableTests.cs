@@ -28,7 +28,7 @@ namespace Durak.Client.Tests.EditMode
             _table = new FakeTableView();
             _lifetime = new ScopeLifetime();
             _time = new FakeTimeProvider();
-            _playback = new MatchPlayback(_match, _time, _lifetime);
+            _playback = new MatchPlayback(_match, new FakeSettings(), _time, _lifetime);
             _playback.Initialize();
             _play = new CardPlay(_match, _playback, _match, _lifetime);
             _play.Initialize();

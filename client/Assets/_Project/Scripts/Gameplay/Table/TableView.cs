@@ -14,6 +14,7 @@ namespace Durak.Client.Gameplay.Table
         private const float SmallCardWidth = 216f;
         private const int MostFullSizeCards = 4;
         private const float Gap = 33f;
+        private const int MostTiltDegrees = 3;
 
         // Where a defending card lies on the card it beats, in card widths.
         private static readonly Vector2 DefenseOffset = new(0.24f, -0.3f);
@@ -40,15 +41,17 @@ namespace Durak.Client.Gameplay.Table
                 var center = new Vector2(
                     (i % columns - (inRow - 1) / 2f) * (slot.x + Gap),
                     ((rows - 1) / 2f - row) * (slot.y + Gap));
-                places.Add(new CardPlace(card.Attack, card.Defense == null ? center : center - offset / 2f, width, isHighlighted: card.IsTarget));
+                places.Add(new CardPlace(card.Attack, card.Defense == null ? center : center - offset / 2f, width, isHighlighted: card.IsTarget, tiltDegrees: FixedTiltOf(card.Attack)));
                 if (card.Defense != null)
                 {
-                    places.Add(new CardPlace(card.Defense, center + offset / 2f, width));
+                    places.Add(new CardPlace(card.Defense, center + offset / 2f, width, tiltDegrees: FixedTiltOf(card.Defense)));
                 }
             }
 
             _cards.Lay(CardArea.Table, transform, places, from: motion == MatchMotion.Appear ? null : _opponent, to: Exit(motion));
         }
+
+        private static float FixedTiltOf(Card card) => ((int)card.Rank * 7 + (int)card.Suit * 3) % (MostTiltDegrees * 2 + 1) - MostTiltDegrees;
 
         private RectTransform Exit(MatchMotion motion) => motion switch
         {

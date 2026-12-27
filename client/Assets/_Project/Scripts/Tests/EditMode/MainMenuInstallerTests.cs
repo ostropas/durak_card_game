@@ -12,6 +12,7 @@ using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
@@ -54,6 +55,8 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Retrying));
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
+            builder.RegisterInstance<IRealtimeClient>(new FakeRealtimeClient());
+            builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance<ISettingsModel>(new FakeSettings());
@@ -67,6 +70,7 @@ namespace Durak.Client.Tests.EditMode
                 canvas.GetComponentInChildren<TabBar>(true),
                 canvas.GetComponentInChildren<ContentView>(true),
                 canvas.GetComponentInChildren<HomeView>(true),
+                canvas.GetComponentInChildren<SearchView>(true),
                 (RectTransform)canvas.transform.Find("Windows"));
 
             using var container = builder.Build();
@@ -78,6 +82,8 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(presenters, Has.Exactly(1).InstanceOf<TabBarPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<ContentPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<HomePresenter>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<SearchPresenter>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<OpponentSearch>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<WindowService>());
             Assert.That(container.Resolve<IWindowService>(), Is.SameAs(presenters.OfType<WindowService>().Single()));
         }

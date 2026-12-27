@@ -73,7 +73,7 @@ namespace Durak.Client.Gameplay.Match
         {
             MatchMotion.Beaten => SoundId.CardsBeaten,
             MatchMotion.Taken => SoundId.CardsTaken,
-            MatchMotion.Move when previous == null => SoundId.CardsDealt,
+            MatchMotion.Deal => SoundId.CardsDealt,
             MatchMotion.Move when CardsOnTable(shown) > CardsOnTable(previous) => SoundId.CardPlayed,
             MatchMotion.Move when shown.State.View.DeckCount < previous.State.View.DeckCount => SoundId.CardsDrawn,
             _ => SoundId.None

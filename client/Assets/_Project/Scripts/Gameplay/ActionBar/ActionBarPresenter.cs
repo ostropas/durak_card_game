@@ -17,6 +17,7 @@ namespace Durak.Client.Gameplay.ActionBar
 
         private readonly IActionBarView _view;
         private readonly MatchPlayback _playback;
+        private readonly IMatchModel _model;
         private readonly IMatchService _match;
         private readonly ISceneNavigation _navigation;
         private readonly TimeProvider _time;
@@ -27,6 +28,7 @@ namespace Durak.Client.Gameplay.ActionBar
         public ActionBarPresenter(
             IActionBarView view,
             MatchPlayback playback,
+            IMatchModel model,
             IMatchService match,
             ISceneNavigation navigation,
             TimeProvider time,
@@ -34,6 +36,7 @@ namespace Durak.Client.Gameplay.ActionBar
         {
             _view = view;
             _playback = playback;
+            _model = model;
             _match = match;
             _navigation = navigation;
             _time = time;
@@ -43,8 +46,8 @@ namespace Durak.Client.Gameplay.ActionBar
         public void Initialize()
         {
             _playback.Shown
-                .CombineLatest(_playback.ActionsOnceShown, static (shown, actions) => (shown?.State, actions))
-                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions))
+                .CombineLatest(_playback.ActionsOnceShown, _model.IsMatchFound, static (shown, actions, found) => (shown?.State, actions, found))
+                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.found))
                 .AddTo(_lifetime);
 
             _view.ActionClicked
@@ -71,9 +74,9 @@ namespace Durak.Client.Gameplay.ActionBar
             }
         }
 
-        private void Show(MatchState state, IReadOnlyList<MatchAction> actions)
+        private void Show(MatchState state, IReadOnlyList<MatchAction> actions, bool isMatchFound)
         {
-            _view.ShowStatus(MatchText.Status(state, actions));
+            _view.ShowStatus(MatchText.Status(state, actions, isMatchFound));
             var label = ButtonLabel(state, actions);
             if (label != _shown)
             {

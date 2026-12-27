@@ -20,7 +20,9 @@ public sealed class MatchHost
     private readonly MatchOptions _options;
     private readonly IRandomSource _botPace;
     private volatile bool _isOver;
+    private bool _isDealt;
     private long _turnStartedAt;
+    private ITimer? _seatingTimer;
     private ITimer? _turnTimer;
     private ITimer? _botTimer;
 
@@ -73,15 +75,21 @@ public sealed class MatchHost
         _mailbox.Writer.TryWrite(new Post.Leave(participant));
     }
 
+    public void TakeSeat(Participant participant)
+    {
+        _mailbox.Writer.TryWrite(new Post.TakeSeat(participant));
+    }
+
     public async Task RunAsync()
     {
         try
         {
-            StartTurn();
             foreach (var seat in _humans)
             {
                 Welcome(seat.Player);
             }
+
+            _seatingTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.SeatingExpired()), null, _options.SeatingTime, Timeout.InfiniteTimeSpan);
 
             await foreach (var post in _mailbox.Reader.ReadAllAsync())
             {
@@ -91,6 +99,7 @@ public sealed class MatchHost
         finally
         {
             Close();
+            _seatingTimer?.Dispose();
             _turnTimer?.Dispose();
             StopBotTurn();
             foreach (var seat in _humans)
@@ -128,6 +137,14 @@ public sealed class MatchHost
                 LeaveSeat(participant);
                 break;
 
+            case Post.TakeSeat(var participant):
+                TakeSeat(FindSeat(participant));
+                break;
+
+            case Post.SeatingExpired:
+                Deal();
+                break;
+
             case Post.BotTurn(var version):
                 MoveForBot(version);
                 break;
@@ -141,10 +158,54 @@ public sealed class MatchHost
     private void Welcome(PlayerId player)
     {
         MatchSeat[] seats = [.. _seats.Select(seat => new MatchSeat(seat.IsBot))];
-        SeatStatus[] statuses = [.. _seats.Select(seat => seat.Status)];
 
         Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats));
+        if (_isDealt)
+        {
+            SendSnapshot(player);
+        }
+    }
+
+    private void SendSnapshot(PlayerId player)
+    {
+        SeatStatus[] statuses = [.. _seats.Select(seat => seat.Status)];
+
         Send(player, MessageType.MatchSnapshot, NoRequest, new MatchSnapshot(StateVersion, View(player), Actions(player), Clocks(), statuses));
+    }
+
+    private void TakeSeat(Seat? seat)
+    {
+        if (seat is null)
+        {
+            return;
+        }
+
+        seat.IsAtTable = true;
+        DealOnceEveryoneIsSeated();
+    }
+
+    private void DealOnceEveryoneIsSeated()
+    {
+        if (_humans.All(seat => seat.IsAtTable || seat.Status == SeatStatus.PlayedByBot))
+        {
+            Deal();
+        }
+    }
+
+    private void Deal()
+    {
+        if (_isDealt)
+        {
+            return;
+        }
+
+        _isDealt = true;
+        _seatingTimer?.Dispose();
+        StartTurn();
+        foreach (var seat in _humans)
+        {
+            SendSnapshot(seat.Player);
+        }
     }
 
     private void ReturnSeat(Participant participant)
@@ -160,6 +221,7 @@ public sealed class MatchHost
         if (FindSeat(participant) is { } seat)
         {
             SetStatus(seat, SeatStatus.PlayedByBot);
+            DealOnceEveryoneIsSeated();
         }
     }
 
@@ -200,7 +262,7 @@ public sealed class MatchHost
 
     private void Execute(PlayerId player, MatchCommand command)
     {
-        if (command.StateVersion != StateVersion)
+        if (!_isDealt || command.StateVersion != StateVersion)
         {
             Reply(player, command, new CommandReply(CommandOutcome.Stale, null));
             return;
@@ -288,7 +350,7 @@ public sealed class MatchHost
 
     private void EnsureBotTurn()
     {
-        if (ChooseBotMove() is null)
+        if (!_isDealt || ChooseBotMove() is null)
         {
             StopBotTurn();
             return;
@@ -368,6 +430,8 @@ public sealed class MatchHost
 
         public bool IsBot => Participant is null;
 
+        public bool IsAtTable { get; set; }
+
         public ITimer? ReturnTimer { get; set; }
     }
 
@@ -380,6 +444,10 @@ public sealed class MatchHost
         public sealed record Disconnect(Participant Participant) : Post;
 
         public sealed record Leave(Participant Participant) : Post;
+
+        public sealed record TakeSeat(Participant Participant) : Post;
+
+        public sealed record SeatingExpired : Post;
 
         public sealed record TurnExpired(int StateVersion) : Post;
 

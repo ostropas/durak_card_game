@@ -58,6 +58,19 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void FoundMatch_IsAnsweredFromTheTable()
+        {
+            Assert.That(_service.IsMatchFound.CurrentValue, Is.False);
+            _client.Sent.Clear();
+
+            Found(Match);
+
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.TableReady, new TableReady(Match)) }));
+            Assert.That(_service.IsMatchFound.CurrentValue, Is.True);
+            Assert.That(State, Is.Null);
+        }
+
+        [Test]
         public void Update_ReplacesTheState()
         {
             Found(Match);
@@ -323,6 +336,7 @@ namespace Durak.Client.Tests.EditMode
             Update(9, SixOfClubs);
 
             Assert.That(State, Is.Null);
+            Assert.That(_service.IsMatchFound.CurrentValue, Is.False);
             Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
 
             Found(OtherMatch);

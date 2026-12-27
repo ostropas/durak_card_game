@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.Infrastructure.Settings;
 using Durak.Contracts;
 using R3;
 using VContainer.Unity;
@@ -17,14 +18,16 @@ namespace Durak.Client.Gameplay.Match
         private readonly ReactiveProperty<IReadOnlyList<MatchAction>> _actionsOnceShown = new(Array.Empty<MatchAction>());
         private readonly SerialDisposable _wait = new();
         private readonly IMatchModel _model;
+        private readonly ISettingsModel _settings;
         private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
         private MatchState _latest;
         private long _shownAt;
 
-        public MatchPlayback(IMatchModel model, TimeProvider time, IScopeLifetime lifetime)
+        public MatchPlayback(IMatchModel model, ISettingsModel settings, TimeProvider time, IScopeLifetime lifetime)
         {
             _model = model;
+            _settings = settings;
             _time = time;
             _lifetime = lifetime;
         }
@@ -54,10 +57,15 @@ namespace Durak.Client.Gameplay.Match
                 return;
             }
 
+            if (previous == null && state.Version == 0)
+            {
+                ShowDeal(state);
+                return;
+            }
+
             if (previous == null || state.EventsSincePrevious.Count == 0)
             {
-                var isDeal = state.Version == 0;
-                ShowAtOnce(new MatchFrame(state, isDeal ? MatchMotion.Move : MatchMotion.Appear, TimeSpan.Zero));
+                ShowAtOnce(new MatchFrame(state, MatchMotion.Appear, TimeSpan.Zero));
                 return;
             }
 
@@ -77,6 +85,16 @@ namespace Durak.Client.Gameplay.Match
             {
                 _actionsOnceShown.Value = Array.Empty<MatchAction>();
             }
+        }
+
+        private void ShowDeal(MatchState state)
+        {
+            var dealtFor = _settings.PerformanceMode.CurrentValue ? TimeSpan.Zero : MatchFrames.Deal(state.View);
+            var dealing = new MatchFrame(state.UnplayableStep(state.View), MatchMotion.Deal, TimeSpan.Zero);
+            var playable = new MatchFrame(state, MatchMotion.Move, dealtFor);
+            ShowAtOnce(dealing);
+            _queue.Enqueue(playable);
+            ShowDueFrames();
         }
 
         private void ShowAtOnce(MatchFrame frame)

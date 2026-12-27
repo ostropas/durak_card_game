@@ -15,11 +15,17 @@ namespace Durak.Client.Gameplay.Cards
     {
         public const float Aspect = 1.4f;
 
+        private const float LiftScale = 0.18f;
+        private const float SwingDegrees = 7f;
+
+        private const float FaceUpAtProgress = 0.6f;
+
         [SerializeField] private ThemeGraphic _face;
         [SerializeField] private TMP_Text _rank;
         [SerializeField] private Image[] _suits;
         [SerializeField] private ThemeGraphic[] _ink;
         [SerializeField] private GameObject _highlight;
+        [SerializeField] private GameObject _back;
         [SerializeField] private SuitSprites _suitSprites;
 
         private readonly Subject<CardView> _tapped = new();
@@ -27,12 +33,20 @@ namespace Durak.Client.Gameplay.Cards
         private Vector2 _from;
         private Vector2 _to;
         private float _fromWidth;
+        private float _shownWidth;
+        private float _fromTilt;
+        private float _shownTilt;
+        private float _lift;
+        private float _swing;
+        private bool _isFaceDown;
+        private bool _isBackShown;
 
         public Observable<CardView> Tapped => _tapped;
         public Card Card { get; private set; }
         public CardArea Area { get; private set; }
 
         public float Width { get; private set; }
+        public float Tilt { get; private set; }
 
         public bool IsMoving => _motion.IsActive();
 
@@ -61,47 +75,108 @@ namespace Durak.Client.Gameplay.Cards
             _highlight.SetActive(false);
         }
 
-        public void Place(Vector2 position, float width)
+        public void Place(Vector2 position, float width, float tilt)
         {
             _motion.TryCancel();
             _to = position;
             Width = width;
-            Pose(position, width);
+            Tilt = tilt;
+            _isFaceDown = false;
+            Pose(position, width, tilt, turned: 1f);
         }
 
-        public void MoveTo(Vector2 position, float width, float seconds, IMotionScheduler scheduler)
+        public void PlaceFaceDown(Vector2 position, float width)
         {
-            if (position == _to && Mathf.Approximately(width, Width))
+            Place(position, width, 0f);
+            _isFaceDown = true;
+            Pose(position, width, 0f, turned: 0f);
+        }
+
+        public void SlideTo(Vector2 position, float width, float tilt, float seconds, IMotionScheduler scheduler) =>
+            MoveTo(position, width, tilt, seconds, 0f, scheduler, lift: 0f, swing: 0f);
+
+        public void FlyTo(Vector2 position, float width, float tilt, float seconds, float startsAfter, IMotionScheduler scheduler)
+        {
+            var left = transform.localPosition.x - position.x;
+            MoveTo(position, width, tilt, seconds, startsAfter, scheduler, LiftScale, Mathf.Approximately(left, 0f) ? 0f : Mathf.Sign(left) * SwingDegrees);
+        }
+
+        public void OnPointerClick(PointerEventData eventData) => _tapped.OnNext(this);
+
+        private void MoveTo(Vector2 position, float width, float tilt, float seconds, float startsAfter, IMotionScheduler scheduler, float lift, float swing)
+        {
+            if (position == _to && Mathf.Approximately(width, Width) && Mathf.Approximately(tilt, Tilt))
             {
                 return;
             }
 
             if (seconds <= 0f)
             {
-                Place(position, width);
+                Place(position, width, tilt);
                 return;
             }
 
             _motion.TryCancel();
+            var stillShowsBack = _isFaceDown && _isBackShown;
+            _isFaceDown = stillShowsBack;
             _from = transform.localPosition;
-            _fromWidth = transform.localScale.x * ((RectTransform)transform).rect.width;
+            _fromWidth = _shownWidth;
+            _fromTilt = _shownTilt;
             _to = position;
             Width = width;
+            Tilt = tilt;
+            _lift = lift;
+            _swing = swing;
+            var waits = startsAfter > 0f;
+            if (waits)
+            {
+                transform.localScale = Vector3.zero;
+            }
+
             _motion = LMotion.Create(0f, 1f, seconds)
+                .WithDelay(startsAfter)
                 .WithEase(Ease.OutCubic)
                 .WithScheduler(scheduler)
+                .WithImmediateBind(!waits)
                 .Bind(this, static (progress, card) => card.Follow(progress));
         }
 
-        public void OnPointerClick(PointerEventData eventData) => _tapped.OnNext(this);
-
-        private void Follow(float progress) =>
-            Pose(Vector2.LerpUnclamped(_from, _to, progress), Mathf.LerpUnclamped(_fromWidth, Width, progress));
-
-        private void Pose(Vector2 position, float width)
+        private void Follow(float progress)
         {
+            var height = Mathf.Sin(progress * Mathf.PI);
+            Pose(
+                Vector2.LerpUnclamped(_from, _to, progress),
+                Mathf.LerpUnclamped(_fromWidth, Width, progress),
+                Mathf.LerpUnclamped(_fromTilt, Tilt, progress),
+                _isFaceDown ? Mathf.Clamp01(progress / FaceUpAtProgress) : 1f,
+                1f + _lift * height,
+                _swing * height);
+            if (progress >= 1f)
+            {
+                _isFaceDown = false;
+            }
+        }
+
+        private void Pose(Vector2 position, float width, float tilt, float turned, float lift = 1f, float swing = 0f)
+        {
+            _shownWidth = width * lift;
+            _shownTilt = tilt + swing;
+            var scale = _shownWidth / ((RectTransform)transform).rect.width;
+            var facing = Mathf.Cos(turned * Mathf.PI);
             transform.localPosition = position;
-            transform.localScale = Vector3.one * (width / ((RectTransform)transform).rect.width);
+            transform.localScale = new Vector3(scale * Mathf.Abs(facing), scale, 1f);
+            transform.localRotation = Quaternion.Euler(0f, 0f, _shownTilt);
+            ShowBack(facing > 0f);
+        }
+
+        // The card of the trump under the deck is a CardView without a back.
+        private void ShowBack(bool shown)
+        {
+            if (_back && shown != _isBackShown)
+            {
+                _isBackShown = shown;
+                _back.SetActive(shown);
+            }
         }
 
         private void OnDestroy()

@@ -19,6 +19,7 @@ namespace Durak.Contracts
         QueueJoin = 14,
         MatchFound = 15,
         QueueLeave = 16,
-        SeatStatusChanged = 17
+        SeatStatusChanged = 17,
+        TableReady = 18
     }
 }

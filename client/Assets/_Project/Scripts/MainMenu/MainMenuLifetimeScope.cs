@@ -2,6 +2,7 @@ using Durak.Client.Infrastructure.SceneFlow;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.UI.Widgets;
 using UnityEngine;
@@ -16,9 +17,10 @@ namespace Durak.Client.MainMenu
         [SerializeField] private TabBar _tabBar;
         [SerializeField] private ContentView _content;
         [SerializeField] private HomeView _home;
+        [SerializeField] private SearchView _search;
         [SerializeField] private RectTransform _windows;
 
         protected override void ConfigureScene(IContainerBuilder builder) =>
-            builder.InstallMainMenu(_header, _wallet, _tabBar, _content, _home, _windows);
+            builder.InstallMainMenu(_header, _wallet, _tabBar, _content, _home, _search, _windows);
     }
 }

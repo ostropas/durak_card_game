@@ -3,12 +3,14 @@ using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
 using UnityEngine;
 using VContainer;
+using VContainer.Unity;
 
 namespace Durak.Client.MainMenu
 {
@@ -21,9 +23,11 @@ namespace Durak.Client.MainMenu
             TabBar tabBar,
             ContentView content,
             HomeView home,
+            SearchView search,
             RectTransform windows)
         {
             builder.Register<MainMenuNavigation>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<OpponentSearch>().AsSelf();
             builder.RegisterWindowService(windows);
             builder.RegisterSettingsWindow();
 
@@ -32,6 +36,7 @@ namespace Durak.Client.MainMenu
             builder.RegisterViewPresenter<ITabBarView, TabBar, TabBarPresenter>(tabBar);
             builder.RegisterViewPresenter<IContentView, ContentView, ContentPresenter>(content);
             builder.RegisterViewPresenter<IHomeView, HomeView, HomePresenter>(home);
+            builder.RegisterViewPresenter<ISearchView, SearchView, SearchPresenter>(search);
         }
     }
 }

@@ -1,6 +1,10 @@
 using System.Collections.Generic;
+using Durak.Client.Gameplay.Match;
+using Durak.Client.Infrastructure.Settings;
+using LitMotion;
 using TMPro;
 using UnityEngine;
+using VContainer;
 
 namespace Durak.Client.Gameplay.Opponent
 {
@@ -14,38 +18,135 @@ namespace Durak.Client.Gameplay.Opponent
 
         [SerializeField] private RectTransform _fan;
         [SerializeField] private RectTransform _cardBack;
+        [SerializeField] private RectTransform _deck;
         [SerializeField] private TMP_Text _name;
         [SerializeField] private TMP_Text _cardCount;
         [SerializeField] private GameObject _takes;
 
-        private readonly List<RectTransform> _backs = new();
+        private readonly List<CardBack> _backs = new();
+        private ISettingsModel _settings;
+        private IMotionScheduler _scheduler;
 
-        public void Show(string opponentName, int cardCount, bool takes)
+        [Inject]
+        public void Construct(ISettingsModel settings, IMotionScheduler scheduler)
+        {
+            _settings = settings;
+            _scheduler = scheduler;
+        }
+
+        public void Show(string opponentName, int cardCount, bool takes, bool isDeal)
         {
             gameObject.SetActive(true);
             _name.text = opponentName;
             _cardCount.SetText("{0}", cardCount);
             _takes.SetActive(takes);
-            ShowFan(cardCount);
+            ShowFan(cardCount, isDeal && !_settings.PerformanceMode.CurrentValue);
         }
 
-        public void Hide() => gameObject.SetActive(false);
+        public void Hide()
+        {
+            foreach (var back in _backs)
+            {
+                back.Hide();
+            }
 
-        private void ShowFan(int cardCount)
+            gameObject.SetActive(false);
+        }
+
+        private void ShowFan(int cardCount, bool isDealt)
         {
             while (_backs.Count < cardCount)
             {
-                _backs.Add(Instantiate(_cardBack, _fan));
+                _backs.Add(new CardBack(Instantiate(_cardBack, _fan)));
             }
 
             var step = Mathf.Min(WidestStep, WidestFan / Mathf.Max(cardCount - 1, 1));
             var narrowing = step / WidestStep;
             for (var i = 0; i < _backs.Count; i++)
             {
-                _backs[i].gameObject.SetActive(i < cardCount);
+                var back = _backs[i];
+                if (i >= cardCount)
+                {
+                    back.Hide();
+                    continue;
+                }
+
+                var isNew = !back.IsShown;
                 var fromMiddle = i - (cardCount - 1) / 2f;
-                _backs[i].anchoredPosition = new Vector2(fromMiddle * step, -Mathf.Abs(fromMiddle) * DropPerCard * narrowing);
-                _backs[i].localRotation = Quaternion.Euler(0f, 0f, -fromMiddle * TiltPerCard * narrowing);
+                back.Lay(
+                    new Vector2(fromMiddle * step, -Mathf.Abs(fromMiddle) * DropPerCard * narrowing),
+                    -fromMiddle * TiltPerCard * narrowing);
+                if (isDealt && isNew)
+                {
+                    back.FlyFrom(_deck, (float)MatchFrames.Flight.TotalSeconds, (float)MatchFrames.DealTurnOfOpponentCard(i).TotalSeconds, _scheduler);
+                }
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var back in _backs)
+            {
+                back.Stop();
+            }
+        }
+
+        private sealed class CardBack
+        {
+            private const float LiftScale = 0.18f;
+
+            private readonly RectTransform _card;
+            private MotionHandle _flight;
+            private Vector2 _place;
+            private Vector2 _toStart;
+            private float _tilt;
+
+            public CardBack(RectTransform card)
+            {
+                _card = card;
+                _card.gameObject.SetActive(false);
+            }
+
+            public bool IsShown => _card.gameObject.activeSelf;
+
+            public void Hide()
+            {
+                Stop();
+                _card.gameObject.SetActive(false);
+            }
+
+            public void Stop() => _flight.TryCancel();
+
+            public void Lay(Vector2 place, float tilt)
+            {
+                _place = place;
+                _tilt = tilt;
+                _card.gameObject.SetActive(true);
+                var isInFlight = _flight.IsActive();
+                if (!isInFlight)
+                {
+                    Follow(1f);
+                }
+            }
+
+            public void FlyFrom(Transform start, float seconds, float startsAfter, IMotionScheduler scheduler)
+            {
+                var fan = _card.parent;
+                _toStart = (Vector2)fan.InverseTransformPoint(start.position) - (Vector2)_card.localPosition;
+                _card.localScale = Vector3.zero;
+                _flight = LMotion.Create(0f, 1f, seconds)
+                    .WithDelay(startsAfter)
+                    .WithEase(Ease.OutCubic)
+                    .WithScheduler(scheduler)
+                    .WithImmediateBind(false)
+                    .Bind(this, static (progress, back) => back.Follow(progress));
+            }
+
+            private void Follow(float progress)
+            {
+                _card.anchoredPosition = _place + _toStart * (1f - progress);
+                _card.localRotation = Quaternion.Euler(0f, 0f, _tilt * progress);
+                _card.localScale = Vector3.one * (1f + LiftScale * Mathf.Sin(progress * Mathf.PI));
             }
         }
     }

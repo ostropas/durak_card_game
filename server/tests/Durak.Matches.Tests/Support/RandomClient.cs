@@ -11,6 +11,7 @@ internal sealed class RandomClient(Func<Task<Envelope>> receive, Action<Envelope
     public async Task<(MatchFound Match, MatchView End)> PlayAsync()
     {
         var match = Read<MatchFound>(MessageType.MatchFound, await receive());
+        send(Write(MessageType.TableReady, new TableReady(match.MatchId)));
         var snapshot = Read<MatchSnapshot>(MessageType.MatchSnapshot, await receive());
         Assert.Equal(0, snapshot.StateVersion);
 
