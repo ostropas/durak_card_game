@@ -104,13 +104,7 @@ namespace Durak.Client.Gameplay.Cards
                 }
             }
 
-            // A card on its way to the table passes over the hand it leaves.
-            foreach (var view in _arriving)
-            {
-                view.transform.SetAsLastSibling();
-            }
-
-            _arriving.Clear();
+            RaiseArrivingAboveTheHand();
 
             foreach (var card in _unclaimed)
             {
@@ -125,6 +119,16 @@ namespace Durak.Client.Gameplay.Cards
                 view.FlyTo(PointOf(exit, Vector2.zero), WidthOf(exit, view.Width), TiltOf(exit), FlightSeconds, 0f, _scheduler);
                 _leaving.Add(view);
             }
+        }
+
+        private void RaiseArrivingAboveTheHand()
+        {
+            foreach (var view in _arriving)
+            {
+                view.transform.SetAsLastSibling();
+            }
+
+            _arriving.Clear();
         }
 
         private void Enter(CardView view, Layout layout, CardPlace place, Vector2 position)

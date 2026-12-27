@@ -89,21 +89,19 @@ namespace Durak.Client.MainMenu.Search
 
         private void Handle(Envelope envelope)
         {
-            if (_stage.Value != SearchStage.Looking)
+            switch (_stage.Value, envelope.Type)
             {
-                return;
-            }
-
-            switch (envelope.Type)
-            {
-                case MessageType.Welcome:
+                case (SearchStage.Looking, MessageType.Welcome):
                     AskAgainOrOpenTheMatch(ProtocolSerializer.Deserialize<Welcome>(envelope.Payload).ActiveMatchId);
                     break;
-                case MessageType.MatchFound:
+                case (SearchStage.Looking, MessageType.MatchFound):
                     var match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
                     _stage.Value = match.Seats.Any(static seat => seat.IsBot) ? SearchStage.FoundBot : SearchStage.FoundPlayer;
                     _opening.Disposable = Observable.Timer(OpponentShownFor, _time)
                         .Subscribe(_navigation, static (_, navigation) => navigation.OpenGameplay());
+                    break;
+                case (SearchStage.FoundPlayer or SearchStage.FoundBot, MessageType.MatchSnapshot):
+                    OpenTheRunningMatch();
                     break;
             }
         }
@@ -116,6 +114,12 @@ namespace Durak.Client.MainMenu.Search
                 return;
             }
 
+            OpenTheRunningMatch();
+        }
+
+        private void OpenTheRunningMatch()
+        {
+            _opening.Disposable = null;
             _stage.Value = SearchStage.Idle;
             _navigation.OpenGameplay();
         }

@@ -87,12 +87,13 @@ namespace Durak.Client.Gameplay.Match
             }
         }
 
-        // The same cards are shown twice: dealt with nothing to play, then with the actions once the last card has landed.
         private void ShowDeal(MatchState state)
         {
             var dealtFor = _settings.PerformanceMode.CurrentValue ? TimeSpan.Zero : MatchFrames.Deal(state.View);
-            ShowAtOnce(new MatchFrame(state.UnplayableStep(state.View), MatchMotion.Deal, TimeSpan.Zero));
-            _queue.Enqueue(new MatchFrame(state, MatchMotion.Move, dealtFor));
+            var dealing = new MatchFrame(state.UnplayableStep(state.View), MatchMotion.Deal, TimeSpan.Zero);
+            var playable = new MatchFrame(state, MatchMotion.Move, dealtFor);
+            ShowAtOnce(dealing);
+            _queue.Enqueue(playable);
             ShowDueFrames();
         }
 

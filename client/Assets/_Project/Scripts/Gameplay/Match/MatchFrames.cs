@@ -11,8 +11,7 @@ namespace Durak.Client.Gameplay.Match
         public static readonly TimeSpan LastLook = Flight + TimeSpan.FromSeconds(0.5);
         public static readonly TimeSpan DealStep = TimeSpan.FromSeconds(0.09);
 
-        // The cards leave the deck one at a time, the opponent's first: the last one lands a flight after its turn.
-        public static TimeSpan Deal(MatchView view) => DealStep * (view.CardCounts.Max() * 2) + Flight;
+        public static TimeSpan Deal(MatchView view) => DealTurnOfOwnCard(view.CardCounts.Max() - 1) + Flight;
 
         public static TimeSpan DealTurnOfOpponentCard(int index) => DealStep * (index * 2);
 

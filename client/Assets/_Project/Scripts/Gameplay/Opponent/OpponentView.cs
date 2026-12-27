@@ -117,13 +117,13 @@ namespace Durak.Client.Gameplay.Opponent
 
             public void Stop() => _flight.TryCancel();
 
-            // A card in flight keeps flying, to the place it now has.
             public void Lay(Vector2 place, float tilt)
             {
                 _place = place;
                 _tilt = tilt;
                 _card.gameObject.SetActive(true);
-                if (!_flight.IsActive())
+                var isInFlight = _flight.IsActive();
+                if (!isInFlight)
                 {
                     Follow(1f);
                 }

@@ -85,7 +85,6 @@ namespace Durak.Client.Gameplay.Cards
             Pose(position, width, tilt, turned: 1f);
         }
 
-        // The card lies face down and turns over on its way to the next place.
         public void PlaceFaceDown(Vector2 position, float width)
         {
             Place(position, width, 0f);

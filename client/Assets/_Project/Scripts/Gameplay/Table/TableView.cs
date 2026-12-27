@@ -41,18 +41,17 @@ namespace Durak.Client.Gameplay.Table
                 var center = new Vector2(
                     (i % columns - (inRow - 1) / 2f) * (slot.x + Gap),
                     ((rows - 1) / 2f - row) * (slot.y + Gap));
-                places.Add(new CardPlace(card.Attack, card.Defense == null ? center : center - offset / 2f, width, isHighlighted: card.IsTarget, tiltDegrees: TiltOf(card.Attack)));
+                places.Add(new CardPlace(card.Attack, card.Defense == null ? center : center - offset / 2f, width, isHighlighted: card.IsTarget, tiltDegrees: FixedTiltOf(card.Attack)));
                 if (card.Defense != null)
                 {
-                    places.Add(new CardPlace(card.Defense, center + offset / 2f, width, tiltDegrees: TiltOf(card.Defense)));
+                    places.Add(new CardPlace(card.Defense, center + offset / 2f, width, tiltDegrees: FixedTiltOf(card.Defense)));
                 }
             }
 
             _cards.Lay(CardArea.Table, transform, places, from: motion == MatchMotion.Appear ? null : _opponent, to: Exit(motion));
         }
 
-        // A card lies the way it was thrown, and the same card lies the same way every time the table is laid.
-        private static float TiltOf(Card card) => ((int)card.Rank * 7 + (int)card.Suit * 3) % (MostTiltDegrees * 2 + 1) - MostTiltDegrees;
+        private static float FixedTiltOf(Card card) => ((int)card.Rank * 7 + (int)card.Suit * 3) % (MostTiltDegrees * 2 + 1) - MostTiltDegrees;
 
         private RectTransform Exit(MatchMotion motion) => motion switch
         {

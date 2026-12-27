@@ -73,6 +73,19 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void MatchThatIsAlreadyRunning_OpensTheTableAtOnce()
+        {
+            _search.Start();
+            Found(againstBot: true);
+
+            _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(3, Matches.View(), Array.Empty<MatchAction>()));
+
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
+            _time.Advance(OpponentSearch.OpponentShownFor);
+            Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }), "The table is opened once");
+        }
+
+        [Test]
         public void Cancel_LeavesTheQueueAndHidesThePanel()
         {
             _search.Start();
