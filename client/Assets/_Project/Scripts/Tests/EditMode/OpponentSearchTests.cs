@@ -83,6 +83,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
             _time.Advance(OpponentSearch.OpponentShownFor);
             Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }), "The table is opened once");
+            Assert.That(_view.Shown.Last(), Is.EqualTo("Bot"), "The panel stays under the darkening screen");
         }
 
         [Test]
@@ -135,8 +136,10 @@ namespace Durak.Client.Tests.EditMode
 
             _client.Receive(MessageType.Welcome, new Welcome(Player, Match));
 
-            Assert.That(_client.Sent, Is.Empty);
             Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
+            Assert.That(_view.Shown.Last(), Is.EqualTo("looking"), "The panel stays under the darkening screen");
+            _search.Dispose();
+            Assert.That(_client.Sent, Is.Empty, "The seat at the found match is kept");
         }
 
         [Test]

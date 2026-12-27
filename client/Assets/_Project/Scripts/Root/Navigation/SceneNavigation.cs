@@ -32,7 +32,25 @@ namespace Durak.Client.Root.Navigation
             Gameplay
         }
 
-        public UniTask LaunchAsync(IProgress<float> progress, CancellationToken cancellation) => LoadWantedAsync(progress, cancellation);
+        private enum Cover
+        {
+            None,
+            Shade,
+            LoadingScreen
+        }
+
+        public async UniTask LaunchAsync(IProgress<float> progress, CancellationToken cancellation)
+        {
+            _switching = true;
+            try
+            {
+                await LoadWantedAsync(Cover.LoadingScreen, progress, cancellation);
+            }
+            finally
+            {
+                _switching = false;
+            }
+        }
 
         public void OpenMainMenu() => Open(Destination.MainMenu);
 
@@ -50,10 +68,10 @@ namespace Durak.Client.Root.Navigation
 
         private async UniTaskVoid SwitchAsync()
         {
+            _switching = true;
             try
             {
-                _loadingScreen.Show();
-                await LoadWantedAsync(_loadingScreen, _lifetime.Token);
+                await LoadWantedAsync(Cover.None, _loadingScreen, _lifetime.Token);
             }
             catch (OperationCanceledException) when (_lifetime.Token.IsCancellationRequested)
             {
@@ -62,27 +80,48 @@ namespace Durak.Client.Root.Navigation
             {
                 _logger.LogException(exception);
             }
-        }
-
-        private async UniTask LoadWantedAsync(IProgress<float> progress, CancellationToken cancellation)
-        {
-            _switching = true;
-            try
-            {
-                Destination opened;
-                do
-                {
-                    opened = _wanted;
-                    await Load(opened, progress, cancellation);
-                }
-                while (opened != _wanted);
-
-                _loadingScreen.Hide();
-            }
             finally
             {
                 _switching = false;
             }
+        }
+
+        private async UniTask LoadWantedAsync(Cover cover, IProgress<float> progress, CancellationToken cancellation)
+        {
+            Destination opened;
+            do
+            {
+                opened = _wanted;
+                cover = await CoverAsync(cover, opened, cancellation);
+                if (opened == _wanted)
+                {
+                    await Load(opened, progress, cancellation);
+                }
+            }
+            while (opened != _wanted);
+
+            _loadingScreen.Hide();
+        }
+
+        private async UniTask<Cover> CoverAsync(Cover cover, Destination destination, CancellationToken cancellation)
+        {
+            if (cover == Cover.LoadingScreen)
+            {
+                return cover;
+            }
+
+            if (destination == Destination.MainMenu)
+            {
+                _loadingScreen.Show();
+                return Cover.LoadingScreen;
+            }
+
+            if (cover == Cover.None)
+            {
+                await _loadingScreen.DarkenAsync(cancellation);
+            }
+
+            return Cover.Shade;
         }
 
         private UniTask Load(Destination destination, IProgress<float> progress, CancellationToken cancellation) => destination switch

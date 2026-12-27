@@ -31,39 +31,83 @@ namespace Durak.Client.Tests.EditMode
         public void TearDown() => _lifetime.Dispose();
 
         [Test]
-        public void Open_CoversTheSwitchWithTheLoadingScreen()
+        public void MainMenu_OpensUnderTheLoadingScreen()
+        {
+            _navigation.OpenMainMenu();
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "main menu" }));
+            _scenes.FinishLoading();
+
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "main menu", "hide" }));
+        }
+
+        [Test]
+        public void Table_OpensOnceTheScreenIsDark()
         {
             _navigation.OpenGameplay();
-            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "gameplay" }));
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken" }));
+            _scenes.FinishDarkening();
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken", "gameplay" }));
             _scenes.FinishLoading();
-            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "gameplay", "hide" }));
 
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken", "gameplay", "hide" }));
+        }
+
+        [Test]
+        public void SecondTap_WhileTheScreenDarkens_DarkensNothingTwice()
+        {
+            _navigation.OpenGameplay();
+            _navigation.OpenGameplay();
+            _scenes.FinishDarkening();
+            _scenes.FinishLoading();
+
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken", "gameplay", "hide" }));
+        }
+
+        [Test]
+        public void MainMenuAskedForWhileTheScreenDarkens_OpensUnderTheLoadingScreen()
+        {
+            _navigation.OpenGameplay();
+            _navigation.OpenMainMenu();
+            _scenes.FinishDarkening();
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken", "show", "main menu" }));
+            _scenes.FinishLoading();
+
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken", "show", "main menu", "hide" }));
+        }
+
+        [Test]
+        public void MainMenuAskedForWhileTheTableLoads_OpensUnderTheLoadingScreen()
+        {
+            _navigation.OpenGameplay();
+            _scenes.FinishDarkening();
             _navigation.OpenMainMenu();
             _scenes.FinishLoading();
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken", "gameplay", "show", "main menu" }));
+            _scenes.FinishLoading();
 
-            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "gameplay", "hide", "show", "main menu", "hide" }));
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "darken", "gameplay", "show", "main menu", "hide" }));
         }
 
         [Test]
         public void SecondTap_DuringTheSwitch_LoadsNothingTwice()
         {
-            _navigation.OpenGameplay();
-            _navigation.OpenGameplay();
+            _navigation.OpenMainMenu();
+            _navigation.OpenMainMenu();
             _scenes.FinishLoading();
 
-            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "gameplay", "hide" }));
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "main menu", "hide" }));
         }
 
         [Test]
         public void AnotherDestination_DuringTheSwitch_IsOpenedAfterIt()
         {
-            _navigation.OpenGameplay();
             _navigation.OpenMainMenu();
-            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "gameplay" }));
+            _navigation.OpenGameplay();
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "main menu" }));
             _scenes.FinishLoading();
             _scenes.FinishLoading();
 
-            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "gameplay", "main menu", "hide" }));
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "main menu", "gameplay", "hide" }));
         }
 
         [Test]
@@ -80,13 +124,46 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void SwitchAfterTheLaunch_IsStarted()
+        {
+            _navigation.LaunchAsync(_scenes, CancellationToken.None).Forget();
+            _scenes.FinishLoading();
+
+            _navigation.OpenGameplay();
+
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "main menu", "hide", "darken" }));
+        }
+
+        [Test]
+        public void SwitchAfterAFinishedOne_IsStarted()
+        {
+            _navigation.OpenMainMenu();
+            _scenes.FinishLoading();
+
+            _navigation.OpenGameplay();
+
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "main menu", "hide", "darken" }));
+        }
+
+        [Test]
         public void FailedSwitch_IsLogged()
         {
-            _navigation.OpenGameplay();
+            _navigation.OpenMainMenu();
 
             _scenes.FailLoading(new InvalidOperationException("no scene"));
 
             Assert.That(_log.Messages, Is.EqualTo(new[] { "no scene" }));
+        }
+
+        [Test]
+        public void SwitchAfterAFailedOne_IsStarted()
+        {
+            _navigation.OpenMainMenu();
+            _scenes.FailLoading(new InvalidOperationException("no scene"));
+
+            _navigation.OpenMainMenu();
+
+            Assert.That(_scenes.Steps, Is.EqualTo(new[] { "show", "main menu", "show", "main menu" }));
         }
 
         private sealed class SlowScenes : ISceneFlow, ILoadingScreen
@@ -94,6 +171,7 @@ namespace Durak.Client.Tests.EditMode
             public readonly List<string> Steps = new();
 
             private UniTaskCompletionSource _loading;
+            private UniTaskCompletionSource _darkening;
 
             public UniTask GoToMainMenu(IProgress<float> progress, CancellationToken cancellation) => Load("main menu");
 
@@ -101,11 +179,20 @@ namespace Durak.Client.Tests.EditMode
 
             public void Show() => Steps.Add("show");
 
+            public UniTask DarkenAsync(CancellationToken cancellation)
+            {
+                Steps.Add("darken");
+                _darkening = new UniTaskCompletionSource();
+                return _darkening.Task;
+            }
+
             public void Hide() => Steps.Add("hide");
 
             public void Report(float value)
             {
             }
+
+            public void FinishDarkening() => _darkening.TrySetResult();
 
             public void FinishLoading() => _loading.TrySetResult();
 
