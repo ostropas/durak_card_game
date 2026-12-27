@@ -113,7 +113,8 @@ missing, and close an earlier problem that says it is. A file listed as D is gon
   another player's cards reachable in a message to a player
 - Match loop: a blocking call or long CPU work inside the loop, match state touched from outside it,
   a timer callback that does more than post to the mailbox, a stale command applied
-- Idempotency: a grant, purchase or match result that double-applies when retried or re-run after a crash
+- Idempotency: a wallet change (an entry, a prize, a refund, a daily reward) or a match result that
+  double-applies when retried or re-run after a crash
 - Contracts: a reused or reordered MessagePack key, a reordered serialized enum, a breaking change
   without a ProtocolVersion bump, C# newer than 9 in shared/Durak.Contracts
 - Client lifetimes and scopes: a subscription no scope or panel disposes, a Root singleton holding a

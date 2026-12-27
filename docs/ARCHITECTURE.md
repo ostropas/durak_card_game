@@ -239,7 +239,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 
 | Scope | Lifetime | Registers |
 |---|---|---|
-| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow` and `ISceneNavigation`, `InterruptedMatch`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel` and `IRealtimeClient`, with its `IRealtimeTransport` and `IIdTokenSource`; in the Editor a `RecordedMatchClient` can stand in for it (§4.6). Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient`; cross-cutting: `INotificationService` (a "tournament starting" toast is needed both in the menu and in a match) |
+| **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow` and `ISceneNavigation`, `InterruptedMatch`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel` and `IRealtimeClient`, with its `IRealtimeTransport` and `IIdTokenSource`; in the Editor a `RecordedMatchClient` can stand in for it (§4.6). Player data: `IProfileModel`, `IWalletModel`, `ISettingsModel` and `ISettingsService` (one `SettingsService`). Planned: `IAppRestarter`, `IToastService`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8); network: `IApiClient` |
 | **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings window and the return-to-match window, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`; planned: the table catalog's model and the tables screen's presenter (§7.4), `ProfilePanelPresenter`, `RewardsPopupPresenter`, the daily reward window (§7.5) |
 | **Gameplay** | While the table is open, for one match or several in a row | `IAssetProvider`, `IWindowService` with the match menu and leave-match windows, `TableExit`, `MatchService` as `IMatchModel` and `IMatchService`, `MatchPlayback`, `CardPlay`, `MatchSounds`, `OpponentPresenter`, `DeckPresenter`, `TablePresenter`, `HandPresenter`, `ActionBarPresenter`, `TurnTimerPresenter`, `ResultPresenter`, `NextMatchSearchPresenter`, `ConnectionOverlayPresenter` |
 
@@ -467,7 +467,7 @@ Root registers its lifetime in `InstallRoot`; `SceneLifetimeScope` registers one
 Subscriptions that end before their scope (a popup, a list item) live on their own `CompositeDisposable` or `DisposableBag`, disposed when the element closes.
 
 Rules:
-- A Root singleton never holds references to child-scope objects and never takes callbacks from them. The other direction is fine: a menu presenter subscribes to `INotificationService` in Root and puts the subscription into its own `IScopeLifetime`.
+- A Root singleton never holds references to child-scope objects and never takes callbacks from them. The other direction is fine: a menu presenter subscribes to `IProfileModel` in Root and puts the subscription into its own `IScopeLifetime`.
 - SDK wrappers with static events (Firebase Auth `StateChanged`; FCM `MessageReceived` if push is added) unsubscribe in `Dispose`. Otherwise, after a soft restart (below), handlers fire twice.
 - The R3 Observable Tracker (an Editor window) shows live subscriptions. After Gameplay unloads, no match subscription should remain — a convenient leak check.
 
@@ -686,7 +686,7 @@ The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows 
 - Widgets are composed around standard uGUI controls rather than subclassing them. A widget's view exposes `Observable<T>` and methods such as `SetAmount(long)`, never a raw `Button` or `Slider`. A screen's view interface hands out the widget interfaces (`ICurrencyPillView`, `ITabBarView`, `ISliderView`, `ISwitchView`, `IPlayerHeaderView`, `IBadgeView`), so presenters are tested against fakes.
 - Input only reports intent. `TabBar.TabClicked`, `UiSlider.ValueChanged` and `UiSwitch.Changed` fire for the player's input; the presenter writes the model, and the model drives `Select`, `SetValue` or `SetOn`, which change the widget without raising its event. A widget therefore needs no `Awake` and keeps no state of its own beyond what it shows. A presenter that declines an input calls the setter again with the model's value; the switch shows nothing of a tap until then, while a dragged slider handle snaps back.
 - Prefabs live in `Prefabs/UI/Widgets`: buttons (`Button_Primary`, `Button_Secondary`, `Button_Round` and its `Button_Close` variant, `Button_GoldSquare`), `Panel` and `Panel_Inset`, `Badge`, `ProgressBar`, `CurrencyPill`, `PlayerHeader`, `TabButton` and `TabBar`, `UiSlider`, `UiSwitch`, `SettingsRow_Slider` and `SettingsRow_Switch`, `Card`, and the text presets `Text_Title`, `Text_Body`, `Text_Label` and `Text_Caption`. Larger widgets nest smaller ones, so a change to `Button_GoldSquare` reaches every pill. The text presets stand in for a TMP style sheet: a new label starts as an instance of one of them.
-- A widget gets its own presenter, created by a factory from its parent presenter, only when it has its own logic and is used in more than one place (the gold pill's "+" opens the shop).
+- A widget gets its own presenter, created by a factory from its parent presenter, only when it has its own logic and is used in more than one place.
 - `ButtonFeedback` sits next to the `Selectable` of every tappable widget (`Button_*`, `TabButton`, `UiSwitch`). On a click of an interactable control it taps `IHapticsService` and plays its `SoundId` through `IAudioService`: `Click` on buttons, `Tab` on tabs, `Toggle` on the switch, `None` for silence. It receives both by method injection: widgets in a window get them from `IObjectResolver.Instantiate`, and the MainMenu scope injects its scene canvas through `autoInjectGameObjects`.
 - `ISwitchView.SetOn(on, animate)` slides the knob with LitMotion (0.15 s). A hidden switch, or one told not to animate, jumps straight to its place, so a window paints its initial state without motion; the settings presenter passes `animate: false` in performance mode.
 
@@ -695,7 +695,7 @@ The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows 
 - `MainMenuNavigation` owns the current tab (`MainMenuTab`, whose order is the tab bar's, left to right; an EditMode test taps each tab of the `TabBar` prefab and fails if it reports another index). `TabBarPresenter` turns a tap into `Open`, and the selection follows the model. `ContentPresenter` shows `HomeView` on the Home tab and a "Coming soon" placeholder on the others until their screens exist.
 - The header and the wallet read Root's `IProfileModel` and `IWalletModel`. Points are the player's rating (`PlayerProfile.Rating`), gold is the coin balance, and the gold pill's "+" opens the Shop tab. Until sign-in exists, `GuestProfileStep` (Root) fills both models with a local guest profile; the server's profile replaces it later, with no change to the presenters.
 - The settings button opens the settings window; a failed open is logged through `ILogger`. Quick match starts `OpponentSearch`, and `SearchView` (the prefab `SearchPanel`, also on the table's canvas for "Play again"), a panel of the scene canvas under the windows, covers the menu until the table opens or the player cancels. Change rules and chat only log for now.
-- The Tournaments, Leaderboard and Shop tabs, the chat button, Change rules and the level on the player header are left from an earlier plan and have no feature behind them (§14). They go when the tables screen (§7.4) takes the place of Quick match: the menu is then one screen without a tab bar, and the gold pill's "+" opens the daily reward (§7.5).
+- The Tournaments, Leaderboard and Shop tabs, the chat button, Change rules and the level on the player header are left from an earlier plan and have no feature behind them (§14). They go when the tables screen (§7.4) takes the place of Quick match: the menu is then one screen without a tab bar, and the gold pill has no "+" until the daily reward (§7.5) gives it something to open.
 
 **Settings.**
 - `SettingsService` (Infrastructure, registered in Root) owns the settings and implements both `ISettingsModel` (read-only reactive properties: music and effects volume from 0 to 1, vibration, performance mode) and `ISettingsService` (the setters, which clamp volumes). Readers depend on the model; only the settings window writes through the service.
@@ -787,7 +787,8 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `Welcome` | `PlayerId`, `ActiveMatchId?` |
 | `UpdateRequired` | `MinVersion`, `DownloadUrl` |
 | `SessionReplaced` | The player connected somewhere else; this connection is closed |
-| `MatchFound` | `MatchId`, `Seats` (which of them a bot plays), `Rules`. The first `MatchSnapshot` follows once the players are at the table |
+| `QueueRefused` | `Reason`: the table is closed, the rating is below its threshold, or the coins do not cover the entry. It echoes the `RequestId` of the join |
+| `MatchFound` | `MatchId`, `TableId`, `Seats` (which of them a bot plays), `Rules`. The first `MatchSnapshot` follows once the players are at the table |
 | `MatchSnapshot` | `StateVersion`, `View`, `AvailableActions`, `Clocks`, the status of every seat. Sent when a player joins or rejoins a match |
 | `MatchUpdate` | `StateVersion`, `Events`, `View`, `AvailableActions`, `Clocks`. Sent to every player after each accepted command |
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
@@ -800,7 +801,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 - `View` is the match as this player may see it: own hand, opponents' card counts, table, trump, deck and discard sizes, attacker, defender, phase. The server builds it with `DurakGame.GetViewFor`.
 - `Events` say what happened, for animation: `CardAttacked`, `CardDefended`, `TakeDeclared`, `PlayerDone`, `TrickBeaten`, `CardsTaken`, `CardsDrawn`, `TurnChanged`, `Conceded`, `GameEnded`. They carry only what every player may know; a drawn card is a count. An event is one flat record with a `Kind`, not a MessagePack union: a client skips a kind it does not know, while an unknown union key would make the whole message unreadable.
 - A player inside a match is a seat: an index into the players in playing order. `MatchFound` says who sits where.
-- `QueueJoin` has no reply when the player may sit at the table: `MatchFound` comes with `RequestId` 0 when there is a match. A join the server refuses (§7.4) is answered with the reason. A player whose match is still running returns to it and gets the same `MatchFound`, with the current snapshot once the match is dealt.
+- `QueueJoin` has no reply when the player may sit at the table: `MatchFound` comes with `RequestId` 0 when there is a match. A join the server refuses (§7.4) is answered with `QueueRefused`. `MatchFound` names the table, so "Play again" joins the same one without anything handed over from the menu. A `QueueJoin` without a `TableId`, which is what a client from before the tables sends, joins the free table. A player whose match is still running returns to it and gets the same `MatchFound`, with the current snapshot once the match is dealt.
 - A new connection may receive messages of the player's running match before `MatchFound`. The client ignores them.
 - **A match is dealt when its players are at the table.** `MatchFound` only seats them. The cards, the first snapshot, the turn clock and a bot's first move come when every human seat has sent `TableReady`, or after a seating time for those who have not. A client from before `TableReady` is therefore dealt in late instead of being locked out, which is why the message did not bump `ProtocolVersion`. A command sent before the deal is stale.
 - `QueueLeave` has no reply either. It ends the search; in a running match a bot takes the seat at once, and `QueueJoin` returns the player to it. A closed connection ends its search too, but holds the seat of a running match (§5.6).
@@ -931,7 +932,7 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 - **Timers come from the injected `TimeProvider`,** and the callback of a match's timer only posts to the mailbox.
 - **Seating is part of the match, not of the matchmaker.** A host starts undealt and deals inside its own loop, on the `TableReady` of its last human seat or on its seating timer (`MatchOptions.SeatingTime`). The matchmaker and the registry only create the host and pass `TableReady` on.
 - **The matchmaker takes a lock, not a mailbox.** Joining, leaving and the timer that calls the bot are short steps that await nothing. Its lock is always taken before the registry's.
-- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares the three things it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log and the result writer (implemented by `Durak.Persistence`; in memory in tests and until the database exists). `Durak.Server` composes them.
+- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log, and the two writes of a match to the grant path, its entries at the deal and its result at the end (implemented by `Durak.Persistence`; in memory in tests and until the database exists). `Durak.Server` composes them.
 - **The seam for scaling out.** Posting to a match by id and sending to a player by id are the only calls that cross the boundary of `Durak.Matches`. With several processes they become routed calls, which is the roadmap's scale-out step (§14) and gets its own ADR.
 
 ### 6.4 REST API (Minimal API)
@@ -972,7 +973,7 @@ match_participants(match_id, seat, player_id, place, rating_delta)
 reward_grants(id, player_id, source_type, source_id, payload, granted_at)  -- UNIQUE(source_type, source_id, player_id)
 ```
 
-A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match is a grant with a negative amount. The `UNIQUE` constraint guarantees that an entry is charged once and that a prize, a refund or a daily reward is granted once, even on a retry.
+A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match is a grant with a negative amount. The `UNIQUE` constraint guarantees that an entry is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
 
 A match keeps the mode and the stake it was dealt with, so a later change to its table's row does not reach it.
 
@@ -981,12 +982,12 @@ A match keeps the mode and the stake it was dealt with, so a later change to its
 ### 7.3 "Match Ended" Flow
 
 1. The last command of a game goes through the command log like any other. The match host then calls the grant path once, with the match id.
-2. The grant path is one database transaction: the result in `matches` and `match_participants`, one `reward_grants` row per player, and the wallet, rating and stats changes those rows stand for. The unique keys make a second run a no-op, so the call is retried freely, and a match found finished in its log but without a result gets one when it is rebuilt.
+2. The grant path is one database transaction: the result in `matches` and `match_participants`, the rating and stats changes, and a `reward_grants` row with its wallet change for every wallet the result changes (the prize, or the refunds of §7.4). The result is guarded by the match's own row: the transaction sets `matches.ended_at` only where it is unset, and a run that finds it set changes nothing, so a rating is not moved twice for a player whose wallet the result left alone. The call is therefore retried freely, and a match found finished in its log but without a result gets one when it is rebuilt.
 3. The host sends each connected player `MatchEnded` and `ProfileChanged(version)`.
 4. The client updates `ProfileModel`, and the UI reacts through reactive properties.
 5. A `match_ended` line goes to the server log for analytics (§8.4); it doesn't affect game logic.
 
-The grant path is the only code that changes coins or rating. The entry at the deal, the prize, the refund of a drawn match and the daily reward all go through it, each with its own unique key.
+The grant path is the only code that changes coins or rating. The entry at the deal, the prize, the refund of a drawn or voided match and the daily reward all go through it, each with its own unique key.
 
 Rating is Elo for two-player matches, updated after every game. Glicko-2 is built around rating periods of ten or more games per player and rates two-player games only. Tables of three to six get a ranking model (OpenSkill) when they arrive. There is one rating for every mode.
 
@@ -996,15 +997,15 @@ A table is a row of the catalog: the rules mode, the entry, the prize, the ratin
 
 - **The server owns the catalog.** The client shows what `GET /v1/tables` returns and decides nothing: when a player joins a table's queue, the server checks the table's window against its own clock, the player's rating against the threshold and the wallet against the entry, and refuses the join otherwise.
 - **The catalog is rows in the database,** so a stake changes without a client release and without a deploy.
-- **The entry is charged when the match is dealt,** in the transaction that writes the match with its stake. `MatchFound` charges nothing, so leaving before the deal stays free (§4.2), and nothing is charged for a match that is never dealt.
-- **At a table with an entry, the prize is smaller than the entries together.** The difference leaves the economy: it is the sink that balances the free table and the daily reward. A drawn match refunds each entry.
+- **The entry is charged when the match is dealt,** in the transaction that writes the match with its stake, to every seat a player took at `MatchFound`. A player who leaves between `MatchFound` and the deal pays too: a bot holds the seat and the player may return to it (§5.3), so the seat is still theirs. Before `MatchFound` nothing is charged, and cancelling a search is free.
+- **At a table with an entry, the prize is smaller than the entries together.** The difference leaves the economy: it is the sink that balances the free table and the daily reward. A drawn match refunds each entry, and so does a match that is voided (ADR 0005).
 - **One table is free:** no entry, a small prize, no threshold, no window. A player without coins always has a game, and with the daily reward (§7.5) it is where coins come from.
-- **A bot's seat pays nothing and wins nothing.** The player against it pays the entry and plays for the same prize. The bot plays at the rating its table opens at, and at the starting rating at the free table. The player's rating changes as against a player of that rating, so Elo itself bounds what can be won from a bot: the further a rating is above the table's, the less a win adds.
+- **A bot's seat pays nothing and wins nothing.** The player against it pays the entry and plays for the same prize. The bot plays at the rating its table opens at, and at the starting rating at the free table. The player's rating changes as against a player of that rating, so Elo itself bounds the rating that can be won from a bot: the further a rating is above the table's, the less a win adds. Coins are not bounded that way: the bot's seat pays no entry, so a player who beats `EasyBot` often enough gains coins at every table their rating opens. This is a known limit of a demo in which most seats are bots.
 - **Each table has its own queue.**
 
 ### 7.5 Daily Reward
 
-One claim per server day (UTC). The amount is server configuration, and the grant's unique key is the day, so a repeated claim changes nothing. The client shows whether the server says a claim is open; the device's clock decides nothing. There is no streak.
+One claim per server day (UTC). The amount is a setting of the server (§8.3), and the grant's unique key is the day, so a repeated claim changes nothing. The client shows whether the server says a claim is open; the device's clock decides nothing. There is no streak.
 
 ---
 
@@ -1017,7 +1018,7 @@ One claim per server day (UTC). The amount is server configuration, and the gran
 | The minimum client version | Server configuration (`MinProtocolVersion`); an older client gets `UpdateRequired` (§5.6) | Built |
 | Stakes, rating thresholds, turn times | The table catalog (§7.4) | Planned |
 | Timed tables and prize windows | Windows on the catalog's rows (§8.2) | Later |
-| The daily reward's amount | Server configuration (§7.5) | Later |
+| The daily reward's amount | Server configuration (§8.3) | Later |
 | Client flags, the active theme | Firebase Remote Config (§8.3) | Later |
 
 ### 8.2 Events
@@ -1031,7 +1032,7 @@ An event is a row of the table catalog with a window, not a system of its own.
 | **Blitz table** | A table with a short `turn_seconds`, usually a timed one |
 
 - A window is compared with the server's clock when the catalog is read and when a player joins. Nothing runs at the end of a window: the server sleeps while nobody is connected (§9.1), so nothing can depend on a job that fires then.
-- A match dealt inside a window runs to its end at the stake it was dealt with (§7.2).
+- The window is checked at the join and the stake is read at the deal. A player who joined before a table closed is still dealt in, and a search that outlasts a happy hour is dealt at the table's own prize. A match runs to its end at the stake it was dealt with (§7.2).
 - The client only displays: a countdown from the window it was sent. Whether the table is open is the server's answer to the join.
 
 A mission with a player's own progress in it ("win five games this weekend") and a themed event (§8.3) are not rows of the catalog and come later, if at all (§14).
@@ -1039,7 +1040,7 @@ A mission with a player's own progress in it ("win five games this weekend") and
 ### 8.3 Config and Content
 
 - **Remote Config (Firebase):** client flags, `min_client_version`, texts, the active theme id. A/B tests through Firebase A/B Testing on top of Remote Config.
-- **Server configuration:** the table catalog, the daily reward's amount, the minimum protocol version. The catalog and the amount are stored in the database and read when asked for, so a change applies without a restart; they are edited with SQL until the LiveOps console exists (§8.5).
+- **Server configuration:** the table catalog, the daily reward's amount, the minimum protocol version. The catalog is stored in the database and read when asked for, so a change applies without a restart; it is edited with SQL until the LiveOps console exists (§8.5). The amount and the minimum version are settings of the service, so changing one is a new revision of the server and still no client release.
 - **Content:** the event theme ships in the APK in the Addressables `Events` group and is switched on by a Remote Config flag.
 
 ### 8.4 Analytics
