@@ -10,14 +10,16 @@ namespace Durak.Client.Gameplay.Leave
 {
     public sealed class TableExit
     {
-        private readonly IMatchModel _match;
+        private readonly IMatchModel _model;
+        private readonly IMatchService _match;
         private readonly IWindowService _windows;
         private readonly ISceneNavigation _navigation;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
-        public TableExit(IMatchModel match, IWindowService windows, ISceneNavigation navigation, ILogger logger, IScopeLifetime lifetime)
+        public TableExit(IMatchModel model, IMatchService match, IWindowService windows, ISceneNavigation navigation, ILogger logger, IScopeLifetime lifetime)
         {
+            _model = model;
             _match = match;
             _windows = windows;
             _navigation = navigation;
@@ -27,12 +29,13 @@ namespace Durak.Client.Gameplay.Leave
 
         public void LeaveOrAskFirst()
         {
-            if (_match.State.CurrentValue is { IsFinished: false })
+            if (_model.State.CurrentValue is { IsFinished: false })
             {
                 AskAsync().Forget();
                 return;
             }
 
+            _match.LeaveBeforeTheDeal();
             _navigation.OpenMainMenu();
         }
 
