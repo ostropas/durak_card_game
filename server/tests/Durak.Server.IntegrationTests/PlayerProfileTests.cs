@@ -118,10 +118,40 @@ public sealed class PlayerProfileTests
         Assert.Equal(WebSocketCloseStatus.InternalServerError, await client.ReceiveCloseAsync());
     }
 
-    private static async Task WaitUntilAQueryIsBlockedAsync(DurakDbContext database)
+    [Fact]
+    public async Task ChangeDuringTheSignIn_IsInTheProfile()
+    {
+        using var server = new TestServer();
+        var (earlier, playerId) = await server.SignInAsync("alice");
+        earlier.Dispose();
+        await using var beforeTheWelcome = server.OpenDatabase();
+        await using var afterTheWelcome = server.OpenDatabase();
+        await using var signInIsHeld = await beforeTheWelcome.Database.BeginTransactionAsync();
+        await using var profileIsHeld = await afterTheWelcome.Database.BeginTransactionAsync();
+        await beforeTheWelcome.Database.ExecuteSqlAsync($"LOCK TABLE players IN ACCESS EXCLUSIVE MODE");
+        using var client = await server.ConnectAsync();
+        await client.SendHelloAsync(server.Tokens.Issue("alice"));
+        await WaitUntilAQueryIsBlockedAsync(beforeTheWelcome);
+        // PostgreSQL grants locks in the order they are asked for: this one comes between the sign-in and the read of the profile.
+        var holdTheProfile = afterTheWelcome.Database.ExecuteSqlAsync($"LOCK TABLE players IN ACCESS EXCLUSIVE MODE");
+        await WaitUntilAQueryIsBlockedAsync(beforeTheWelcome, queries: 2);
+        await signInIsHeld.CommitAsync();
+        await holdTheProfile;
+        await WaitUntilAQueryIsBlockedAsync(afterTheWelcome);
+
+        server.Messenger.Send(new PlayerId(playerId), new Envelope(MessageType.MatchEnded, 0, []));
+        await afterTheWelcome.Players.Select(player => player.Stats).ExecuteUpdateAsync(set => set.SetProperty(stats => stats.Rating, 1234));
+        await profileIsHeld.CommitAsync();
+
+        Assert.Equal(MessageType.Welcome, (await client.ReceiveAsync()).Type);
+        Assert.Equal(MessageType.MatchEnded, (await client.ReceiveAsync()).Type);
+        Assert.Equal(1234, (await client.ReceiveAsync<ProfileChanged>(MessageType.ProfileChanged)).Rating);
+    }
+
+    private static async Task WaitUntilAQueryIsBlockedAsync(DurakDbContext database, int queries = 1)
     {
         var waiting = Stopwatch.StartNew();
-        while (!await database.Database.SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND relation = 'players'::regclass) AS \"Value\"").SingleAsync())
+        while (!await database.Database.SqlQuery<bool>($"SELECT count(*) >= {queries} AS \"Value\" FROM pg_locks WHERE NOT granted AND relation = 'players'::regclass").SingleAsync())
         {
             Assert.True(waiting.Elapsed < TimeSpan.FromSeconds(10), "The server does not read the player.");
             await Task.Delay(1);

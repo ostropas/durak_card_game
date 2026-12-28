@@ -22,6 +22,7 @@ namespace Durak.Contracts
         SeatStatusChanged = 17,
         TableReady = 18,
         Concede = 19,
-        ProfileChanged = 20
+        ProfileChanged = 20,
+        MatchEnded = 21
     }
 }

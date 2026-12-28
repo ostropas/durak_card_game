@@ -10,6 +10,8 @@ public sealed class Player
 
     public required DateTimeOffset CreatedAt { get; init; }
 
+    public int Version { get; set; }
+
     public required Wallet Wallet { get; init; }
 
     public required PlayerStats Stats { get; init; }

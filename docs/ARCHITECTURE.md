@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the opponent search in the main menu, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL; nothing changes them yet.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
-- **Not started:** the tables and their catalog (§7.4), the transfer mode, `HardBot`, the other protocol messages, REST, match results and the grant path (§7.3), the command log.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL, and records the result of a match once: the Elo rating and the coins of a win (§7.3).
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
+- **Not started:** the tables and their catalog (§7.4), the transfer mode, `HardBot`, the other protocol messages, REST, stakes and refunds in the grant path (§7.3), the command log.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -793,8 +793,8 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `MatchUpdate` | `StateVersion`, `Events`, `View`, `AvailableActions`, `Clocks`. Sent to every player after each accepted command |
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
 | `SeatStatusChanged` | `Seat`, `Status`: connected, disconnected, played by a bot. Sent to the other players; the state and its version stay the same |
-| `MatchEnded` | `Places`, `Durak`, `RatingDelta`, `Prize` |
-| `ProfileChanged` | `Nickname`, `Coins`, `Rating`: the whole profile as it stands now. Sent after every `Welcome` and after every change |
+| `MatchEnded` | `MatchId`, `RatingDelta`, `Prize` of the player who receives it. Follows the last `MatchUpdate`, which already names the durak, once the result is stored. It never comes if the result could not be stored |
+| `ProfileChanged` | `Nickname`, `Coins`, `Rating`, `Version`: the whole profile as it stands now. Sent after every `Welcome` and after every change. `Version` grows with every change: the profile of a sign-in and that of a match result can overtake each other, so the client drops one with a lower version than it has |
 | `Error` | `Code`, `Message` |
 | `Pong` | — |
 
@@ -842,7 +842,7 @@ sequenceDiagram
     M-->>C: MatchUpdate(version 2) to every player
     Note over M: the last card is played
     M->>DB: result, prize, wallet, rating (one transaction)
-    M-->>C: MatchEnded(places, ratingDelta, prize)
+    M-->>C: MatchEnded(ratingDelta, prize), ProfileChanged
 ```
 
 ### 5.5 Commands and State Versions
@@ -932,7 +932,7 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 - **Timers come from the injected `TimeProvider`,** and the callback of a match's timer only posts to the mailbox.
 - **Seating is part of the match, not of the matchmaker.** A host starts undealt and deals inside its own loop, on the `TableReady` of its last human seat or on its seating timer (`MatchOptions.SeatingTime`). The matchmaker and the registry only create the host and pass `TableReady` on.
 - **The matchmaker takes a lock, not a mailbox.** Joining, leaving and the timer that calls the bot are short steps that await nothing. Its lock is always taken before the registry's.
-- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log, and the two writes of a match to the grant path, its entries at the deal and its result at the end (implemented by `Durak.Persistence`; in memory in tests and until the log and the grant path are in the database). `Durak.Server` composes them.
+- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log, and the two writes of a match to the grant path, its entries at the deal and its result at the end (the result goes through `IMatchResults`, implemented by `Durak.Server`, which stores it with `Durak.Persistence` and tells the players; the log and the entries come with their features). `Durak.Server` composes them.
 - **The seam for scaling out.** Posting to a match by id and sending to a player by id are the only calls that cross the boundary of `Durak.Matches`. With several processes they become routed calls, which is the roadmap's scale-out step (§14) and gets its own ADR.
 
 ### 6.4 REST API (Minimal API)
@@ -962,19 +962,19 @@ Authentication is the standard `JwtBearer` with `Authority = https://securetoken
 ### 7.2 Data Model (Cloud SQL for PostgreSQL)
 
 ```
-players(id, firebase_uid, nickname, avatar_id, created_at, version)
-wallets(player_id, coins, version)
+players(id, firebase_uid, nickname, avatar_id, created_at, version)  -- version: of the whole profile
+wallets(player_id, coins)
 player_stats(player_id, games, wins, durak_count, rating)
 tables(id, mode, entry, prize, min_rating, turn_seconds, opens_at, closes_at, boost_prize, boost_from, boost_until)  -- the catalog, §7.4
 matches(id, table_id, mode, entry, prize, rules_version, seed, started_at, ended_at, result_json)
 match_commands(match_id, seq, player_id, command)  -- UNIQUE(match_id, seq); ADR 0005
-match_participants(match_id, seat, player_id, place, rating_delta)
-reward_grants(id, player_id, source_type, source_id, payload, granted_at)  -- UNIQUE(source_type, source_id, player_id)
+match_participants(match_id, seat, player_id, outcome, rating_delta)  -- player_id is null for a bot
+reward_grants(source_type, source_id, player_id, coins, granted_at)  -- PRIMARY KEY(source_type, source_id, player_id)
 ```
 
 A player's rows are created at their first sign-in, with a guest name, 1,000 coins and a rating of 1,000.
 
-A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match is a grant with a negative amount. The `UNIQUE` constraint guarantees that an entry is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
+A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match is a grant with a negative amount. The primary key guarantees that an entry is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
 
 A match keeps the mode and the stake it was dealt with, so a later change to its table's row does not reach it.
 
@@ -982,15 +982,19 @@ A match keeps the mode and the stake it was dealt with, so a later change to its
 
 ### 7.3 "Match Ended" Flow
 
-1. The last command of a game goes through the command log like any other. The match host then calls the grant path once, with the match id.
+1. The last command of a game goes through the command log like any other, and the players see the end at once. The grant path then gets the result: the match, and for every seat its player and whether it won, lost or drew.
 2. The grant path is one database transaction: the result in `matches` and `match_participants`, the rating and stats changes, and a `reward_grants` row with its wallet change for every wallet the result changes (the prize, or the refunds of §7.4). The result is guarded by the match's own row: the transaction sets `matches.ended_at` only where it is unset, and a run that finds it set changes nothing, so a rating is not moved twice for a player whose wallet the result left alone. The call is therefore retried freely, and a match found finished in its log but without a result gets one when it is rebuilt.
-3. The host sends each connected player `MatchEnded` and `ProfileChanged`.
+3. Each connected player gets `MatchEnded` and `ProfileChanged`. A player who is away finds the new values in the profile of the next sign-in.
 4. The client updates `ProfileModel`, and the UI reacts through reactive properties.
 5. A `match_ended` line goes to the server log for analytics (§8.4); it doesn't affect game logic.
 
-The grant path is the only code that changes coins or rating. The entry at the deal, the prize, the refund of a drawn or voided match and the daily reward all go through it, each with its own unique key.
+**Until the command log and the stakes exist,** a match gets its row in `matches` with its result instead of at the deal, and the primary key of that row is the guard. A result that cannot be stored is tried again a few times and is then lost with an error in the log. A match whose process stops before its result is stored is lost too, without that error, and that includes one everybody has left: with no connection open, Cloud Run may stop the instance before the bots have played it out (§9.1). Neither changes a rating or a wallet.
 
-Rating is Elo for two-player matches, updated after every game. Glicko-2 is built around rating periods of ten or more games per player and rates two-player games only. Tables of three to six get a ranking model (OpenSkill) when they arrive. There is one rating for every mode.
+A win pays 50 coins, against a bot as well; a loss and a draw pay nothing. Giving a match up is an ordinary loss, and so is losing one that a bot finished for an absent player: otherwise closing the game in front of an opponent would save the rating.
+
+The grant path is the only code that changes coins or rating. It locks the rows in `players` of everyone it changes, in the order of their ids, before it reads their balances, so two changes of one player never work from the same old values. The entry at the deal, the prize, the refund of a drawn or voided match and the daily reward all go through it, each with its own unique key.
+
+Rating is Elo with K = 32 for two-player matches, updated after every game; a draw is half a win, and a bot plays at 1,000. Glicko-2 is built around rating periods of ten or more games per player and rates two-player games only. Tables of three to six get a ranking model (OpenSkill) when they arrive. There is one rating for every mode.
 
 ### 7.4 Tables and Stakes
 

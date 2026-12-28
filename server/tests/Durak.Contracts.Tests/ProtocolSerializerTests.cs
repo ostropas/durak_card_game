@@ -140,7 +140,22 @@ public sealed class ProtocolSerializerTests
     [Fact]
     public void ProfileChanged_MatchesTheAgreedBytes()
     {
-        AssertBytes("93" + "A5416C696365" + "CF000000012A05F200" + "CD04D2", new ProfileChanged("Alice", 5_000_000_000, 1234));
+        AssertBytes("94" + "A5416C696365" + "CF000000012A05F200" + "CD04D2" + "07", new ProfileChanged("Alice", 5_000_000_000, 1234, 7));
+    }
+
+    [Fact]
+    public void ProfileChanged_ReadsAnOlderServersMessageWithoutAVersion()
+    {
+        var profile = ProtocolSerializer.Deserialize<ProfileChanged>(Convert.FromHexString("93" + "A5416C696365" + "CD03E8" + "CD04D2"));
+
+        Assert.Equal(new ProfileChanged("Alice", 1000, 1234, 0), profile);
+    }
+
+    [Fact]
+    public void MatchEnded_MatchesTheAgreedBytes()
+    {
+        const string id = "00112233-4455-6677-8899-aabbccddeeff";
+        AssertBytes("93" + GuidBytes(id) + "F0" + "32", new MatchEnded(Guid.Parse(id), RatingDelta: -16, Prize: 50));
     }
 
     [Fact]

@@ -23,10 +23,12 @@ builder.Services.AddSingleton<BaseConfigurationManager>(_ => new ConfigurationMa
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<IdTokenVerifier>(services, firebaseProjectId));
 builder.Services.AddDbContextFactory<DurakDbContext>(options => options.UseNpgsql(databaseConnection).UseSnakeCaseNamingConvention());
 builder.Services.AddSingleton<PlayerStore>();
+builder.Services.AddSingleton<MatchStore>();
 builder.Services.AddSingleton<PlayerConnections>();
 builder.Services.AddSingleton<IPlayerMessenger>(services => services.GetRequiredService<PlayerConnections>());
 builder.Services.Configure<MatchOptions>(builder.Configuration.GetSection("Matches"));
 builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<MatchOptions>>().Value);
+builder.Services.AddSingleton<IMatchResults, MatchResults>();
 builder.Services.AddSingleton<MatchRegistry>();
 builder.Services.AddSingleton<Matchmaker>();
 builder.Services.AddSingleton<RealtimeEndpoint>();

@@ -1,0 +1,102 @@
+using Durak.Domain;
+using Durak.Matches;
+using Microsoft.EntityFrameworkCore;
+
+namespace Durak.Persistence;
+
+public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
+{
+    private const long Prize = 50;
+    private const int BotRating = 1000;
+
+    public async Task<IReadOnlyList<MatchReward>> RecordAsync(MatchResult result, byte[] seed)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(seed);
+
+        await using var database = await databases.CreateDbContextAsync();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        var players = await LockPlayersAsync(database, result);
+        if (!await database.Matches.AnyAsync(match => match.Id == result.MatchId))
+        {
+            Apply(database, result, seed, players);
+            await database.SaveChangesAsync();
+        }
+
+        await transaction.CommitAsync();
+        return await ReadRewardsAsync(database, result.MatchId);
+    }
+
+    private static async Task<Dictionary<Guid, Player>> LockPlayersAsync(DurakDbContext database, MatchResult result)
+    {
+        Guid[] ids = [.. result.Seats.Select(seat => seat.Player).OfType<PlayerId>().Select(player => player.Value)];
+
+        // A statement of its own: one that waits for a lock still reads the joined rows as they were before the wait.
+        await database.Database.ExecuteSqlAsync($"SELECT 1 FROM players WHERE id = ANY ({ids}) ORDER BY id FOR UPDATE");
+        return await database.Players
+            .Include(player => player.Wallet)
+            .Include(player => player.Stats)
+            .Where(player => ids.Contains(player.Id))
+            .ToDictionaryAsync(player => player.Id);
+    }
+
+    private static void Apply(DurakDbContext database, MatchResult result, byte[] seed, Dictionary<Guid, Player> players)
+    {
+        var match = new Match { Id = result.MatchId, Seed = seed, StartedAt = result.StartedAt, EndedAt = result.EndedAt };
+        database.Matches.Add(match);
+
+        int[] ratings = [.. result.Seats.Select(seat => seat.Player is { } player ? players[player.Value].Stats.Rating : BotRating)];
+        for (var seat = 0; seat < result.Seats.Count; seat++)
+        {
+            var (id, outcome) = result.Seats[seat];
+            var change = Elo.Change(ratings[seat], ratings[1 - seat], ScoreOf(outcome));
+            match.Participants.Add(new MatchParticipant { Seat = seat, PlayerId = id?.Value, Outcome = outcome, RatingDelta = change });
+            if (id is not { } playerId)
+            {
+                continue;
+            }
+
+            var player = players[playerId.Value];
+            player.Version++;
+            player.Stats.Rating += change;
+            if (outcome == SeatOutcome.Won)
+            {
+                player.Wallet.Coins += Prize;
+                database.RewardGrants.Add(new RewardGrant
+                {
+                    SourceType = GrantSource.Match,
+                    SourceId = result.MatchId.ToString(),
+                    PlayerId = player.Id,
+                    Coins = Prize,
+                    GrantedAt = result.EndedAt,
+                });
+            }
+        }
+    }
+
+    private static double ScoreOf(SeatOutcome outcome)
+    {
+        return outcome switch
+        {
+            SeatOutcome.Won => Elo.Win,
+            SeatOutcome.Drawn => Elo.Draw,
+            SeatOutcome.Lost => Elo.Loss,
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
+        };
+    }
+
+    private static async Task<IReadOnlyList<MatchReward>> ReadRewardsAsync(DurakDbContext database, Guid matchId)
+    {
+        var source = matchId.ToString();
+        return await database.MatchParticipants
+            .Where(participant => participant.MatchId == matchId)
+            .Join(database.Players, participant => participant.PlayerId, player => player.Id, (participant, player) => new MatchReward(
+                new PlayerId(player.Id),
+                participant.RatingDelta,
+                database.RewardGrants
+                    .Where(grant => grant.SourceType == GrantSource.Match && grant.SourceId == source && grant.PlayerId == player.Id)
+                    .Sum(grant => grant.Coins),
+                new PlayerProfile(player.Nickname, player.Wallet.Coins, player.Stats.Rating, player.Version)))
+            .ToListAsync();
+    }
+}

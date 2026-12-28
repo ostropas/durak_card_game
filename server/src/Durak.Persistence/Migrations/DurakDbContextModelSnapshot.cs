@@ -22,6 +22,64 @@ namespace Durak.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Durak.Persistence.Match", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<byte[]>("Seed")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("seed");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_matches");
+
+                    b.ToTable("matches", (string)null);
+                });
+
+            modelBuilder.Entity("Durak.Persistence.MatchParticipant", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("match_id");
+
+                    b.Property<int>("Seat")
+                        .HasColumnType("integer")
+                        .HasColumnName("seat");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("outcome");
+
+                    b.Property<Guid?>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<int>("RatingDelta")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating_delta");
+
+                    b.HasKey("MatchId", "Seat")
+                        .HasName("pk_match_participants");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_match_participants_player_id");
+
+                    b.ToTable("match_participants", (string)null);
+                });
+
             modelBuilder.Entity("Durak.Persistence.Player", b =>
                 {
                     b.Property<Guid>("Id")
@@ -42,6 +100,10 @@ namespace Durak.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("nickname");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
 
                     b.HasKey("Id")
                         .HasName("pk_players");
@@ -69,6 +131,37 @@ namespace Durak.Persistence.Migrations
                     b.ToTable("player_stats", (string)null);
                 });
 
+            modelBuilder.Entity("Durak.Persistence.RewardGrant", b =>
+                {
+                    b.Property<string>("SourceType")
+                        .HasColumnType("text")
+                        .HasColumnName("source_type");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("text")
+                        .HasColumnName("source_id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<long>("Coins")
+                        .HasColumnType("bigint")
+                        .HasColumnName("coins");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.HasKey("SourceType", "SourceId", "PlayerId")
+                        .HasName("pk_reward_grants");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_reward_grants_player_id");
+
+                    b.ToTable("reward_grants", (string)null);
+                });
+
             modelBuilder.Entity("Durak.Persistence.Wallet", b =>
                 {
                     b.Property<Guid>("PlayerId")
@@ -85,6 +178,21 @@ namespace Durak.Persistence.Migrations
                     b.ToTable("wallets", (string)null);
                 });
 
+            modelBuilder.Entity("Durak.Persistence.MatchParticipant", b =>
+                {
+                    b.HasOne("Durak.Persistence.Match", null)
+                        .WithMany("Participants")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_participants_matches_match_id");
+
+                    b.HasOne("Durak.Persistence.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .HasConstraintName("fk_match_participants_players_player_id");
+                });
+
             modelBuilder.Entity("Durak.Persistence.PlayerStats", b =>
                 {
                     b.HasOne("Durak.Persistence.Player", null)
@@ -95,6 +203,16 @@ namespace Durak.Persistence.Migrations
                         .HasConstraintName("fk_player_stats_players_player_id");
                 });
 
+            modelBuilder.Entity("Durak.Persistence.RewardGrant", b =>
+                {
+                    b.HasOne("Durak.Persistence.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reward_grants_players_player_id");
+                });
+
             modelBuilder.Entity("Durak.Persistence.Wallet", b =>
                 {
                     b.HasOne("Durak.Persistence.Player", null)
@@ -103,6 +221,11 @@ namespace Durak.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_wallets_players_player_id");
+                });
+
+            modelBuilder.Entity("Durak.Persistence.Match", b =>
+                {
+                    b.Navigation("Participants");
                 });
 
             modelBuilder.Entity("Durak.Persistence.Player", b =>

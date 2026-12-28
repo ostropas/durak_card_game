@@ -32,6 +32,10 @@ public sealed class QuickMatchTests
 
         Assert.Equal([new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)], match.Seats);
         Assert.Equal(MatchPhase.Finished, end.Phase);
+        var (ratingDelta, prize) = end.Loser is null ? (0, 0) : end.Loser == end.Seat ? (-16, 0) : (16, 50);
+        Assert.Equal(new MatchEnded(match.MatchId, ratingDelta, prize), await client.ReceiveAsync<MatchEnded>(MessageType.MatchEnded));
+        var profile = await client.ReceiveAsync<ProfileChanged>(MessageType.ProfileChanged);
+        Assert.Equal((1000 + prize, 1000 + ratingDelta, 1), (profile.Coins, profile.Rating, profile.Version));
     }
 
     [Fact]

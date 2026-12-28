@@ -58,7 +58,7 @@ internal sealed class HostedDuel
 
     public FakeTimeProvider Time { get; } = new();
 
-    public Task Completion { get; }
+    public Task<MatchResult> Completion { get; }
 
     public static HostedDuel Deal(string alice, string bob, string stock = "", IRandomSource? botPace = null, params PlayerId[] bots)
     {

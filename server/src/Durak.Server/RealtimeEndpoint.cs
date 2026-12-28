@@ -37,7 +37,7 @@ internal sealed partial class RealtimeEndpoint(
         {
             if (await AuthenticateAsync(connection, context.RequestAborted) is { } player)
             {
-                await ServeAsync(player, connection);
+                await ServeAsync(player, connection, context.RequestAborted);
             }
         }
         finally
@@ -84,7 +84,7 @@ internal sealed partial class RealtimeEndpoint(
             return null;
         }
 
-        if (await SignInAsync(player, limit.Token, aborted) is not { } profile)
+        if (await ReadProfileAsync(player.Id, async ended => await players.SignInAsync(player.Id, player.FirebaseUid, ended), limit.Token, aborted) is null)
         {
             connection.Close(WebSocketCloseStatus.InternalServerError);
             return null;
@@ -92,17 +92,15 @@ internal sealed partial class RealtimeEndpoint(
 
         var welcome = ProtocolSerializer.Serialize(new Welcome(player.Id.Value, matches.FindMatch(player.Id)));
         connection.Send(new Envelope(MessageType.Welcome, envelope.RequestId, welcome));
-        var changed = ProtocolSerializer.Serialize(new ProfileChanged(profile.Nickname, profile.Coins, profile.Rating));
-        connection.Send(new Envelope(MessageType.ProfileChanged, 0, changed));
         return player.Id;
     }
 
-    private async Task<PlayerProfile?> SignInAsync(VerifiedPlayer player, CancellationToken deadline, CancellationToken aborted)
+    private async Task<PlayerProfile?> ReadProfileAsync(PlayerId player, Func<CancellationToken, Task<PlayerProfile?>> read, CancellationToken deadline, CancellationToken aborted)
     {
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(deadline, aborted);
         try
         {
-            return await players.SignInAsync(player.Id, player.FirebaseUid, ended.Token);
+            return await read(ended.Token);
         }
         catch (Exception) when (aborted.IsCancellationRequested)
         {
@@ -110,17 +108,18 @@ internal sealed partial class RealtimeEndpoint(
         }
         catch (Exception exception)
         {
-            LogNoProfile(exception, player.Id.Value);
+            LogNoProfile(exception, player.Value);
             return null;
         }
     }
 
-    private async Task ServeAsync(PlayerId player, PlayerConnection connection)
+    private async Task ServeAsync(PlayerId player, PlayerConnection connection, CancellationToken aborted)
     {
         connections.Add(player, connection);
         LogConnected(player.Value);
         try
         {
+            await SendProfileAsync(player, connection, aborted);
             while (await connection.ReceiveAsync(_options.SilenceLimit) is { } envelope)
             {
                 try
@@ -139,6 +138,20 @@ internal sealed partial class RealtimeEndpoint(
             connections.Remove(player, connection);
             matches.Disconnect(new Participant(player, connection));
             LogDisconnected(player.Value);
+        }
+    }
+
+    // Read again now that the player's messages come here: a match result stored since the sign-in went to the earlier connection.
+    private async Task SendProfileAsync(PlayerId player, PlayerConnection connection, CancellationToken aborted)
+    {
+        using var limit = new CancellationTokenSource(_options.HelloDeadline, time);
+        if (await ReadProfileAsync(player, ended => players.FindProfileAsync(player, ended), limit.Token, aborted) is { } profile)
+        {
+            connection.Send(profile.ToEnvelope());
+        }
+        else
+        {
+            connection.Close(WebSocketCloseStatus.InternalServerError);
         }
     }
 

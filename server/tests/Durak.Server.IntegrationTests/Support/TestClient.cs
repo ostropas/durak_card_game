@@ -31,6 +31,18 @@ internal sealed class TestClient(ClientWebSocket socket) : IDisposable
         return envelope;
     }
 
+    public async Task<T> ReceiveAsync<T>(MessageType type)
+    {
+        Envelope envelope;
+        do
+        {
+            envelope = await ReceiveAsync();
+        }
+        while (envelope.Type != type);
+
+        return ProtocolSerializer.Deserialize<T>(envelope.Payload);
+    }
+
     public async Task<Envelope?> TryReceiveAsync()
     {
         var length = await ReceiveBytesAsync();

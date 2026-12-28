@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Durak.Matches;
 
-public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvider time, MatchOptions options, ILogger<MatchRegistry> logger)
+public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchResults results, TimeProvider time, MatchOptions options, ILogger<MatchRegistry> logger)
 {
     private const int SeatsPerMatch = 2;
 
@@ -35,7 +35,8 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
         ArgumentNullException.ThrowIfNull(participants);
 
         PlayerId[] players = [.. participants.Select(participant => participant.Player)];
-        var match = Create(participants);
+        var seed = CreateSeed();
+        var match = Create(participants, seed);
         Task[] previous;
         lock (_gate)
         {
@@ -46,7 +47,7 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
             }
         }
 
-        _ = RunAsync(match, players, Task.WhenAll(previous));
+        _ = RunAsync(match, seed, players, Task.WhenAll(previous));
     }
 
     public void Execute(PlayerId player, MatchCommand command)
@@ -100,28 +101,29 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
         }
     }
 
-    private MatchHost Create(Participant[] participants)
+    private MatchHost Create(Participant[] participants, byte[] seed)
     {
         var bots = Enumerable.Range(participants.Length, SeatsPerMatch - participants.Length).Select(_ => new PlayerId(Guid.NewGuid()));
-        var game = DurakGame.Create([.. participants.Select(participant => participant.Player), .. bots], CreateRandom());
-        return new MatchHost(Guid.NewGuid(), game, participants, messenger, time, options, botPace: CreateRandom());
+        var game = DurakGame.Create([.. participants.Select(participant => participant.Player), .. bots], new SeededRandomSource(seed));
+        return new MatchHost(Guid.NewGuid(), game, participants, messenger, time, options, botPace: new SeededRandomSource(CreateSeed()));
     }
 
-    private static SeededRandomSource CreateRandom()
+    private static byte[] CreateSeed()
     {
-        return new SeededRandomSource(RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength));
+        return RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength);
     }
 
-    private async Task RunAsync(MatchHost match, PlayerId[] players, Task previousEnded)
+    private async Task RunAsync(MatchHost match, byte[] seed, PlayerId[] players, Task previousEnded)
     {
         // A previous match may still be sending its last update.
         await previousEnded;
 
         Guid[] playerIds = [.. players.Select(player => player.Value)];
         LogStarted(match.Id, playerIds);
+        MatchResult? result = null;
         try
         {
-            await match.RunAsync();
+            result = await match.RunAsync();
             LogFinished(match.Id, playerIds, match.StateVersion);
         }
         catch (Exception exception)
@@ -135,6 +137,11 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, TimeProvid
             {
                 _matches.Remove(player);
             }
+        }
+
+        if (result is not null)
+        {
+            await results.RecordAsync(result, seed);
         }
     }
 

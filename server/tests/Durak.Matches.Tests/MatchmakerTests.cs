@@ -21,7 +21,7 @@ public sealed class MatchmakerTests
     public MatchmakerTests()
     {
         var options = new MatchOptions { BotDelay = BotDelay };
-        _matches = new MatchRegistry(_inboxes, _time, options, NullLogger<MatchRegistry>.Instance);
+        _matches = new MatchRegistry(_inboxes, new StubMatchResults(), _time, options, NullLogger<MatchRegistry>.Instance);
         _matchmaker = new Matchmaker(_matches, _time, options);
     }
 
