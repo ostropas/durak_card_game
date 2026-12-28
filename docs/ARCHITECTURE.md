@@ -988,7 +988,7 @@ A match keeps the mode and the stake it was dealt with, so a later change to its
 4. The client updates `ProfileModel`, and the UI reacts through reactive properties.
 5. A `match_ended` line goes to the server log for analytics (§8.4); it doesn't affect game logic.
 
-**Until the command log and the stakes exist,** a match gets its row in `matches` with its result instead of at the deal, and the primary key of that row is the guard. A result that cannot be stored is tried again a few times and is then lost with an error in the log. A match whose process stops before its end is lost too, and that includes one everybody has left: with no connection open, Cloud Run may stop the instance before the bots have played it out (§9.1). Neither changes a rating or a wallet.
+**Until the command log and the stakes exist,** a match gets its row in `matches` with its result instead of at the deal, and the primary key of that row is the guard. A result that cannot be stored is tried again a few times and is then lost with an error in the log. A match whose process stops before its result is stored is lost too, without that error, and that includes one everybody has left: with no connection open, Cloud Run may stop the instance before the bots have played it out (§9.1). Neither changes a rating or a wallet.
 
 A win pays 50 coins, against a bot as well; a loss and a draw pay nothing. Giving a match up is an ordinary loss, and so is losing one that a bot finished for an absent player: otherwise closing the game in front of an opponent would save the rating.
 
