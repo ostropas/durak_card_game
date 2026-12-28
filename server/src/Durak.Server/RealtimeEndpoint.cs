@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using Durak.Contracts;
 using Durak.Domain;
 using Durak.Matches;
+using Durak.Persistence;
 using MessagePack;
 using Microsoft.Extensions.Options;
 
@@ -12,6 +13,7 @@ internal sealed partial class RealtimeEndpoint(
     MatchRegistry matches,
     Matchmaker matchmaker,
     IdTokenVerifier verifier,
+    PlayerStore players,
     IOptions<RealtimeOptions> options,
     TimeProvider time,
     IHostApplicationLifetime lifetime,
@@ -70,8 +72,7 @@ internal sealed partial class RealtimeEndpoint(
         }
 
         using var limit = new CancellationTokenSource(_options.HelloDeadline, time);
-        using var ended = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, aborted);
-        if (!await verifier.LoadKeysAsync(ended.Token))
+        if (!await verifier.LoadKeysAsync(limit.Token, aborted))
         {
             connection.Close(WebSocketCloseStatus.InternalServerError);
             return null;
@@ -83,9 +84,35 @@ internal sealed partial class RealtimeEndpoint(
             return null;
         }
 
-        var welcome = ProtocolSerializer.Serialize(new Welcome(player.Value, matches.FindMatch(player)));
+        if (await SignInAsync(player, limit.Token, aborted) is not { } profile)
+        {
+            connection.Close(WebSocketCloseStatus.InternalServerError);
+            return null;
+        }
+
+        var welcome = ProtocolSerializer.Serialize(new Welcome(player.Id.Value, matches.FindMatch(player.Id)));
         connection.Send(new Envelope(MessageType.Welcome, envelope.RequestId, welcome));
-        return player;
+        var changed = ProtocolSerializer.Serialize(new ProfileChanged(profile.Nickname, profile.Coins, profile.Rating));
+        connection.Send(new Envelope(MessageType.ProfileChanged, 0, changed));
+        return player.Id;
+    }
+
+    private async Task<PlayerProfile?> SignInAsync(VerifiedPlayer player, CancellationToken deadline, CancellationToken aborted)
+    {
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(deadline, aborted);
+        try
+        {
+            return await players.SignInAsync(player.Id, player.FirebaseUid, ended.Token);
+        }
+        catch (Exception) when (aborted.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception exception)
+        {
+            LogNoProfile(exception, player.Id.Value);
+            return null;
+        }
     }
 
     private async Task ServeAsync(PlayerId player, PlayerConnection connection)
@@ -148,6 +175,9 @@ internal sealed partial class RealtimeEndpoint(
                 break;
         }
     }
+
+    [LoggerMessage(LogLevel.Error, "The profile of player {PlayerId} is not available")]
+    private partial void LogNoProfile(Exception exception, Guid playerId);
 
     [LoggerMessage(LogLevel.Information, "Player {PlayerId} connected")]
     private partial void LogConnected(Guid playerId);

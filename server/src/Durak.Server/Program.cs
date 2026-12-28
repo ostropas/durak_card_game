@@ -1,6 +1,8 @@
 using Durak.Contracts;
 using Durak.Matches;
+using Durak.Persistence;
 using Durak.Server;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -8,6 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 var firebaseProjectId = builder.Configuration["Firebase:ProjectId"] ?? throw new InvalidOperationException("Firebase:ProjectId is not configured.");
+var databaseConnection = builder.Configuration.GetConnectionString("Durak") ?? throw new InvalidOperationException("ConnectionStrings:Durak is not configured.");
 
 // Cloud Run kills the process 10 seconds after SIGTERM.
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(8));
@@ -18,6 +21,8 @@ builder.Services.AddSingleton<BaseConfigurationManager>(_ => new ConfigurationMa
     new OpenIdConnectConfigurationRetriever(),
     new HttpClient { Timeout = TimeSpan.FromSeconds(5) }));
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<IdTokenVerifier>(services, firebaseProjectId));
+builder.Services.AddDbContextFactory<DurakDbContext>(options => options.UseNpgsql(databaseConnection).UseSnakeCaseNamingConvention());
+builder.Services.AddSingleton<PlayerStore>();
 builder.Services.AddSingleton<PlayerConnections>();
 builder.Services.AddSingleton<IPlayerMessenger>(services => services.GetRequiredService<PlayerConnections>());
 builder.Services.Configure<MatchOptions>(builder.Configuration.GetSection("Matches"));
@@ -28,8 +33,13 @@ builder.Services.AddSingleton<RealtimeEndpoint>();
 
 var app = builder.Build();
 
+await using (var database = await app.Services.GetRequiredService<IDbContextFactory<DurakDbContext>>().CreateDbContextAsync())
+{
+    await database.Database.MigrateAsync();
+}
+
 app.UseWebSockets();
 app.MapGet("/health", () => Results.Ok(new { Status = "ok", ProtocolVersion = ProtocolVersion.Current }));
 app.MapGet("/ws", (HttpContext context, RealtimeEndpoint endpoint) => endpoint.HandleAsync(context));
 
-app.Run();
+await app.RunAsync();

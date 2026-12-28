@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with a local guest profile, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the opponent search in the main menu, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` is empty.
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
-- **Not started:** the tables and their catalog (§7.4), the transfer mode, `HardBot`, the other protocol messages, REST on the client, persistence and the database.
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL; nothing changes them yet.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
+- **Not started:** the tables and their catalog (§7.4), the transfer mode, `HardBot`, the other protocol messages, REST, match results and the grant path (§7.3), the command log.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -32,7 +32,7 @@ Key principles:
 1. **The server is authoritative.** The client sends only *intents* ("beat 7♥ with Q♥"); the server validates them, changes the state and broadcasts events.
 2. **Thin client.** The client has no game rules. Along with the state, the server sends the list of available actions; the client only displays and animates.
 3. **Hidden information stays on the server.** Each player receives only their own cards; opponents appear as card counts. There is nothing to cheat with.
-4. **One realtime channel.** One WebSocket connection per client carries matchmaking, gameplay, presence and `ProfileChanged`. REST covers everything that isn't realtime (the profile, the table catalog, the daily reward, match history).
+4. **One realtime channel.** One WebSocket connection per client carries matchmaking, gameplay, presence and `ProfileChanged`. The player's profile comes over it too, because it changes when a match ends. REST covers everything that isn't realtime (the table catalog, the daily reward, match history).
 5. **Firebase and GCP are one project.** Authentication, crash reports, analytics and server infrastructure live in a single Google Cloud project with shared IAM and no service-account keys in code.
 
 Principles 1–3 are recorded in [ADR 0001](adr/0001-server-authoritative.md). The server's runtime is [ADR 0006](adr/0006-single-process-match-host.md), its hosting [ADR 0003](adr/0003-cloud-run.md), and how a running match survives a restart [ADR 0005](adr/0005-match-command-log.md).
@@ -178,7 +178,7 @@ durak/
 │     ├─ Durak.Bots.Tests/          # xUnit, FsCheck: bots play whole games
 │     ├─ Durak.Contracts.Tests/     # xUnit: the bytes of protocol messages, also pinned by the client tests
 │     ├─ Durak.Matches.Tests/       # Whole matches in-process, without sockets
-│     └─ Durak.Server.IntegrationTests/  # WebApplicationFactory: `/ws` so far; (planned) Testcontainers
+│     └─ Durak.Server.IntegrationTests/  # WebApplicationFactory and PostgreSQL in Testcontainers; needs Docker
 ├─ tools/
 │  ├─ Durak.BotRunner/              # Console: bots play a game, replayed from its seed
 │  └─ Durak.LoadTest/               # (planned) NBomber: N bot clients over WebSocket
@@ -189,7 +189,7 @@ durak/
 │  └─ adr/                          # 0001-server-authoritative.md, 0002-orleans.md (superseded), 0003-cloud-run.md, 0005-match-command-log.md, 0006-single-process-match-host.md; (planned) 0004-postgres-vs-firestore.md
 ├─ AGENTS.md                        # Rules for AI agents and the code-review spec entry point
 ├─ global.json                      # pins the .NET SDK for every dotnet command in the repo
-├─ docker-compose.yml               # (planned) PostgreSQL for local runs
+├─ docker-compose.yml               # PostgreSQL for local runs
 └─ .github/workflows/
    ├─ server.yml                    # dotnet build + test; image and Cloud Run deploy from main (§11)
    └─ client.yml                    # EditMode tests; PlayMode tests and the APK build planned (§11)
@@ -610,7 +610,7 @@ MatchService
 - Every async API is `UniTask` with a `CancellationToken` tied to its scope.
 - REST: `UnityWebRequest` + UniTask, `Authorization: Bearer <Firebase ID token>`, retries on 5xx and timeouts.
 - The client asks the Firebase SDK for a current ID token before every REST call and every connect instead of keeping one: a token lasts an hour. The same call signs a new player in anonymously, so a failed sign-in is retried like a failed connection.
-- A local profile cache (JSON + version) gives an instant start; the server remains the source of truth.
+- A local profile cache (JSON) gives an instant start; the server remains the source of truth.
 
 **Recorded matches (Editor only).** `Durak/Recorded Match/Record Matches` adds a `MatchRecorder` to Root. It listens to `IRealtimeClient.Received` and writes the messages the table shows, each with the pause before it, to one file per match in `client/Recordings/`, which Git ignores. `Durak/Recorded Match/Play...` enters Play Mode with a `RecordedMatchClient` registered in place of `RealtimeClient`: no server and no sign-in. Its `Welcome` names the recorded match as still running, so the main menu offers a return to it (§4.2), and "Return" starts the playback. Everything above `IRealtimeClient` is the code a live match runs, which is the point of the tool: an animation or sound problem seen once can be watched again. The recording holds what the server sent to one seat, so the player's own moves are in it and moves sent during playback are ignored; leaving or conceding stops it.
 
@@ -742,8 +742,8 @@ The app icon (`Art/AppIcon`) is an adaptive icon with three layers: background, 
 
 | Channel | Transport | Used for |
 |---|---|---|
-| REST `https://<service>.run.app/v1/*` | HTTPS + JSON | Profile, the table catalog, the daily reward, match history |
-| Realtime `wss://<service>.run.app/ws` | WebSocket + MessagePack | Matchmaking, gameplay, presence, `ProfileChanged` |
+| REST `https://<service>.run.app/v1/*` | HTTPS + JSON | The table catalog, the daily reward, match history |
+| Realtime `wss://<service>.run.app/ws` | WebSocket + MessagePack | The profile, matchmaking, gameplay, presence |
 
 Both are served by the same process at the Cloud Run service's own address (§9).
 
@@ -794,7 +794,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
 | `SeatStatusChanged` | `Seat`, `Status`: connected, disconnected, played by a bot. Sent to the other players; the state and its version stay the same |
 | `MatchEnded` | `Places`, `Durak`, `RatingDelta`, `Prize` |
-| `ProfileChanged` | `Version` → the client calls `GET /profile` or applies a delta |
+| `ProfileChanged` | `Nickname`, `Coins`, `Rating`: the whole profile as it stands now. Sent after every `Welcome` and after every change |
 | `Error` | `Code`, `Message` |
 | `Pong` | — |
 
@@ -867,7 +867,7 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 - **A stopping server** has about ten seconds: it closes every connection with the WebSocket status 1001 (endpoint unavailable) and takes no more commands. The client treats it like any other disconnect. Its matches continue in the next process from their command logs ([ADR 0005](adr/0005-match-command-log.md)), so a planned stop and a crash are one case.
 - **Authentication:** the ID token is verified once, in `Hello`. A connection lasts an hour at most, so nothing re-checks the token on a live socket.
 - **Limits:** until its `Hello` is accepted, a connection may send nothing else and has 10 s to send it. Client messages are capped at 8 KB and rate-limited per connection. These are starting values and live in the server config.
-- **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token now) or a lost connection the client backs off and reconnects.
+- **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token or read the profile now) or a lost connection the client backs off and reconnects.
 - **Versioning:** `ProtocolVersion` in `Hello`; below the minimum, the server replies `UpdateRequired`. The minimum version lives in Remote Config and in the server config. A field appended to a message has a default value, so a payload written before the field existed still reads; a contract test reads payloads written by the previous version.
 - **Android specifics:** on `OnApplicationPause(true)` the client closes the connection, so the server learns about the absence at once; on resume it reconnects without a retry delay and takes a snapshot.
 
@@ -932,20 +932,19 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 - **Timers come from the injected `TimeProvider`,** and the callback of a match's timer only posts to the mailbox.
 - **Seating is part of the match, not of the matchmaker.** A host starts undealt and deals inside its own loop, on the `TableReady` of its last human seat or on its seating timer (`MatchOptions.SeatingTime`). The matchmaker and the registry only create the host and pass `TableReady` on.
 - **The matchmaker takes a lock, not a mailbox.** Joining, leaving and the timer that calls the bot are short steps that await nothing. Its lock is always taken before the registry's.
-- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log, and the two writes of a match to the grant path, its entries at the deal and its result at the end (implemented by `Durak.Persistence`; in memory in tests and until the database exists). `Durak.Server` composes them.
+- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log, and the two writes of a match to the grant path, its entries at the deal and its result at the end (implemented by `Durak.Persistence`; in memory in tests and until the log and the grant path are in the database). `Durak.Server` composes them.
 - **The seam for scaling out.** Posting to a match by id and sending to a player by id are the only calls that cross the boundary of `Durak.Matches`. With several processes they become routed calls, which is the roadmap's scale-out step (§14) and gets its own ADR.
 
 ### 6.4 REST API (Minimal API)
 
 ```
-GET  /v1/profile               # ETag = profile version
 GET  /v1/tables                # the catalog as it stands now: stakes, thresholds, windows (§7.4)
 POST /v1/rewards/daily/claim   # once per server day; a repeat changes nothing (§7.5)
 GET  /v1/matches/history
 GET  /v1/matches/{id}/replay   # event log for the replay viewer
 ```
 
-Authentication is the standard `JwtBearer` with `Authority = https://securetoken.google.com/<project-id>` and `Audience = <project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys. Until `players` exists (M4), `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a player keeps one id without a database. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
+Authentication is the standard `JwtBearer` with `Authority = https://securetoken.google.com/<project-id>` and `Audience = <project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys. `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a verified token names the player without a query. The uid is stored next to it, because it cannot be computed back. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
 
 ---
 
@@ -973,6 +972,8 @@ match_participants(match_id, seat, player_id, place, rating_delta)
 reward_grants(id, player_id, source_type, source_id, payload, granted_at)  -- UNIQUE(source_type, source_id, player_id)
 ```
 
+A player's rows are created at their first sign-in, with a guest name, 1,000 coins and a rating of 1,000.
+
 A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match is a grant with a negative amount. The `UNIQUE` constraint guarantees that an entry is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
 
 A match keeps the mode and the stake it was dealt with, so a later change to its table's row does not reach it.
@@ -983,7 +984,7 @@ A match keeps the mode and the stake it was dealt with, so a later change to its
 
 1. The last command of a game goes through the command log like any other. The match host then calls the grant path once, with the match id.
 2. The grant path is one database transaction: the result in `matches` and `match_participants`, the rating and stats changes, and a `reward_grants` row with its wallet change for every wallet the result changes (the prize, or the refunds of §7.4). The result is guarded by the match's own row: the transaction sets `matches.ended_at` only where it is unset, and a run that finds it set changes nothing, so a rating is not moved twice for a player whose wallet the result left alone. The call is therefore retried freely, and a match found finished in its log but without a result gets one when it is rebuilt.
-3. The host sends each connected player `MatchEnded` and `ProfileChanged(version)`.
+3. The host sends each connected player `MatchEnded` and `ProfileChanged`.
 4. The client updates `ProfileModel`, and the UI reacts through reactive properties.
 5. A `match_ended` line goes to the server log for analytics (§8.4); it doesn't affect game logic.
 
@@ -1099,7 +1100,7 @@ Added later, each with the feature that needs it: Cloud Storage (match replays),
 
 The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert is set on the first day; it notifies and does not cap spending. The database stays on between demos: a stopped instance is still billed for its storage and its idle IP address, which together cost nearly as much as a running one. Only deleting it saves money.
 
-**Local development:** `docker compose up` (PostgreSQL, from M4 on) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. Both addresses are in the `ServerConfig` asset; the choice is not, so it cannot be committed wrong: development builds use the local address, release builds the cloud service, and the Editor whichever is picked in `Durak/Server` (local by default, stored in `EditorPrefs`). Sign-in uses the same Firebase project as the cloud build.
+**Local development:** `docker compose up -d` (PostgreSQL) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. Both addresses are in the `ServerConfig` asset; the choice is not, so it cannot be committed wrong: development builds use the local address, release builds the cloud service, and the Editor whichever is picked in `Durak/Server` (local by default, stored in `EditorPrefs`). Sign-in uses the same Firebase project as the cloud build.
 
 ---
 
@@ -1125,7 +1126,7 @@ The load test belongs to the scale-out step (§14): its result (chart + configur
 **`server.yml`** (GitHub Actions):
 `dotnet build` → `dotnet test` (+ coverage: a summary on the run page, the HTML report as an artifact) → GCP auth via `google-github-actions/auth` with **Workload Identity Federation** (no keys) → container image → push to Artifact Registry → deploy to Cloud Run → smoke test on `/health`. The .NET SDK builds the image, so there is no Dockerfile. Only a run on `main` can get Google credentials: the identity provider checks the repository and the branch.
 
-A schema migration must leave the previous revision working: after a deploy that revision still serves its open connections ([ADR 0003](adr/0003-cloud-run.md)).
+The server applies the migrations when it starts, before it accepts a connection. A schema migration must leave the previous revision working: after a deploy that revision still serves its open connections ([ADR 0003](adr/0003-cloud-run.md)).
 
 **`client.yml`**:
 GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, IL2CPP, ARM64) → APK (the Addressables content build runs as part of the player build) as an artifact and in **GitHub Releases** on a `v*` tag. Until that build runs in CI, a release carries an APK built locally from the tagged commit.

@@ -1,8 +1,10 @@
 using System.Net.WebSockets;
 using Durak.Contracts;
 using Durak.Matches;
+using Durak.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
@@ -12,6 +14,8 @@ namespace Durak.Server.IntegrationTests.Support;
 
 internal sealed class TestServer : IDisposable
 {
+    public const string DatabaseSetting = "ConnectionStrings:Durak";
+
     private readonly WebApplicationFactory<Program> _factory;
     private readonly OpenRequests _requests = new();
 
@@ -26,6 +30,7 @@ internal sealed class TestServer : IDisposable
         {
             host.UseUrls("http://127.0.0.1:0");
             host.UseSetting("Firebase:ProjectId", IdTokens.ProjectId);
+            host.UseSetting(DatabaseSetting, DatabaseConnection);
             foreach (var (key, value) in settings)
             {
                 host.UseSetting(key, value);
@@ -44,6 +49,10 @@ internal sealed class TestServer : IDisposable
 
     public FakeTimeProvider Time { get; } = new();
 
+    public string DatabaseConnection { get; } = TestDatabase.NewConnection();
+
+    public PlayerStore Players => _factory.Services.GetRequiredService<PlayerStore>();
+
     public IPlayerMessenger Messenger => _factory.Services.GetRequiredService<IPlayerMessenger>();
 
     public bool HasOpenRequests => _requests.Count > 0;
@@ -53,6 +62,11 @@ internal sealed class TestServer : IDisposable
     public HttpClient CreateHttpClient()
     {
         return _factory.CreateClient();
+    }
+
+    public DurakDbContext OpenDatabase()
+    {
+        return _factory.Services.GetRequiredService<IDbContextFactory<DurakDbContext>>().CreateDbContext();
     }
 
     public void Stop()
@@ -75,11 +89,19 @@ internal sealed class TestServer : IDisposable
 
     public async Task<(TestClient Client, Welcome Welcome)> ReceiveWelcomeAsync(string uid)
     {
+        var (client, welcome, _) = await ReceiveProfileAsync(uid);
+        return (client, welcome);
+    }
+
+    public async Task<(TestClient Client, Welcome Welcome, ProfileChanged Profile)> ReceiveProfileAsync(string uid)
+    {
         var client = await ConnectAsync();
         await client.SendHelloAsync(Tokens.Issue(uid));
         var welcome = await client.ReceiveAsync();
         Assert.Equal(MessageType.Welcome, welcome.Type);
-        return (client, ProtocolSerializer.Deserialize<Welcome>(welcome.Payload));
+        var profile = await client.ReceiveAsync();
+        Assert.Equal(MessageType.ProfileChanged, profile.Type);
+        return (client, ProtocolSerializer.Deserialize<Welcome>(welcome.Payload), ProtocolSerializer.Deserialize<ProfileChanged>(profile.Payload));
     }
 
     public void Dispose()

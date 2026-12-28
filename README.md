@@ -18,10 +18,14 @@ Server-authoritative multiplayer Durak for Android: a thin Unity client and a .N
 
 ## Getting Started
 
-Server:
+Server (needs Docker, for PostgreSQL in the tests and in local runs):
 
 ```bash
 dotnet build server/Durak.slnx && dotnet test server/Durak.slnx
+```
+
+```bash
+docker compose up -d
 ```
 
 ```bash

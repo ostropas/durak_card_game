@@ -21,6 +21,7 @@ namespace Durak.Contracts
         QueueLeave = 16,
         SeatStatusChanged = 17,
         TableReady = 18,
-        Concede = 19
+        Concede = 19,
+        ProfileChanged = 20
     }
 }

@@ -1,0 +1,16 @@
+namespace Durak.Persistence;
+
+public sealed class Player
+{
+    public required Guid Id { get; init; }
+
+    public required string FirebaseUid { get; init; }
+
+    public required string Nickname { get; init; }
+
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    public required Wallet Wallet { get; init; }
+
+    public required PlayerStats Stats { get; init; }
+}

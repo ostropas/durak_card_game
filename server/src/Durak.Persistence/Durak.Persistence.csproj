@@ -1,4 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Durak.Domain\Durak.Domain.csproj" />
+  </ItemGroup>
 </Project>
