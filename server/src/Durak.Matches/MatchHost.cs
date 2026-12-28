@@ -21,6 +21,7 @@ public sealed class MatchHost
     private readonly IRandomSource _botPace;
     private volatile bool _isOver;
     private bool _isDealt;
+    private DateTimeOffset _dealtAt;
     private long _turnStartedAt;
     private ITimer? _seatingTimer;
     private ITimer? _turnTimer;
@@ -85,7 +86,7 @@ public sealed class MatchHost
         _mailbox.Writer.TryWrite(new Post.Concede(player));
     }
 
-    public async Task RunAsync()
+    public async Task<MatchResult> RunAsync()
     {
         try
         {
@@ -100,6 +101,8 @@ public sealed class MatchHost
             {
                 Handle(post);
             }
+
+            return Result();
         }
         finally
         {
@@ -114,6 +117,22 @@ public sealed class MatchHost
 
             _ended.SetResult();
         }
+    }
+
+    private MatchResult Result()
+    {
+        var loser = _game.GetViewFor(_seats[0].Player).Loser;
+        return new MatchResult(Id, _dealtAt, _time.GetUtcNow(), [.. _seats.Select(seat => new SeatResult(seat.IsBot ? null : seat.Player, OutcomeOf(seat.Player, loser)))]);
+    }
+
+    private static SeatOutcome OutcomeOf(PlayerId player, PlayerId? loser)
+    {
+        if (loser is null)
+        {
+            return SeatOutcome.Drawn;
+        }
+
+        return player == loser ? SeatOutcome.Lost : SeatOutcome.Won;
     }
 
     private void Close()
@@ -209,6 +228,7 @@ public sealed class MatchHost
         }
 
         _isDealt = true;
+        _dealtAt = _time.GetUtcNow();
         _seatingTimer?.Dispose();
         StartTurn();
         foreach (var seat in _humans)
@@ -241,8 +261,9 @@ public sealed class MatchHost
             return;
         }
 
+        var returnTimer = _time.CreateTimer(_ => Leave(participant), null, _options.ReturnTime, Timeout.InfiniteTimeSpan);
         SetStatus(seat, SeatStatus.Disconnected);
-        seat.ReturnTimer = _time.CreateTimer(_ => Leave(participant), null, _options.ReturnTime, Timeout.InfiniteTimeSpan);
+        seat.ReturnTimer = returnTimer;
     }
 
     // The player may hold the seat through a new connection by the time the old one is found dead.

@@ -12,13 +12,14 @@ public sealed class MatchRegistryTests
     private const int Seed = 1;
 
     private readonly Inboxes _inboxes = new();
+    private readonly StubMatchResults _results = new();
     private readonly FakeTimeProvider _time = new();
     private readonly MatchRegistry _matches;
 
     public MatchRegistryTests()
     {
         var options = new MatchOptions { MinBotThinkTime = TimeSpan.Zero, MaxBotThinkTime = TimeSpan.Zero };
-        _matches = new MatchRegistry(_inboxes, _time, options, NullLogger<MatchRegistry>.Instance);
+        _matches = new MatchRegistry(_inboxes, _results, _time, options, NullLogger<MatchRegistry>.Instance);
     }
 
     [Fact]
@@ -143,6 +144,21 @@ public sealed class MatchRegistryTests
     }
 
     [Fact]
+    public async Task EndedMatch_IsRecordedWithTheSeedItWasDealtFrom()
+    {
+        _matches.Start(Join(Alice), Join(Bob));
+        var (match, dealt) = await ReceiveMatchAsync(Alice, Bob);
+
+        _matches.Concede(Alice, match.MatchId);
+
+        var (result, seed) = await _results.NextAsync();
+        Assert.Equal(match.MatchId, result.MatchId);
+        Assert.Equal([new SeatResult(Alice, SeatOutcome.Lost), new SeatResult(Bob, SeatOutcome.Won)], result.Seats);
+        var again = DurakGame.Create([Alice, Bob], new SeededRandomSource(seed)).GetViewFor(Alice);
+        Assert.Equal(dealt.View.Hand.Select(card => ((int)card.Rank, (int)card.Suit)), again.Hand.Select(card => ((int)card.Rank, (int)card.Suit)));
+    }
+
+    [Fact]
     public async Task CommandWithoutAMatch_IsAnswered()
     {
         _matches.Execute(Alice, new MatchCommand(42, 0, new GameCommand.Take()));
@@ -167,10 +183,14 @@ public sealed class MatchRegistryTests
         Assert.Equal(MatchPhase.Finished, end.Phase);
     }
 
-    private async Task<(MatchFound Match, MatchSnapshot Snapshot)> ReceiveMatchAsync(PlayerId player)
+    private async Task<(MatchFound Match, MatchSnapshot Snapshot)> ReceiveMatchAsync(PlayerId player, params PlayerId[] opponents)
     {
         var match = ProtocolSerializer.Deserialize<MatchFound>((await NextAsync(player, MessageType.MatchFound)).Payload);
-        _matches.TakeSeat(Join(player), match.MatchId);
+        foreach (var seated in opponents.Append(player))
+        {
+            _matches.TakeSeat(Join(seated), match.MatchId);
+        }
+
         var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>((await NextAsync(player, MessageType.MatchSnapshot)).Payload);
         return (match, snapshot);
     }

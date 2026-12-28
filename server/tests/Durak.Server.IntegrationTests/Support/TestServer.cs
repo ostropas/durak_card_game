@@ -53,6 +53,8 @@ internal sealed class TestServer : IDisposable
 
     public PlayerStore Players => _factory.Services.GetRequiredService<PlayerStore>();
 
+    public MatchStore Matches => _factory.Services.GetRequiredService<MatchStore>();
+
     public IPlayerMessenger Messenger => _factory.Services.GetRequiredService<IPlayerMessenger>();
 
     public bool HasOpenRequests => _requests.Count > 0;
@@ -99,9 +101,7 @@ internal sealed class TestServer : IDisposable
         await client.SendHelloAsync(Tokens.Issue(uid));
         var welcome = await client.ReceiveAsync();
         Assert.Equal(MessageType.Welcome, welcome.Type);
-        var profile = await client.ReceiveAsync();
-        Assert.Equal(MessageType.ProfileChanged, profile.Type);
-        return (client, ProtocolSerializer.Deserialize<Welcome>(welcome.Payload), ProtocolSerializer.Deserialize<ProfileChanged>(profile.Payload));
+        return (client, ProtocolSerializer.Deserialize<Welcome>(welcome.Payload), await client.ReceiveAsync<ProfileChanged>(MessageType.ProfileChanged));
     }
 
     public void Dispose()

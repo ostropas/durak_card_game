@@ -32,12 +32,12 @@ public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, Tim
         return exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
     }
 
-    private async Task<PlayerProfile?> FindProfileAsync(PlayerId player, CancellationToken cancellationToken)
+    public async Task<PlayerProfile?> FindProfileAsync(PlayerId player, CancellationToken cancellationToken)
     {
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
         return await database.Players
             .Where(row => row.Id == player.Value)
-            .Select(row => new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating))
+            .Select(row => new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating, row.Version))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -55,6 +55,6 @@ public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, Tim
         };
         database.Players.Add(row);
         await database.SaveChangesAsync(cancellationToken);
-        return new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating);
+        return new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating, row.Version);
     }
 }
