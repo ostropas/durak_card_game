@@ -56,9 +56,10 @@ exists gcloud secrets describe "$database_secret" ||
 # The secret is where the password comes from: every run gives the user the password stored there.
 stored_password=$(gcloud secrets versions list "$database_secret" --filter=state=ENABLED --limit=1 --format='value(name)')
 if [[ -z $stored_password ]]; then
+  password=$(openssl rand -hex 32)
   # Two revisions can run at once, and the instance takes about 25 connections.
   printf 'Host=/cloudsql/%s;Database=%s;Username=%s;Password=%s;Maximum Pool Size=10' \
-    "$database_connection" "$database" "$database_user" "$(openssl rand -hex 32)" |
+    "$database_connection" "$database" "$database_user" "$password" |
     gcloud secrets versions add "$database_secret" --data-file=-
 fi
 password=$(gcloud secrets versions access latest --secret="$database_secret")
