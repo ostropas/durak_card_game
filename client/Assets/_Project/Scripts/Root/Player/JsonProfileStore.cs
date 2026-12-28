@@ -1,0 +1,55 @@
+using System;
+using System.IO;
+using Durak.Contracts;
+using UnityEngine;
+
+namespace Durak.Client.Root.Player
+{
+    public sealed class JsonProfileStore : IProfileStore
+    {
+        private static readonly ProfileChanged NewPlayer = new("Guest", 1000, 1000);
+
+        private readonly string _path;
+        private readonly ILogger _logger;
+
+        public JsonProfileStore(string path, ILogger logger)
+        {
+            _path = path;
+            _logger = logger;
+        }
+
+        public ProfileChanged Load()
+        {
+            if (!File.Exists(_path))
+            {
+                return NewPlayer;
+            }
+
+            try
+            {
+                var saved = JsonUtility.FromJson<SavedProfile>(File.ReadAllText(_path));
+                return saved == null ? NewPlayer : new ProfileChanged(saved.nickname, saved.coins, saved.rating);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(nameof(JsonProfileStore), $"The stored profile cannot be read: {exception.Message}");
+                return NewPlayer;
+            }
+        }
+
+        public void Save(ProfileChanged profile)
+        {
+            var saved = new SavedProfile { nickname = profile.Nickname, coins = profile.Coins, rating = profile.Rating };
+            File.WriteAllText(_path, JsonUtility.ToJson(saved));
+        }
+
+        // JsonUtility writes public fields under their own names.
+        [Serializable]
+        private sealed class SavedProfile
+        {
+            public string nickname;
+            public long coins;
+            public int rating;
+        }
+    }
+}
