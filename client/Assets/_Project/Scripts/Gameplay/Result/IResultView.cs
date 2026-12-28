@@ -7,6 +7,7 @@ namespace Durak.Client.Gameplay.Result
         Observable<Unit> PlayAgainClicked { get; }
         Observable<Unit> MainMenuClicked { get; }
         void Show(string title, string details);
+        void ShowReward(string reward);
         void Hide();
     }
 }

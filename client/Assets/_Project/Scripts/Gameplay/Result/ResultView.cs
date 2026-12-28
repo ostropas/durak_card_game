@@ -10,6 +10,7 @@ namespace Durak.Client.Gameplay.Result
     {
         [SerializeField] private TMP_Text _title;
         [SerializeField] private TMP_Text _details;
+        [SerializeField] private TMP_Text _reward;
         [SerializeField] private UiButton _playAgain;
         [SerializeField] private UiButton _mainMenu;
 
@@ -21,6 +22,14 @@ namespace Durak.Client.Gameplay.Result
             _title.text = title;
             _details.text = details;
             gameObject.SetActive(true);
+        }
+
+        public void ShowReward(string reward)
+        {
+            if (_reward)
+            {
+                _reward.text = reward;
+            }
         }
 
         public void Hide() => gameObject.SetActive(false);

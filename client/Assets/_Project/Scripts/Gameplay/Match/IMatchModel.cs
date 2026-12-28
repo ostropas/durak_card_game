@@ -10,5 +10,7 @@ namespace Durak.Client.Gameplay.Match
         ReadOnlyReactiveProperty<SeatStatus> OpponentStatus { get; }
         ReadOnlyReactiveProperty<bool> IsMatchFound { get; }
         ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch { get; }
+        // Null until the server has stored the result of the match.
+        ReadOnlyReactiveProperty<MatchEnded> Reward { get; }
     }
 }

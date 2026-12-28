@@ -1,3 +1,4 @@
+using System.IO;
 using Durak.Client.Core.Randomness;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Firebase;
@@ -60,7 +61,10 @@ namespace Durak.Client.Root
 
             builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();
             builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
-            builder.Register<GuestProfileStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.Register<JsonProfileStore>(Lifetime.Singleton)
+                .As<IProfileStore>()
+                .WithParameter(Path.Combine(Application.persistentDataPath, "profile.json"));
+            builder.RegisterEntryPoint<ProfileSync>();
 
             builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();

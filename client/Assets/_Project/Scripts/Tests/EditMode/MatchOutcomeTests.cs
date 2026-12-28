@@ -32,7 +32,7 @@ namespace Durak.Client.Tests.EditMode
             _playback = new MatchPlayback(_match, new FakeSettings(), _time, _lifetime);
             _playback.Initialize();
             new ActionBarPresenter(_bar, _playback, _match, _match, _navigation, _time, _lifetime).Initialize();
-            new ResultPresenter(_result, _playback, _match, _navigation, _lifetime).Initialize();
+            new ResultPresenter(_result, _match, _playback, _match, _navigation, _lifetime).Initialize();
         }
 
         [TearDown]
@@ -211,6 +211,22 @@ namespace Durak.Client.Tests.EditMode
             _time.Advance(MatchFrames.Flight);
 
             Assert.That(_result.Shown, Is.EqualTo("You win!: Opponent left the match"));
+        }
+
+        [TestCase(16, 50, "+50 coins    +16 rating")]
+        [TestCase(0, 1200, "+1 200 coins")]
+        [TestCase(-16, 0, "-16 rating")]
+        [TestCase(0, 0, "Rating unchanged")]
+        public void Reward_IsShownOnceTheServerHasStoredTheResult(int ratingDelta, long prize, string expected)
+        {
+            _match.Value.Value = State(phase: MatchPhase.Finished, loser: 0);
+            Assert.That(_result.Reward, Is.Empty);
+
+            _match.Ended.Value = new MatchEnded(Guid.NewGuid(), ratingDelta, prize);
+            Assert.That(_result.Reward, Is.EqualTo(expected));
+
+            _match.Ended.Value = null;
+            Assert.That(_result.Reward, Is.Empty);
         }
 
         [Test]

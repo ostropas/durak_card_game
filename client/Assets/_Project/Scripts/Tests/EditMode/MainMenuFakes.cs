@@ -13,6 +13,7 @@ using Durak.Client.Root.Player;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
+using Durak.Contracts;
 using Object = UnityEngine.Object;
 using R3;
 using UnityEngine;
@@ -26,6 +27,19 @@ namespace Durak.Client.Tests.EditMode
         public FakeProfileModel(PlayerProfile start) => Value = new ReactiveProperty<PlayerProfile>(start);
 
         public ReadOnlyReactiveProperty<PlayerProfile> Profile => Value;
+    }
+
+    internal sealed class FakeProfileStore : IProfileStore
+    {
+        public readonly List<ProfileChanged> Saved = new();
+
+        private readonly ProfileChanged _stored;
+
+        public FakeProfileStore(ProfileChanged stored) => _stored = stored;
+
+        public ProfileChanged Load() => _stored;
+
+        public void Save(ProfileChanged profile) => Saved.Add(profile);
     }
 
     internal sealed class FakeWalletModel : IWalletModel
