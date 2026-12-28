@@ -14,14 +14,13 @@ public sealed class MatchResultTests
     {
         var duel = Deal(AliceHand, BobHand);
         await duel.SnapshotAsync(Alice);
-        var dealtAt = duel.Time.GetUtcNow();
         duel.Time.Advance(TimeSpan.FromSeconds(3));
 
         duel.Concede(Alice);
 
         var result = await duel.Completion;
         Assert.Equal(MatchId, result.MatchId);
-        Assert.Equal((dealtAt, dealtAt + TimeSpan.FromSeconds(3)), (result.StartedAt, result.EndedAt));
+        Assert.Equal(duel.Time.GetUtcNow(), result.EndedAt);
         Assert.Equal([new SeatResult(Alice, SeatOutcome.Lost), new SeatResult(Bob, SeatOutcome.Won)], result.Seats);
     }
 

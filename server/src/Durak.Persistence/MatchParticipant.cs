@@ -10,7 +10,7 @@ public sealed class MatchParticipant
 
     public required Guid? PlayerId { get; init; }
 
-    public required SeatOutcome Outcome { get; init; }
+    public SeatOutcome? Outcome { get; set; }
 
-    public required int RatingDelta { get; init; }
+    public int? RatingDelta { get; set; }
 }

@@ -1,0 +1,110 @@
+using System.Net.WebSockets;
+using Durak.Contracts;
+using Durak.Domain;
+using Durak.Matches.Tests.Support;
+using Durak.Persistence;
+using Durak.Server.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
+
+namespace Durak.Server.IntegrationTests;
+
+public sealed class MatchLogTests
+{
+    private const int Seed = 1;
+
+    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin()));
+
+    [Fact]
+    public async Task StoredMatch_ReplaysToTheEndThePlayerSaw()
+    {
+        using var server = new TestServer(
+            ("Matches:BotDelay", "00:00:00"),
+            ("Matches:MinBotThinkTime", "00:00:00"),
+            ("Matches:MaxBotThinkTime", "00:00:00"),
+            ("Realtime:MaxMessagesPerSecond", "10000"));
+        var (client, player) = await server.SignInAsync("alice");
+        using var _1 = client;
+        await client.SendAsync(QuickMatch);
+        var (found, end) = await new RandomClient(client.ReceiveAsync, envelope => _ = client.SendAsync(envelope), Seed).PlayAsync();
+
+        await using var database = server.OpenDatabase();
+        var match = await database.Matches.Include(row => row.Participants).SingleAsync();
+        var log = await database.MatchCommands.OrderBy(row => row.Seq).ToListAsync();
+
+        Assert.Equal((found.MatchId, DurakGame.RulesVersion), (match.Id, match.RulesVersion));
+        Assert.Equal([(0, player), (1, null)], match.Participants.OrderBy(row => row.Seat).Select(row => (row.Seat, row.PlayerId)));
+        Assert.Equal(Enumerable.Range(1, log.Count), log.Select(row => row.Seq));
+        PlayerId[] seats = [new(player), new(Guid.NewGuid())];
+        var game = DurakGame.Create(seats, new SeededRandomSource(match.Seed));
+        Assert.All(log, row => Assert.True(game.Execute(seats[row.Seat], row.Command).IsAccepted));
+        var view = game.GetViewFor(seats[0]);
+        Assert.Equal(GamePhase.Finished, view.Phase);
+        Assert.Equal(end.CardCounts, view.Seats.Select(seat => seat.CardCount));
+        Assert.Equal(end.Loser, view.Loser is { } loser ? Array.IndexOf(seats, loser) : null);
+    }
+
+    [Fact]
+    public async Task EveryCommand_IsReadAsItWasWritten()
+    {
+        using var server = new TestServer();
+        var (client, player) = await server.SignInAsync("alice");
+        using var _1 = client;
+        var match = Guid.NewGuid();
+        await server.Log.OpenAsync(new Matches.MatchHeader(match, [1, 2, 3], DateTimeOffset.UnixEpoch, [new PlayerId(player), null]), CancellationToken.None);
+        GameCommand[] commands =
+        [
+            new GameCommand.Attack(new(Domain.Rank.Ten, Domain.Suit.Hearts)),
+            new GameCommand.Defend(new(Domain.Rank.Ten, Domain.Suit.Hearts), new(Domain.Rank.Six, Domain.Suit.Spades)),
+            new GameCommand.Take(),
+            new GameCommand.Done(),
+            new GameCommand.Concede(),
+        ];
+
+        for (var index = 0; index < commands.Length; index++)
+        {
+            await server.Log.AppendAsync(match, index + 1, index % 2, commands[index], CancellationToken.None);
+        }
+
+        await using var database = server.OpenDatabase();
+        Assert.Equal(commands, (await database.MatchCommands.OrderBy(row => row.Seq).ToListAsync()).Select(row => row.Command));
+    }
+
+    [Fact]
+    public async Task SecondCommandWithTheSameNumber_IsRefused()
+    {
+        using var server = new TestServer();
+        var (client, player) = await server.SignInAsync("alice");
+        using var _1 = client;
+        var match = Guid.NewGuid();
+        await server.Log.OpenAsync(new Matches.MatchHeader(match, [1, 2, 3], DateTimeOffset.UnixEpoch, [new PlayerId(player), null]), CancellationToken.None);
+        await server.Log.AppendAsync(match, 1, 0, new GameCommand.Take(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => server.Log.AppendAsync(match, 1, 1, new GameCommand.Done(), CancellationToken.None));
+
+        await using var database = server.OpenDatabase();
+        Assert.Equal(new GameCommand.Take(), (await database.MatchCommands.SingleAsync()).Command);
+    }
+
+    [Fact]
+    public async Task MatchThatCannotBeLogged_ClosesTheConnectionsOfItsPlayers()
+    {
+        using var server = new TestServer();
+        var (alice, _) = await server.SignInAsync("alice");
+        using var _1 = alice;
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _2 = bob;
+        await alice.SendAsync(QuickMatch);
+        await bob.SendAsync(QuickMatch);
+        var match = (await alice.ReceiveAsync<MatchFound>(MessageType.MatchFound)).MatchId;
+        await bob.ReceiveAsync<MatchFound>(MessageType.MatchFound);
+        await using var database = server.OpenDatabase();
+        await database.Database.ExecuteSqlAsync($"ALTER TABLE match_commands RENAME TO lost_commands");
+
+        await alice.SendAsync(new Envelope(MessageType.Concede, 2, ProtocolSerializer.Serialize(new Concede(match))));
+
+        await alice.ReceiveAsync<MatchSnapshot>(MessageType.MatchSnapshot);
+        await bob.ReceiveAsync<MatchSnapshot>(MessageType.MatchSnapshot);
+        Assert.Equal(WebSocketCloseStatus.InternalServerError, await alice.ReceiveCloseAsync());
+        Assert.Equal(WebSocketCloseStatus.InternalServerError, await bob.ReceiveCloseAsync());
+    }
+}

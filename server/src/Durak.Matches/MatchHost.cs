@@ -13,34 +13,39 @@ public sealed class MatchHost
     private readonly Channel<Post> _mailbox = Channel.CreateUnbounded<Post>(new UnboundedChannelOptions { SingleReader = true });
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DurakGame _game;
+    private readonly byte[] _seed;
     private readonly ImmutableArray<Seat> _seats;
     private readonly ImmutableArray<Seat> _humans;
     private readonly IPlayerMessenger _messenger;
+    private readonly IMatchLog _log;
     private readonly TimeProvider _time;
     private readonly MatchOptions _options;
     private readonly IRandomSource _botPace;
     private volatile bool _isOver;
     private bool _isDealt;
-    private DateTimeOffset _dealtAt;
     private long _turnStartedAt;
     private ITimer? _seatingTimer;
     private ITimer? _turnTimer;
     private ITimer? _botTimer;
 
-    public MatchHost(Guid id, DurakGame game, IReadOnlyCollection<Participant> participants, IPlayerMessenger messenger, TimeProvider time, MatchOptions options, IRandomSource botPace)
+    public MatchHost(Guid id, DurakGame game, byte[] seed, IReadOnlyCollection<Participant> participants, IPlayerMessenger messenger, IMatchLog log, TimeProvider time, MatchOptions options, IRandomSource botPace)
     {
         ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(seed);
         ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(messenger);
+        ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(botPace);
 
         Id = id;
         _game = game;
+        _seed = seed;
         _seats = [.. game.Seats.Select(player => new Seat(player, participants.SingleOrDefault(participant => participant.Player == player)))];
         _humans = [.. _seats.Where(seat => !seat.IsBot)];
         _messenger = messenger;
+        _log = log;
         _time = time;
         _options = options;
         _botPace = botPace;
@@ -99,7 +104,7 @@ public sealed class MatchHost
 
             await foreach (var post in _mailbox.Reader.ReadAllAsync())
             {
-                Handle(post);
+                await HandleAsync(post);
             }
 
             return Result();
@@ -122,7 +127,12 @@ public sealed class MatchHost
     private MatchResult Result()
     {
         var loser = _game.GetViewFor(_seats[0].Player).Loser;
-        return new MatchResult(Id, _dealtAt, _time.GetUtcNow(), [.. _seats.Select(seat => new SeatResult(seat.IsBot ? null : seat.Player, OutcomeOf(seat.Player, loser)))]);
+        return new MatchResult(Id, _time.GetUtcNow(), [.. _seats.Select(seat => new SeatResult(HumanAt(seat), OutcomeOf(seat.Player, loser)))]);
+    }
+
+    private static PlayerId? HumanAt(Seat seat)
+    {
+        return seat.IsBot ? null : seat.Player;
     }
 
     private static SeatOutcome OutcomeOf(PlayerId player, PlayerId? loser)
@@ -141,12 +151,12 @@ public sealed class MatchHost
         _mailbox.Writer.TryComplete();
     }
 
-    private void Handle(Post post)
+    private async Task HandleAsync(Post post)
     {
         switch (post)
         {
             case Post.Command(var player, var command):
-                Execute(player, command);
+                await ExecuteAsync(player, command);
                 break;
 
             case Post.Rejoin(var participant):
@@ -158,27 +168,27 @@ public sealed class MatchHost
                 break;
 
             case Post.Leave(var participant):
-                LeaveSeat(participant);
+                await LeaveSeatAsync(participant);
                 break;
 
             case Post.TakeSeat(var participant):
-                TakeSeat(FindSeat(participant));
+                await TakeSeatAsync(FindSeat(participant));
                 break;
 
             case Post.Concede(var player):
-                EndAsConcededBy(player);
+                await EndAsConcededByAsync(player);
                 break;
 
             case Post.SeatingExpired:
-                Deal();
+                await DealAsync();
                 break;
 
             case Post.BotTurn(var version):
-                MoveForBot(version);
+                await MoveForBotAsync(version);
                 break;
 
             case Post.TurnExpired(var version):
-                MoveForIdlePlayer(version);
+                await MoveForIdlePlayerAsync(version);
                 break;
         }
     }
@@ -201,7 +211,7 @@ public sealed class MatchHost
         Send(player, MessageType.MatchSnapshot, NoRequest, new MatchSnapshot(StateVersion, View(player), Actions(player), Clocks(), statuses));
     }
 
-    private void TakeSeat(Seat? seat)
+    private async Task TakeSeatAsync(Seat? seat)
     {
         if (seat is null)
         {
@@ -209,26 +219,27 @@ public sealed class MatchHost
         }
 
         seat.IsAtTable = true;
-        DealOnceEveryoneIsSeated();
+        await DealOnceEveryoneIsSeatedAsync();
     }
 
-    private void DealOnceEveryoneIsSeated()
+    private async Task DealOnceEveryoneIsSeatedAsync()
     {
         if (_humans.All(seat => seat.IsAtTable || seat.Status == SeatStatus.PlayedByBot))
         {
-            Deal();
+            await DealAsync();
         }
     }
 
-    private void Deal()
+    private async Task DealAsync()
     {
         if (_isDealt)
         {
             return;
         }
 
+        var header = new MatchHeader(Id, _seed, _time.GetUtcNow(), [.. _seats.Select(HumanAt)]);
+        await WriteAsync(limit => _log.OpenAsync(header, limit));
         _isDealt = true;
-        _dealtAt = _time.GetUtcNow();
         _seatingTimer?.Dispose();
         StartTurn();
         foreach (var seat in _humans)
@@ -245,12 +256,12 @@ public sealed class MatchHost
         Welcome(participant.Player);
     }
 
-    private void LeaveSeat(Participant participant)
+    private async Task LeaveSeatAsync(Participant participant)
     {
         if (FindSeat(participant) is { } seat)
         {
             SetStatus(seat, SeatStatus.PlayedByBot);
-            DealOnceEveryoneIsSeated();
+            await DealOnceEveryoneIsSeatedAsync();
         }
     }
 
@@ -290,7 +301,7 @@ public sealed class MatchHost
         }
     }
 
-    private void Execute(PlayerId player, MatchCommand command)
+    private async Task ExecuteAsync(PlayerId player, MatchCommand command)
     {
         if (!_isDealt || command.StateVersion != StateVersion)
         {
@@ -298,30 +309,48 @@ public sealed class MatchHost
             return;
         }
 
-        var result = _game.Execute(player, command.Command);
-        if (result.Rejection is { } rejection)
+        if (_game.Check(player, command.Command) is { } rejection)
         {
             Reply(player, command, new CommandReply(CommandOutcome.Rejected, rejection.ToContract()));
             return;
         }
 
+        var events = await PlayAsync(player, command.Command);
         Reply(player, command, new CommandReply(CommandOutcome.Accepted, null));
-        Advance(result.Events);
+        Advance(events);
     }
 
-    private void EndAsConcededBy(PlayerId player)
+    private async Task<IReadOnlyList<GameEvent>> PlayAsync(PlayerId player, GameCommand command)
+    {
+        await WriteAsync(limit => _log.AppendAsync(Id, StateVersion + 1, _game.Seats.SeatOf(player), command, limit));
+        return _game.Execute(player, command).Events;
+    }
+
+    // A write that failed or ran out of time may still have reached the log, so the match cannot go on from here: the exception ends it.
+    private async Task WriteAsync(Func<CancellationToken, Task> write)
+    {
+        var limit = new CancellationTokenSource(_options.LogTimeout, _time);
+
+        // The wait has a limit of its own: a driver can take a minute to give up a connection that no longer answers.
+        await write(limit.Token).WaitAsync(_options.LogTimeout, _time);
+
+        // Not a using: when the wait ends first, disposing would stop the timer that is about to cancel the abandoned write.
+        limit.Dispose();
+    }
+
+    private async Task EndAsConcededByAsync(PlayerId player)
     {
         // A client shows the end of a match only after its snapshot.
-        Deal();
+        await DealAsync();
 
-        var result = _game.Execute(player, new GameCommand.Concede());
-        if (result.IsAccepted)
+        var concede = new GameCommand.Concede();
+        if (_game.Check(player, concede) is null)
         {
-            Advance(result.Events);
+            Advance(await PlayAsync(player, concede));
         }
     }
 
-    private void MoveForIdlePlayer(int version)
+    private async Task MoveForIdlePlayerAsync(int version)
     {
         if (version != StateVersion)
         {
@@ -332,17 +361,17 @@ public sealed class MatchHost
         {
             if (IdleMoveOf(seat.Player) is { } move)
             {
-                Advance(_game.Execute(seat.Player, move).Events);
+                Advance(await PlayAsync(seat.Player, move));
                 return;
             }
         }
     }
 
-    private void MoveForBot(int version)
+    private async Task MoveForBotAsync(int version)
     {
         if (version == StateVersion && ChooseBotMove() is var (player, move))
         {
-            Advance(_game.Execute(player, move).Events);
+            Advance(await PlayAsync(player, move));
         }
     }
 

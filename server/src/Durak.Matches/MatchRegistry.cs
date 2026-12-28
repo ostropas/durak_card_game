@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Durak.Matches;
 
-public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchResults results, TimeProvider time, MatchOptions options, ILogger<MatchRegistry> logger)
+public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog log, IMatchResults results, TimeProvider time, MatchOptions options, ILogger<MatchRegistry> logger)
 {
     private const int SeatsPerMatch = 2;
 
@@ -35,8 +35,7 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchResu
         ArgumentNullException.ThrowIfNull(participants);
 
         PlayerId[] players = [.. participants.Select(participant => participant.Player)];
-        var seed = CreateSeed();
-        var match = Create(participants, seed);
+        var match = Create(participants);
         Task[] previous;
         lock (_gate)
         {
@@ -47,7 +46,7 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchResu
             }
         }
 
-        _ = RunAsync(match, seed, players, Task.WhenAll(previous));
+        _ = RunAsync(match, players, Task.WhenAll(previous));
     }
 
     public void Execute(PlayerId player, MatchCommand command)
@@ -101,11 +100,12 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchResu
         }
     }
 
-    private MatchHost Create(Participant[] participants, byte[] seed)
+    private MatchHost Create(Participant[] participants)
     {
+        var seed = CreateSeed();
         var bots = Enumerable.Range(participants.Length, SeatsPerMatch - participants.Length).Select(_ => new PlayerId(Guid.NewGuid()));
         var game = DurakGame.Create([.. participants.Select(participant => participant.Player), .. bots], new SeededRandomSource(seed));
-        return new MatchHost(Guid.NewGuid(), game, participants, messenger, time, options, botPace: new SeededRandomSource(CreateSeed()));
+        return new MatchHost(Guid.NewGuid(), game, seed, participants, messenger, log, time, options, botPace: new SeededRandomSource(CreateSeed()));
     }
 
     private static byte[] CreateSeed()
@@ -113,7 +113,7 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchResu
         return RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength);
     }
 
-    private async Task RunAsync(MatchHost match, byte[] seed, PlayerId[] players, Task previousEnded)
+    private async Task RunAsync(MatchHost match, PlayerId[] players, Task previousEnded)
     {
         // A previous match may still be sending its last update.
         await previousEnded;
@@ -131,17 +131,30 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchResu
             LogFailed(exception, match.Id, playerIds, match.StateVersion);
         }
 
+        var released = Release(match, players);
+        if (result is not null)
+        {
+            await results.RecordAsync(result);
+            return;
+        }
+
+        foreach (var player in released)
+        {
+            messenger.Disconnect(player);
+        }
+    }
+
+    private PlayerId[] Release(MatchHost match, PlayerId[] players)
+    {
         lock (_gate)
         {
-            foreach (var player in players.Where(player => _matches.GetValueOrDefault(player) == match))
+            PlayerId[] released = [.. players.Where(player => _matches.GetValueOrDefault(player) == match)];
+            foreach (var player in released)
             {
                 _matches.Remove(player);
             }
-        }
 
-        if (result is not null)
-        {
-            await results.RecordAsync(result, seed);
+            return released;
         }
     }
 

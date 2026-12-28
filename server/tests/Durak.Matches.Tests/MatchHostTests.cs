@@ -318,7 +318,7 @@ public sealed class MatchHostTests
                 time.Advance(TurnTime);
             }
         };
-        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, time, Options, BotPace);
+        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), Seed, [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, new MemoryMatchLog(), time, Options, BotPace);
         _ = host.RunAsync();
         host.TakeSeat(new Participant(Alice, _phone));
         host.TakeSeat(new Participant(Bob, _phone));
@@ -385,7 +385,7 @@ public sealed class MatchHostTests
     public async Task FailedMatch_TakesNoMoreCommands()
     {
         var game = DurakGame.Create([Alice, Bob], new StubRandomSource(0));
-        var host = new MatchHost(MatchId, game, [new Participant(Alice, _phone), new Participant(Bob, _phone)], new BrokenMessenger(), new FakeTimeProvider(), Options, BotPace);
+        var host = new MatchHost(MatchId, game, Seed, [new Participant(Alice, _phone), new Participant(Bob, _phone)], new BrokenMessenger(), new MemoryMatchLog(), new FakeTimeProvider(), Options, BotPace);
 
         await Assert.ThrowsAsync<IOException>(host.RunAsync);
 
@@ -427,6 +427,10 @@ public sealed class MatchHostTests
         public void Send(PlayerId player, Envelope envelope)
         {
             throw new IOException();
+        }
+
+        public void Disconnect(PlayerId player)
+        {
         }
     }
 }

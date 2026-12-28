@@ -36,12 +36,19 @@ internal sealed class PlayerConnections : IPlayerMessenger
 
     public void Send(PlayerId player, Envelope envelope)
     {
-        PlayerConnection? connection;
+        Find(player)?.Send(envelope);
+    }
+
+    public void Disconnect(PlayerId player)
+    {
+        Find(player)?.Close(WebSocketCloseStatus.InternalServerError);
+    }
+
+    private PlayerConnection? Find(PlayerId player)
+    {
         lock (_gate)
         {
-            connection = _connections.GetValueOrDefault(player);
+            return _connections.GetValueOrDefault(player);
         }
-
-        connection?.Send(envelope);
     }
 }

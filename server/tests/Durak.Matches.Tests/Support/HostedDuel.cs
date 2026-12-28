@@ -17,6 +17,8 @@ internal sealed class HostedDuel
     // Shorter than a turn, so that a test can tell which of the two has run out.
     public static readonly TimeSpan ReturnTime = TimeSpan.FromSeconds(20);
 
+    public static readonly TimeSpan LogTimeout = TimeSpan.FromSeconds(4);
+
     public static readonly TimeSpan BotThinkTime = TimeSpan.FromSeconds(1.25);
 
     public static readonly TimeSpan SeatingTime = TimeSpan.FromSeconds(8);
@@ -28,7 +30,10 @@ internal sealed class HostedDuel
         MinBotThinkTime = TimeSpan.FromSeconds(1),
         MaxBotThinkTime = TimeSpan.FromSeconds(2),
         SeatingTime = SeatingTime,
+        LogTimeout = LogTimeout,
     };
+
+    public static readonly byte[] Seed = [4, 5, 6];
 
     public static readonly IRandomSource BotPace = new StubRandomSource((int)(BotThinkTime - Options.MinBotThinkTime).TotalMilliseconds);
 
@@ -39,7 +44,7 @@ internal sealed class HostedDuel
     private HostedDuel(DurakGame game, PlayerId[] bots, IRandomSource? botPace = null, bool seated = true)
     {
         _connections = game.Seats.Except(bots).ToDictionary(player => player, _ => new object());
-        _host = new MatchHost(MatchId, game, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Time, Options, botPace ?? BotPace);
+        _host = new MatchHost(MatchId, game, Seed, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Log, Time, Options, botPace ?? BotPace);
         Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
         if (seated)
         {
@@ -57,6 +62,8 @@ internal sealed class HostedDuel
     }
 
     public FakeTimeProvider Time { get; } = new();
+
+    public MemoryMatchLog Log { get; } = new();
 
     public Task<MatchResult> Completion { get; }
 

@@ -7,9 +7,9 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with the server's profile and its copy on the device, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the opponent search in the main menu, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL, and records the result of a match once: the Elo rating and the coins of a win (§7.3).
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL, and records the result of a match once: the Elo rating and the coins of a win (§7.3). It also holds the command log: the header of every dealt match and each accepted command, written before it is applied. Nothing reads the log yet.
 - **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
-- **Not started:** the tables and their catalog (§7.4), the transfer mode, `HardBot`, the other protocol messages, REST, stakes and refunds in the grant path (§7.3), the command log.
+- **Not started:** the tables and their catalog (§7.4), the transfer mode, `HardBot`, the other protocol messages, REST, stakes and refunds in the grant path (§7.3), rebuilding a match from its command log.
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -847,7 +847,7 @@ sequenceDiagram
 
 ### 5.5 Commands and State Versions
 
-A match has a `StateVersion`: 0 when the match is created, one more with every command it accepts. It is the only sequence number in the protocol, and it is the row number of the command log (ADR 0005).
+A match has a `StateVersion`: 0 at the deal, one more with every command it accepts. It is the only sequence number in the protocol, and it is the row number of the command log (ADR 0005).
 
 - **State messages carry it.** An update's version is the previous one plus one. A client that sees any other number has lost its place: it reports the gap to Crashlytics and reconnects for a snapshot.
 - **Commands name it.** A match command carries the `StateVersion` its sender was looking at, and the server applies it only while that is still the match's version. Otherwise the reply is `Stale` and nothing changes. A `Take` or `Done` that arrives late can therefore never act on a later bout than the one the player saw. `Concede` is the one exception: giving a match up means the same at every version, so it names its match instead, is applied whenever that match is running and gets no reply. It moves the version on like any other command.
@@ -867,7 +867,7 @@ A match has a `StateVersion`: 0 when the match is created, one more with every c
 - **A stopping server** has about ten seconds: it closes every connection with the WebSocket status 1001 (endpoint unavailable) and takes no more commands. The client treats it like any other disconnect. Its matches continue in the next process from their command logs ([ADR 0005](adr/0005-match-command-log.md)), so a planned stop and a crash are one case.
 - **Authentication:** the ID token is verified once, in `Hello`. A connection lasts an hour at most, so nothing re-checks the token on a live socket.
 - **Limits:** until its `Hello` is accepted, a connection may send nothing else and has 10 s to send it. Client messages are capped at 8 KB and rate-limited per connection. These are starting values and live in the server config.
-- **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token or read the profile now) or a lost connection the client backs off and reconnects.
+- **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token, read the profile or write to the command log now) or a lost connection the client backs off and reconnects.
 - **Versioning:** `ProtocolVersion` in `Hello`; below the minimum, the server replies `UpdateRequired`. The minimum version lives in Remote Config and in the server config. A field appended to a message has a default value, so a payload written before the field existed still reads; a contract test reads payloads written by the previous version.
 - **Android specifics:** on `OnApplicationPause(true)` the client closes the connection, so the server learns about the absence at once; on resume it reconnects without a retry delay and takes a snapshot.
 
@@ -897,13 +897,13 @@ public sealed class DurakGame
 - An available action is the command itself: `GetAvailableActions` returns `GameCommand` values.
 - Events carry only what every player may know; a drawn card appears as a count. A player's own cards come from `GetViewFor`.
 - The second `Create` deals a given deck. Rule tests use it to set up a position; the server always deals a shuffled standard deck.
+- `DurakGame.RulesVersion` is stored with every match (ADR 0005). It goes up with every change after which a stored seed and its commands play out differently; a test pins the games of the current version.
 - The shuffle draws from `SeededRandomSource`, a SHA-256 counter stream over a 32-byte seed: the deck order cannot be worked out from the cards a player has seen, and a seed deals the same game on any .NET version. The server takes the seed from the system's cryptographic RNG and stores it with the match for replays and dispute review.
 - Sources disagree on rule details: the limit of the first bout, who may throw in and in what order, throwing in after the defender takes, whether a draw exists. Each such point is a decision pinned by a test, and the ones worth offering to players become options in `GameRules`.
 
 The engine grows with the features that need it:
 
 - **With the match host:** which seats the game is waiting for, and the command played for a seat whose time ran out. The defender takes, a player who may only throw in is done, and an attacker facing an empty table plays its lowest card, because `Done` is rejected there.
-- **With the command log:** a rules version, stored in every match header (ADR 0005).
 - **With 3–6 players:** the order in which players went out, not only the loser.
 - **With the search bot:** a game created from a given position, so a simulation can start from a sampled deal of the hidden cards.
 
@@ -928,11 +928,11 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 | `PlayerConnection` | `Durak.Server` | One WebSocket: the receive loop, a bounded outgoing queue with a single writer, heartbeat, size and rate limits |
 
 - **Only its loop touches a match.** Commands, timer expiries, bot moves and connection changes are posted to the match's mailbox (`System.Threading.Channels`) and handled one at a time, so match code takes no locks.
-- **The loop never blocks.** It awaits the command log's write. A search bot computes on the thread pool and posts its move as a command with the `StateVersion` it was computed for, so a result that comes late is stale like any other command.
+- **The loop never blocks.** It awaits the command log's write, for `MatchOptions.LogTimeout` at most. A write that fails or runs out of time ends this copy of the match and closes its players' connections (ADR 0005). A search bot computes on the thread pool and posts its move as a command with the `StateVersion` it was computed for, so a result that comes late is stale like any other command.
 - **Timers come from the injected `TimeProvider`,** and the callback of a match's timer only posts to the mailbox.
 - **Seating is part of the match, not of the matchmaker.** A host starts undealt and deals inside its own loop, on the `TableReady` of its last human seat or on its seating timer (`MatchOptions.SeatingTime`). The matchmaker and the registry only create the host and pass `TableReady` on.
 - **The matchmaker takes a lock, not a mailbox.** Joining, leaving and the timer that calls the bot are short steps that await nothing. Its lock is always taken before the registry's.
-- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player (implemented by `PlayerConnections`), the command log, and the two writes of a match to the grant path, its entries at the deal and its result at the end (the result goes through `IMatchResults`, implemented by `Durak.Server`, which stores it with `Durak.Persistence` and tells the players; the log and the entries come with their features). `Durak.Server` composes them.
+- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player and closing their connection (implemented by `PlayerConnections`), the command log (`IMatchLog`, implemented by `Durak.Persistence`), and the two writes of a match to the grant path, its entries at the deal and its result at the end (the result goes through `IMatchResults`, implemented by `Durak.Server`, which stores it with `Durak.Persistence` and tells the players; the entries come with their feature). `Durak.Server` composes them.
 - **The seam for scaling out.** Posting to a match by id and sending to a player by id are the only calls that cross the boundary of `Durak.Matches`. With several processes they become routed calls, which is the roadmap's scale-out step (§14) and gets its own ADR.
 
 ### 6.4 REST API (Minimal API)
@@ -967,7 +967,7 @@ wallets(player_id, coins)
 player_stats(player_id, games, wins, durak_count, rating)
 tables(id, mode, entry, prize, min_rating, turn_seconds, opens_at, closes_at, boost_prize, boost_from, boost_until)  -- the catalog, §7.4
 matches(id, table_id, mode, entry, prize, rules_version, seed, started_at, ended_at, result_json)
-match_commands(match_id, seq, player_id, command)  -- UNIQUE(match_id, seq); ADR 0005
+match_commands(match_id, seq, seat, command)  -- PRIMARY KEY(match_id, seq); a seat, because a bot has no player id; ADR 0005
 match_participants(match_id, seat, player_id, outcome, rating_delta)  -- player_id is null for a bot
 reward_grants(source_type, source_id, player_id, coins, granted_at)  -- PRIMARY KEY(source_type, source_id, player_id)
 ```
@@ -988,7 +988,7 @@ A match keeps the mode and the stake it was dealt with, so a later change to its
 4. The client updates `ProfileModel`, and the UI reacts through reactive properties.
 5. A `match_ended` line goes to the server log for analytics (§8.4); it doesn't affect game logic.
 
-**Until the command log and the stakes exist,** a match gets its row in `matches` with its result instead of at the deal, and the primary key of that row is the guard. A result that cannot be stored is tried again a few times and is then lost with an error in the log. A match whose process stops before its result is stored is lost too, without that error, and that includes one everybody has left: with no connection open, Cloud Run may stop the instance before the bots have played it out (§9.1). Neither changes a rating or a wallet.
+**Until matches are rebuilt from their logs,** a result that cannot be stored is tried again a few times and is then lost with an error in the log. A match whose process stops before its result is stored is lost too, without that error, and that includes one everybody has left: with no connection open, Cloud Run may stop the instance before the bots have played it out (§9.1). Neither changes a rating or a wallet, and the match stays in the database without an `ended_at`.
 
 A win pays 50 coins, against a bot as well; a loss and a draw pay nothing. Giving a match up is an ordinary loss, and so is losing one that a bot finished for an absent player: otherwise closing the game in front of an opponent would save the rating.
 

@@ -10,6 +10,7 @@ internal sealed class Inboxes : IPlayerMessenger
     public static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(10);
 
     private readonly ConcurrentDictionary<PlayerId, Channel<Envelope>> _inboxes = new();
+    private readonly Channel<PlayerId> _disconnected = Channel.CreateUnbounded<PlayerId>();
     private bool _fails;
 
     public event Action<PlayerId, Envelope>? Sending;
@@ -29,6 +30,16 @@ internal sealed class Inboxes : IPlayerMessenger
 
         Sending?.Invoke(player, envelope);
         Inbox(player).Writer.TryWrite(envelope);
+    }
+
+    public void Disconnect(PlayerId player)
+    {
+        _disconnected.Writer.TryWrite(player);
+    }
+
+    public Task<PlayerId> NextDisconnectedAsync()
+    {
+        return _disconnected.Reader.ReadAsync().AsTask().WaitAsync(HangGuard);
     }
 
     public async Task<Envelope> NextAsync(PlayerId player)

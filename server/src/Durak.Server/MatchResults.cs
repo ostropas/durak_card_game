@@ -8,9 +8,9 @@ internal sealed partial class MatchResults(MatchStore store, IPlayerMessenger me
 {
     private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)];
 
-    public async Task RecordAsync(MatchResult result, byte[] seed)
+    public async Task RecordAsync(MatchResult result)
     {
-        foreach (var reward in await StoreAsync(result, seed))
+        foreach (var reward in await StoreAsync(result))
         {
             var ended = new MatchEnded(result.MatchId, reward.RatingDelta, reward.Prize);
             messenger.Send(reward.Player, new Envelope(MessageType.MatchEnded, 0, ProtocolSerializer.Serialize(ended)));
@@ -18,13 +18,13 @@ internal sealed partial class MatchResults(MatchStore store, IPlayerMessenger me
         }
     }
 
-    private async Task<IReadOnlyList<MatchReward>> StoreAsync(MatchResult result, byte[] seed)
+    private async Task<IReadOnlyList<MatchReward>> StoreAsync(MatchResult result)
     {
         foreach (var delay in RetryDelays)
         {
             try
             {
-                return await store.RecordAsync(result, seed);
+                return await store.RecordAsync(result);
             }
             catch (Exception exception)
             {
@@ -35,7 +35,7 @@ internal sealed partial class MatchResults(MatchStore store, IPlayerMessenger me
 
         try
         {
-            return await store.RecordAsync(result, seed);
+            return await store.RecordAsync(result);
         }
         catch (Exception exception)
         {

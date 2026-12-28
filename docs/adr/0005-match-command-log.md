@@ -1,6 +1,6 @@
 # 0005. A running match is its seed and a command log
 
-- Status: accepted; amended on 2026-12-22 (see Amendments)
+- Status: accepted; amended on 2026-12-22 and 2026-12-28 (see Amendments)
 - Date: 2026-12-22
 
 ## Context
@@ -18,8 +18,8 @@ Two facts about the design make a cheap answer possible:
 
 The durable form of a running match is its header and an append-only log of accepted commands. The game state itself is never stored.
 
-- The header is written once: match id, rules, rules version, seats and the shuffle seed.
-- Every accepted command adds one row: match id, sequence number, player and command. `(match_id, seq)` is unique. The sequence number is the match's state version: 0 for a new match, one more with every row (`docs/ARCHITECTURE.md` §5.5).
+- The header is written once, at the deal: match id, rules, rules version, seats and the shuffle seed.
+- Every accepted command adds one row: match id, sequence number, seat and command. `(match_id, seq)` is unique. The sequence number is the match's state version: 0 for a new match, one more with every row (`docs/ARCHITECTURE.md` §5.5).
 - A command is handled in this order: validate, append and wait for the write, apply in memory, send events. A player never sees a move that is not in the log.
 - Moves the server makes are commands too: the move played for a seat whose turn time ran out and every bot move are logged like a player's. Recovery replays the log and never asks a bot or a timer to decide again.
 - Recovery is lazy. When a player connects to a process that does not hold their unfinished match, the process creates the game from the header and executes the logged commands, discarding their events.
@@ -27,10 +27,10 @@ The durable form of a running match is its header and an append-only log of acce
 - A rebuilt match starts with fresh turn time and a fresh reconnect window for every absent player. Deadlines are not stored: the players were cut off by the server, and a deadline on the wall clock would make them pay for it.
 - Nothing wakes a match up. If its process stops while none of its players is connected, the match stands still until one of them returns.
 - A match whose rules version differs from the running engine's is not replayed. It is voided.
-- If the append fails, the command is not applied and its sender gets an error.
+- If the append fails or takes too long, the command is not applied, the process drops its copy of the match and closes the connections of its players. They reconnect, and the match is rebuilt from the log.
 - Rejected commands are not logged.
 
-Until the command log is in the database, a match that loses its process is voided: no rating change, stakes returned.
+Until matches are rebuilt from the log, a match that loses its process is voided: no rating change, stakes returned.
 
 ## Alternatives
 
@@ -69,3 +69,9 @@ Harder:
 - Recovery is lazy, started by a returning player. The first version woke each running match with an Orleans reminder so that an abandoned match would still end.
 - A change of the rules version voids the matches in flight. The first version let them finish on the version they started with, which a deploy that replaces the process cannot do.
 - Added: what a failed append and a database outage mean, and the takeover row that settles which process owns a match when two hold it.
+
+2026-12-28, when the log was built:
+
+- A failed append drops the match instead of answering its sender with an error. A write that timed out may have reached the database all the same, so the process no longer knows whether the command is in the log; the log does. The price is that a short database failure shows as a reconnect.
+- A row names the seat instead of the player: a bot has no player id that outlives its process.
+- The header is written at the deal. A match that loses its process before that has nothing to keep, and its players look for a new one.

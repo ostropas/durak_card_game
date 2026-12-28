@@ -10,6 +10,8 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
 
     public DbSet<MatchParticipant> MatchParticipants => Set<MatchParticipant>();
 
+    public DbSet<LoggedCommand> MatchCommands => Set<LoggedCommand>();
+
     public DbSet<RewardGrant> RewardGrants => Set<RewardGrant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -30,6 +32,12 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
             participant.HasKey(row => new { row.MatchId, row.Seat });
             participant.HasOne<Player>().WithMany().HasForeignKey(row => row.PlayerId);
             participant.Property(row => row.Outcome).HasConversion<string>();
+        });
+        modelBuilder.Entity<LoggedCommand>(command =>
+        {
+            command.HasKey(row => new { row.MatchId, row.Seq });
+            command.HasOne<Match>().WithMany().HasForeignKey(row => row.MatchId);
+            command.Property(row => row.Command).HasConversion(value => CommandText.Write(value), text => CommandText.Read(text));
         });
         modelBuilder.Entity<RewardGrant>(grant =>
         {
