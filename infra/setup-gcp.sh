@@ -5,6 +5,8 @@ set -euo pipefail
 
 export CLOUDSDK_CORE_PROJECT=durak-cards-46509
 export CLOUDSDK_CORE_DISABLE_PROMPTS=1
+# gcloud's log files would keep the database password.
+export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=true
 
 region=europe-west1
 service=durak-server
@@ -51,20 +53,22 @@ database_connection=$(gcloud sql instances describe "$database_instance" --forma
 
 exists gcloud secrets describe "$database_secret" ||
   gcloud secrets create "$database_secret" --replication-policy=automatic
-# Not through exists: an error taken for a missing user or password would change the password of a live database.
+# The secret is where the password comes from: every run gives the user the password stored there.
 stored_password=$(gcloud secrets versions list "$database_secret" --filter=state=ENABLED --limit=1 --format='value(name)')
-stored_user=$(gcloud sql users list --instance="$database_instance" --filter="name=$database_user" --format='value(name)')
-if [[ -z $stored_password || -z $stored_user ]]; then
-  password=$(openssl rand -hex 32)
-  user_action=${stored_user:+set-password}
-  # gcloud's log file would keep the password.
-  CLOUDSDK_CORE_DISABLE_FILE_LOGGING=true gcloud sql users "${user_action:-create}" "$database_user" \
-    --instance="$database_instance" --password="$password"
+if [[ -z $stored_password ]]; then
   # Two revisions can run at once, and the instance takes about 25 connections.
   printf 'Host=/cloudsql/%s;Database=%s;Username=%s;Password=%s;Maximum Pool Size=10' \
-    "$database_connection" "$database" "$database_user" "$password" |
+    "$database_connection" "$database" "$database_user" "$(openssl rand -hex 32)" |
     gcloud secrets versions add "$database_secret" --data-file=-
 fi
+password=$(gcloud secrets versions access latest --secret="$database_secret")
+password=${password#*;Password=}
+password=${password%%;*}
+user_action=create
+if exists gcloud sql users describe "$database_user" --instance="$database_instance"; then
+  user_action=set-password
+fi
+gcloud sql users "$user_action" "$database_user" --instance="$database_instance" --password="$password"
 
 # A Cloud SQL instance has no IAM policy of its own, so this role is granted on the project.
 gcloud projects add-iam-policy-binding "$CLOUDSDK_CORE_PROJECT" --condition=None \
