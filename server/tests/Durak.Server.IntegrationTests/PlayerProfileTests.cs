@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Net.WebSockets;
 using Durak.Contracts;
 using Durak.Domain;
+using Durak.Persistence;
 using Durak.Server.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
 
@@ -98,5 +100,31 @@ public sealed class PlayerProfileTests
         await client.SendHelloAsync(server.Tokens.Issue("alice"));
 
         Assert.Equal(WebSocketCloseStatus.InternalServerError, await client.ReceiveCloseAsync());
+    }
+
+    [Fact]
+    public async Task DatabaseThatDoesNotAnswer_KeepsNobodyWaitingPastTheDeadline()
+    {
+        using var server = new TestServer();
+        await using var database = server.OpenDatabase();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.Database.ExecuteSqlAsync($"LOCK TABLE players IN ACCESS EXCLUSIVE MODE");
+        using var client = await server.ConnectAsync();
+        await client.SendHelloAsync(server.Tokens.Issue("alice"));
+        await WaitUntilAQueryIsBlockedAsync(database);
+
+        server.Time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(WebSocketCloseStatus.InternalServerError, await client.ReceiveCloseAsync());
+    }
+
+    private static async Task WaitUntilAQueryIsBlockedAsync(DurakDbContext database)
+    {
+        var waiting = Stopwatch.StartNew();
+        while (!await database.Database.SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND relation = 'players'::regclass) AS \"Value\"").SingleAsync())
+        {
+            Assert.True(waiting.Elapsed < TimeSpan.FromSeconds(10), "The server does not read the player.");
+            await Task.Delay(1);
+        }
     }
 }
