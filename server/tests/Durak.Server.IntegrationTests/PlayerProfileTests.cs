@@ -1,0 +1,102 @@
+using System.Net.WebSockets;
+using Durak.Contracts;
+using Durak.Domain;
+using Durak.Server.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
+
+namespace Durak.Server.IntegrationTests;
+
+public sealed class PlayerProfileTests
+{
+    [Fact]
+    public async Task NewPlayer_GetsAGuestNameAndTheStartingBalance()
+    {
+        using var server = new TestServer();
+
+        var (client, _, profile) = await server.ReceiveProfileAsync("alice");
+        using var _1 = client;
+
+        Assert.Matches("^Guest [1-9][0-9]{3}$", profile.Nickname);
+        Assert.Equal((1000, 1000), (profile.Coins, profile.Rating));
+    }
+
+    [Fact]
+    public async Task Profile_IsTheOneInThePlayersOwnRows()
+    {
+        using var server = new TestServer();
+        var (alice, aliceId) = await server.SignInAsync("alice");
+        var (bob, _, bobsProfile) = await server.ReceiveProfileAsync("bob");
+        alice.Dispose();
+        bob.Dispose();
+        await using (var database = server.OpenDatabase())
+        {
+            var row = database.Players.Where(player => player.Id == aliceId);
+            await row.ExecuteUpdateAsync(set => set.SetProperty(player => player.Nickname, "Alice"));
+            await row.Select(player => player.Wallet).ExecuteUpdateAsync(set => set.SetProperty(wallet => wallet.Coins, 5_000_000_000));
+            await row.Select(player => player.Stats).ExecuteUpdateAsync(set => set.SetProperty(stats => stats.Rating, 1234));
+        }
+
+        var (aliceAgain, _, alicesProfile) = await server.ReceiveProfileAsync("alice");
+        var (bobAgain, _, bobsProfileAgain) = await server.ReceiveProfileAsync("bob");
+        using var _1 = aliceAgain;
+        using var _2 = bobAgain;
+
+        Assert.Equal(new ProfileChanged("Alice", 5_000_000_000, 1234), alicesProfile);
+        Assert.Equal(bobsProfile, bobsProfileAgain);
+    }
+
+    [Fact]
+    public async Task Player_IsKnownToTheNextServer()
+    {
+        using var first = new TestServer();
+        var (before, _, profile) = await first.ReceiveProfileAsync("alice");
+        before.Dispose();
+
+        using var second = new TestServer((TestServer.DatabaseSetting, first.DatabaseConnection));
+        var (after, _, profileAgain) = await second.ReceiveProfileAsync("alice");
+        using var _1 = after;
+
+        Assert.Equal(profile, profileAgain);
+    }
+
+    [Fact]
+    public async Task FirebaseUser_IsStoredWithThePlayer()
+    {
+        using var server = new TestServer();
+
+        var (client, playerId) = await server.SignInAsync("alice");
+        using var _1 = client;
+
+        await using var database = server.OpenDatabase();
+        var player = await database.Players.SingleAsync();
+        Assert.Equal((playerId, "alice"), (player.Id, player.FirebaseUid));
+    }
+
+    [Fact]
+    public async Task FirstSignInsAtTheSameTime_MakeOnePlayer()
+    {
+        using var server = new TestServer();
+        var alice = new PlayerId(Guid.NewGuid());
+
+        var profiles = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => server.Players.SignInAsync(alice, "alice", CancellationToken.None)));
+
+        Assert.Single(profiles.Distinct());
+        await using var database = server.OpenDatabase();
+        Assert.Equal(alice.Value, (await database.Players.SingleAsync()).Id);
+    }
+
+    [Fact]
+    public async Task UnavailableDatabase_IsNotBlamedOnTheToken()
+    {
+        using var server = new TestServer();
+        await using (var database = server.OpenDatabase())
+        {
+            await database.Database.EnsureDeletedAsync();
+        }
+
+        using var client = await server.ConnectAsync();
+        await client.SendHelloAsync(server.Tokens.Issue("alice"));
+
+        Assert.Equal(WebSocketCloseStatus.InternalServerError, await client.ReceiveCloseAsync());
+    }
+}

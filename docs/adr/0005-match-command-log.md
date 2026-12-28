@@ -30,7 +30,7 @@ The durable form of a running match is its header and an append-only log of acce
 - If the append fails, the command is not applied and its sender gets an error.
 - Rejected commands are not logged.
 
-Until the server has a database, a match that loses its process is voided: no rating change, stakes returned.
+Until the command log is in the database, a match that loses its process is voided: no rating change, stakes returned.
 
 ## Alternatives
 

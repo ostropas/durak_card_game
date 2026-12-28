@@ -3,12 +3,15 @@
   <ItemGroup>
     <!-- Not used directly: IdentityModel asks for a version with a known vulnerability (GHSA-jhxf-6qff-p2jg). -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <!-- For the dotnet ef tool only. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Durak.Contracts\Durak.Contracts.csproj" />
     <ProjectReference Include="..\Durak.Matches\Durak.Matches.csproj" />
+    <ProjectReference Include="..\Durak.Persistence\Durak.Persistence.csproj" />
   </ItemGroup>
 
 </Project>

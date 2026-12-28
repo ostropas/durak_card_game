@@ -67,9 +67,10 @@
 
 ## Project Reference
 "Durak Online": a server-authoritative multiplayer Durak card game for Android, built as a portfolio project.
-- Monorepo (`docs/ARCHITECTURE.md` §3): `client/` (Unity project), `server/` (`Durak.slnx`), `shared/Durak.Contracts`, `tools/` (console tools, built by `server/Durak.slnx`), `docs/`. Anything marked *(planned)* in the §3 tree does not exist yet, including `docker-compose.yml` and `docs/PROTOCOL.md`
+- Monorepo (`docs/ARCHITECTURE.md` §3): `client/` (Unity project), `server/` (`Durak.slnx`), `shared/Durak.Contracts`, `tools/` (console tools, built by `server/Durak.slnx`), `docs/`. Anything marked *(planned)* in the §3 tree does not exist yet, including `docs/PROTOCOL.md`
 - `shared/Durak.Contracts/Runtime/**/*.cs` is compiled twice: by Unity as the local package `com.durak.contracts`, and by `server/src/Durak.Contracts/Durak.Contracts.csproj` (netstandard2.1, C# 9, no implicit usings or nullable context). Code there must compile under Unity's C# 9: block-scoped namespaces, no C# 10+ features. Records and `init` setters work through the `IsExternalInit` polyfill in the same folder
-- Server build settings are central: `server/Directory.Build.props` (warnings are errors), package versions in `server/Directory.Packages.props`. The SDK is pinned by `global.json` at the repo root. Build and test: `dotnet build server/Durak.slnx && dotnet test server/Durak.slnx`
+- Server build settings are central: `server/Directory.Build.props` (warnings are errors), package versions in `server/Directory.Packages.props`. The SDK is pinned by `global.json` at the repo root. Build and test: `dotnet build server/Durak.slnx && dotnet test server/Durak.slnx`. The integration tests start PostgreSQL in a container, so Docker has to run
+- The server applies EF Core migrations at startup. To add one, in `server/`: `dotnet tool restore && dotnet ef migrations add <Name> --project src/Durak.Persistence --startup-project src/Durak.Server`
 - Unity ignore rules live in `client/.gitignore`; the root `.gitignore` covers .NET and tooling
 - A new `*LifetimeScope.cs` gets overwritten by VContainer's script template when Unity creates its `.meta` (`ScriptTemplateModifier`). `VContainerSettings.DisableScriptModifier` doesn't help, because the settings instance exists only in Play Mode. After Unity imports a new scope file, check its content, rewrite it if needed, and force a reimport
 - Default branch: `main`

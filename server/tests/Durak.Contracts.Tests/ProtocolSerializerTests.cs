@@ -138,6 +138,12 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
+    public void ProfileChanged_MatchesTheAgreedBytes()
+    {
+        AssertBytes("93" + "A5416C696365" + "CF000000012A05F200" + "CD04D2", new ProfileChanged("Alice", 5_000_000_000, 1234));
+    }
+
+    [Fact]
     public void UpdateRequired_MatchesTheAgreedBytes()
     {
         AssertBytes("91" + "05", new UpdateRequired(5));

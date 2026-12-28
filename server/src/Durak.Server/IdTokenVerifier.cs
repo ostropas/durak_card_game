@@ -33,13 +33,18 @@ internal sealed partial class IdTokenVerifier
         return $"{FirebaseIssuer}{projectId}/.well-known/openid-configuration";
     }
 
-    public async Task<bool> LoadKeysAsync(CancellationToken cancellationToken)
+    public async Task<bool> LoadKeysAsync(CancellationToken deadline, CancellationToken aborted)
     {
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(deadline, aborted);
         try
         {
             // The manager stops waiting for its turn on cancellation, but not a download it has started.
-            await _signingKeys.GetBaseConfigurationAsync(cancellationToken).WaitAsync(cancellationToken);
+            await _signingKeys.GetBaseConfigurationAsync(ended.Token).WaitAsync(ended.Token);
             return true;
+        }
+        catch (Exception) when (aborted.IsCancellationRequested)
+        {
+            return false;
         }
         catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
         {
@@ -48,7 +53,7 @@ internal sealed partial class IdTokenVerifier
         }
     }
 
-    public async Task<PlayerId?> VerifyAsync(string idToken)
+    public async Task<VerifiedPlayer?> VerifyAsync(string idToken)
     {
         var result = await _handler.ValidateTokenAsync(idToken, _validation);
         if (!result.IsValid)
@@ -58,7 +63,8 @@ internal sealed partial class IdTokenVerifier
             return null;
         }
 
-        return ToPlayerId(((JsonWebToken)result.SecurityToken).Subject);
+        var firebaseUid = ((JsonWebToken)result.SecurityToken).Subject;
+        return new VerifiedPlayer(ToPlayerId(firebaseUid), firebaseUid);
     }
 
     [LoggerMessage(LogLevel.Error, "The keys that sign ID tokens are not available")]
