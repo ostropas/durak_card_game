@@ -24,13 +24,7 @@ namespace Durak.Client.Gameplay.Result
             gameObject.SetActive(true);
         }
 
-        public void ShowReward(string reward)
-        {
-            if (_reward)
-            {
-                _reward.text = reward;
-            }
-        }
+        public void ShowReward(string reward) => _reward.text = reward;
 
         public void Hide() => gameObject.SetActive(false);
     }
