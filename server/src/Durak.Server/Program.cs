@@ -28,6 +28,7 @@ builder.Services.AddSingleton<PlayerConnections>();
 builder.Services.AddSingleton<IPlayerMessenger>(services => services.GetRequiredService<PlayerConnections>());
 builder.Services.Configure<MatchOptions>(builder.Configuration.GetSection("Matches"));
 builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<MatchOptions>>().Value);
+builder.Services.AddSingleton<IMatchLog, MatchLog>();
 builder.Services.AddSingleton<IMatchResults, MatchResults>();
 builder.Services.AddSingleton<MatchRegistry>();
 builder.Services.AddSingleton<Matchmaker>();

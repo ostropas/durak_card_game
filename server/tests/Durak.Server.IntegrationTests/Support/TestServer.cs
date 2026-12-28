@@ -55,6 +55,8 @@ internal sealed class TestServer : IDisposable
 
     public MatchStore Matches => _factory.Services.GetRequiredService<MatchStore>();
 
+    public IMatchLog Log => _factory.Services.GetRequiredService<IMatchLog>();
+
     public IPlayerMessenger Messenger => _factory.Services.GetRequiredService<IPlayerMessenger>();
 
     public bool HasOpenRequests => _requests.Count > 0;

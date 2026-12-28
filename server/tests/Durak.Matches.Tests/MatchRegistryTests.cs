@@ -12,6 +12,7 @@ public sealed class MatchRegistryTests
     private const int Seed = 1;
 
     private readonly Inboxes _inboxes = new();
+    private readonly StubMatchLogs _logs = new();
     private readonly StubMatchResults _results = new();
     private readonly FakeTimeProvider _time = new();
     private readonly MatchRegistry _matches;
@@ -19,7 +20,7 @@ public sealed class MatchRegistryTests
     public MatchRegistryTests()
     {
         var options = new MatchOptions { MinBotThinkTime = TimeSpan.Zero, MaxBotThinkTime = TimeSpan.Zero };
-        _matches = new MatchRegistry(_inboxes, _results, _time, options, NullLogger<MatchRegistry>.Instance);
+        _matches = new MatchRegistry(_inboxes, _logs, _results, _time, options, NullLogger<MatchRegistry>.Instance);
     }
 
     [Fact]
@@ -144,18 +145,60 @@ public sealed class MatchRegistryTests
     }
 
     [Fact]
-    public async Task EndedMatch_IsRecordedWithTheSeedItWasDealtFrom()
+    public async Task Match_IsLoggedWithTheSeedItWasDealtFrom()
     {
         _matches.Start(Join(Alice), Join(Bob));
         var (match, dealt) = await ReceiveMatchAsync(Alice, Bob);
 
+        var header = _logs.Of(match.MatchId).Header;
+        Assert.Equal([Alice, Bob], header.Seats);
+        var again = DurakGame.Create([Alice, Bob], new SeededRandomSource(header.Seed)).GetViewFor(Alice);
+        Assert.Equal(dealt.View.Hand.Select(card => ((int)card.Rank, (int)card.Suit)), again.Hand.Select(card => ((int)card.Rank, (int)card.Suit)));
+    }
+
+    [Fact]
+    public async Task EndedMatch_IsRecorded()
+    {
+        _matches.Start(Join(Alice), Join(Bob));
+        var (match, _) = await ReceiveMatchAsync(Alice, Bob);
+
         _matches.Concede(Alice, match.MatchId);
 
-        var (result, seed) = await _results.NextAsync();
+        var result = await _results.NextAsync();
         Assert.Equal(match.MatchId, result.MatchId);
         Assert.Equal([new SeatResult(Alice, SeatOutcome.Lost), new SeatResult(Bob, SeatOutcome.Won)], result.Seats);
-        var again = DurakGame.Create([Alice, Bob], new SeededRandomSource(seed)).GetViewFor(Alice);
-        Assert.Equal(dealt.View.Hand.Select(card => ((int)card.Rank, (int)card.Suit)), again.Hand.Select(card => ((int)card.Rank, (int)card.Suit)));
+    }
+
+    [Fact]
+    public async Task MatchThatCannotBeLogged_SendsItsPlayersAwayWithoutAResult()
+    {
+        _matches.Start(Join(Alice), Join(Bob));
+        var (match, _) = await ReceiveMatchAsync(Alice, Bob);
+        _logs.Of(match.MatchId).BeforeWrite = _ => throw new IOException();
+
+        _matches.Concede(Alice, match.MatchId);
+
+        Assert.Equal([Alice, Bob], [await _inboxes.NextDisconnectedAsync(), await _inboxes.NextDisconnectedAsync()]);
+        Assert.Null(_matches.FindMatch(Alice));
+        Assert.Null(_matches.FindMatch(Bob));
+        Assert.True(_results.IsEmpty);
+    }
+
+    [Fact]
+    public async Task PlayerAlreadyInANewMatch_IsNotSentAwayWithTheFailedOne()
+    {
+        _matches.Start(Join(Alice), Join(Bob));
+        var (failing, _) = await ReceiveMatchAsync(Alice, Bob);
+        var write = new TaskCompletionSource();
+        _logs.Of(failing.MatchId).BeforeWrite = _ => write.Task;
+        _matches.Concede(Bob, failing.MatchId);
+
+        _matches.Start(Join(Alice));
+        write.SetException(new IOException());
+
+        Assert.Equal(Bob, await _inboxes.NextDisconnectedAsync());
+        var (next, _) = await ReceiveMatchAsync(Alice);
+        Assert.Equal(next.MatchId, _matches.FindMatch(Alice));
     }
 
     [Fact]

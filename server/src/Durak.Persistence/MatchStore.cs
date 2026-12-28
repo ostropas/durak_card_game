@@ -9,17 +9,17 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
     private const long Prize = 50;
     private const int BotRating = 1000;
 
-    public async Task<IReadOnlyList<MatchReward>> RecordAsync(MatchResult result, byte[] seed)
+    public async Task<IReadOnlyList<MatchReward>> RecordAsync(MatchResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        ArgumentNullException.ThrowIfNull(seed);
 
         await using var database = await databases.CreateDbContextAsync();
         await using var transaction = await database.Database.BeginTransactionAsync();
         var players = await LockPlayersAsync(database, result);
-        if (!await database.Matches.AnyAsync(match => match.Id == result.MatchId))
+        var match = await database.Matches.Include(row => row.Participants).SingleAsync(row => row.Id == result.MatchId);
+        if (match.EndedAt is null)
         {
-            Apply(database, result, seed, players);
+            Apply(database, match, result, players);
             await database.SaveChangesAsync();
         }
 
@@ -32,7 +32,8 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
         Guid[] ids = [.. result.Seats.Select(seat => seat.Player).OfType<PlayerId>().Select(player => player.Value)];
 
         // A statement of its own: one that waits for a lock still reads the joined rows as they were before the wait.
-        await database.Database.ExecuteSqlAsync($"SELECT 1 FROM players WHERE id = ANY ({ids}) ORDER BY id FOR UPDATE");
+        // Not FOR UPDATE: the foreign key check of the players' next match would wait for it, or deadlock with it.
+        await database.Database.ExecuteSqlAsync($"SELECT 1 FROM players WHERE id = ANY ({ids}) ORDER BY id FOR NO KEY UPDATE");
         return await database.Players
             .Include(player => player.Wallet)
             .Include(player => player.Stats)
@@ -40,17 +41,17 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
             .ToDictionaryAsync(player => player.Id);
     }
 
-    private static void Apply(DurakDbContext database, MatchResult result, byte[] seed, Dictionary<Guid, Player> players)
+    private static void Apply(DurakDbContext database, Match match, MatchResult result, Dictionary<Guid, Player> players)
     {
-        var match = new Match { Id = result.MatchId, Seed = seed, StartedAt = result.StartedAt, EndedAt = result.EndedAt };
-        database.Matches.Add(match);
-
+        match.EndedAt = result.EndedAt;
         int[] ratings = [.. result.Seats.Select(seat => seat.Player is { } player ? players[player.Value].Stats.Rating : BotRating)];
         for (var seat = 0; seat < result.Seats.Count; seat++)
         {
             var (id, outcome) = result.Seats[seat];
             var change = Elo.Change(ratings[seat], ratings[1 - seat], ScoreOf(outcome));
-            match.Participants.Add(new MatchParticipant { Seat = seat, PlayerId = id?.Value, Outcome = outcome, RatingDelta = change });
+            var participant = match.Participants.Single(row => row.Seat == seat);
+            participant.Outcome = outcome;
+            participant.RatingDelta = change;
             if (id is not { } playerId)
             {
                 continue;
@@ -92,7 +93,7 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
             .Where(participant => participant.MatchId == matchId)
             .Join(database.Players, participant => participant.PlayerId, player => player.Id, (participant, player) => new MatchReward(
                 new PlayerId(player.Id),
-                participant.RatingDelta,
+                participant.RatingDelta!.Value,
                 database.RewardGrants
                     .Where(grant => grant.SourceType == GrantSource.Match && grant.SourceId == source && grant.PlayerId == player.Id)
                     .Sum(grant => grant.Coins),

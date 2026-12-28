@@ -4,6 +4,8 @@ namespace Durak.Domain;
 
 public sealed class DurakGame
 {
+    public const int RulesVersion = 1;
+
     private const int MinSeats = 2;
     private const int MaxSeats = 6;
     private const int HandSize = 6;
@@ -83,19 +85,22 @@ public sealed class DurakGame
 
     public IReadOnlyList<PlayerId> Seats => _seats;
 
-    public CommandResult Execute(PlayerId player, GameCommand command)
+    public RejectionReason? Check(PlayerId player, GameCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var seat = _seats.IndexOf(player);
-        var rejection = Validate(seat, command);
-        if (rejection is not null)
+        return Validate(_seats.IndexOf(player), command);
+    }
+
+    public CommandResult Execute(PlayerId player, GameCommand command)
+    {
+        if (Check(player, command) is { } rejection)
         {
-            return CommandResult.Rejected(rejection.Value);
+            return CommandResult.Rejected(rejection);
         }
 
         var events = new List<GameEvent>();
-        Apply(seat, command, events);
+        Apply(_seats.IndexOf(player), command, events);
         if (_phase != GamePhase.Finished)
         {
             FinishTrickIfSettled(events);

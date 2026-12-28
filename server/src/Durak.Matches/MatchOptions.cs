@@ -13,4 +13,6 @@ public sealed class MatchOptions
     public TimeSpan BotDelay { get; init; } = TimeSpan.FromSeconds(10);
 
     public TimeSpan SeatingTime { get; init; } = TimeSpan.FromSeconds(10);
+
+    public TimeSpan LogTimeout { get; init; } = TimeSpan.FromSeconds(5);
 }
