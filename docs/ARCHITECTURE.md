@@ -1087,7 +1087,7 @@ GKE comes back when the server needs several processes (§14).
 | Cloud Run service | `Durak.Server`: REST, `/ws` and every running match | At most 1 instance (service level), minimum 0, 1 vCPU, request timeout 3600 s, request-based billing. Billed only while a request or a WebSocket is open |
 | Artifact Registry | Container images | Negligible |
 | Cloud SQL for PostgreSQL | Players, matches, command logs, grants, the table catalog | `db-f1-micro` with the Enterprise edition set explicitly; about $10 a month and the one fixed cost. Reached through Cloud Run's Cloud SQL connection (a Unix socket). About 25 connections, so the pool is capped |
-| Secret Manager | The database password | The only secret |
+| Secret Manager | The database connection string, with the password in it | The only secret. The server gets it as `ConnectionStrings:Durak` |
 | Cloud Logging | Server logs and server events | The free allowance covers demo volumes |
 | Firebase | Auth, Crashlytics, Analytics, Remote Config | Free at demo volumes |
 
@@ -1095,9 +1095,9 @@ Added later, each with the feature that needs it: Cloud Storage (match replays),
 
 **Keyless identity.** The service runs under its own service account. The Cloud SQL connection uses it, and so does the Firebase Admin SDK once a feature needs it (Application Default Credentials). GitHub Actions authenticates with Workload Identity Federation. There are no JSON keys anywhere, CI included.
 
-**Setup.** `infra/setup-gcp.sh` creates the project's resources, holds the settings of the Cloud Run service and can be run again safely. A deploy from GitHub Actions changes the image only. Everything is in `europe-west1`: close to the players and in Cloud Run's cheaper price tier. The database is added to the script with the feature that needs it. Terraform replaces the script when a second environment appears.
+**Setup.** `infra/setup-gcp.sh` creates the project's resources, holds the settings of the Cloud Run service and can be run again safely. A deploy from GitHub Actions changes the image only. Everything is in `europe-west1`: close to the players and in Cloud Run's cheaper price tier. The script makes up the database password on its first run and stores it nowhere but in Secret Manager. Terraform replaces the script when a second environment appears.
 
-The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert is set on the first day; it notifies and does not cap spending. The database can be stopped for a period in which the demo does not have to be reachable: a stopped instance is billed for its storage only, and the game does not work without it.
+The $300 GCP sign-up credit, valid for 90 days, covers the start. A budget alert is set on the first day; it notifies and does not cap spending. The database stays on between demos: a stopped instance is still billed for its storage and its idle IP address, which together cost nearly as much as a running one. Only deleting it saves money.
 
 **Local development:** `docker compose up` (PostgreSQL, from M4 on) → `dotnet run --project server/src/Durak.Server` → an Android device over USB + `adb reverse tcp:5211 tcp:5211` → the client connects to `ws://localhost:5211/ws`. Both addresses are in the `ServerConfig` asset; the choice is not, so it cannot be committed wrong: development builds use the local address, release builds the cloud service, and the Editor whichever is picked in `Durak/Server` (local by default, stored in `EditorPrefs`). Sign-in uses the same Firebase project as the cloud build.
 
