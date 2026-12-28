@@ -66,7 +66,7 @@ namespace Durak.Client.Infrastructure.Network.Recording
         }
 
         private static bool IsShownAtTheTable(MessageType type) =>
-            type is MessageType.MatchFound or MessageType.MatchSnapshot or MessageType.MatchUpdate or MessageType.SeatStatusChanged;
+            type is MessageType.MatchFound or MessageType.MatchSnapshot or MessageType.MatchUpdate or MessageType.SeatStatusChanged or MessageType.MatchEnded;
     }
 }
 #endif

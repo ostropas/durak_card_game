@@ -19,6 +19,7 @@ namespace Durak.Client.Gameplay.Match
         private readonly ReactiveProperty<SeatStatus> _opponentStatus = new();
         private readonly ReactiveProperty<bool> _isMatchFound = new();
         private readonly ReactiveProperty<NextMatchStage> _nextMatchSearch = new(NextMatchStage.NotSearching);
+        private readonly ReactiveProperty<MatchEnded> _reward = new();
         private readonly SerialDisposable _takingTheSeat = new();
         private readonly Subject<Unit> _playRejected = new();
         private readonly IRealtimeClient _client;
@@ -51,6 +52,7 @@ namespace Durak.Client.Gameplay.Match
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => _opponentStatus;
         public ReadOnlyReactiveProperty<bool> IsMatchFound => _isMatchFound;
         public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => _nextMatchSearch;
+        public ReadOnlyReactiveProperty<MatchEnded> Reward => _reward;
         public Observable<Unit> PlayRejected => _playRejected;
 
         public void Initialize()
@@ -74,6 +76,7 @@ namespace Durak.Client.Gameplay.Match
             _isMatchFound.Dispose();
             _takingTheSeat.Dispose();
             _nextMatchSearch.Dispose();
+            _reward.Dispose();
             _playRejected.Dispose();
         }
 
@@ -83,6 +86,7 @@ namespace Durak.Client.Gameplay.Match
             _isMatchFound.Value = false;
             _nextMatchSearch.Value = NextMatchStage.Looking;
             _state.Value = null;
+            _reward.Value = null;
             AskForMatch();
         }
 
@@ -163,6 +167,14 @@ namespace Durak.Client.Gameplay.Match
                     }
 
                     Show(update.StateVersion, update.Events, update.View, update.AvailableActions, update.Clocks);
+                    break;
+                case MessageType.MatchEnded:
+                    var ended = ProtocolSerializer.Deserialize<MatchEnded>(envelope.Payload);
+                    if (ended.MatchId == _match?.MatchId)
+                    {
+                        _reward.Value = ended;
+                    }
+
                     break;
                 case MessageType.SeatStatusChanged:
                     _opponentStatus.Value = ProtocolSerializer.Deserialize<SeatStatusChanged>(envelope.Payload).Status;

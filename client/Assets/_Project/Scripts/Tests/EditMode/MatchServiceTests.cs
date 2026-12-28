@@ -463,6 +463,37 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(State.View.Hand, Is.EqualTo(new[] { TenOfClubs }));
         }
 
+        [Test]
+        public void Reward_IsTheOneOfTheMatchOnTheScreen()
+        {
+            Found(Match);
+            Finish(8);
+            Assert.That(_service.Reward.CurrentValue, Is.Null);
+
+            var ended = new MatchEnded(Match, 16, 50);
+            _client.Receive(MessageType.MatchEnded, ended);
+            Assert.That(_service.Reward.CurrentValue, Is.EqualTo(ended));
+
+            _service.PlayAgain();
+            Assert.That(_service.Reward.CurrentValue, Is.Null);
+        }
+
+        [Test]
+        public void RewardOfTheMatchBefore_IsIgnored([Values] bool nextMatchFound)
+        {
+            Found(Match);
+            Finish(8);
+            _service.PlayAgain();
+            if (nextMatchFound)
+            {
+                Found(OtherMatch);
+            }
+
+            _client.Receive(MessageType.MatchEnded, new MatchEnded(Match, 16, 50));
+
+            Assert.That(_service.Reward.CurrentValue, Is.Null);
+        }
+
         [TestCase(ConnectionStatus.SignInFailed)]
         [TestCase(ConnectionStatus.UpdateRequired)]
         [TestCase(ConnectionStatus.SignedInElsewhere)]

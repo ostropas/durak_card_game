@@ -75,8 +75,12 @@ namespace Durak.Client.Tests.EditMode
             _live.Receive(MessageType.MatchFound, Found(Match));
             _live.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Rejected, RejectionReason.NotYourTurn), requestId: 1);
             _live.Receive(MessageType.SeatStatusChanged, new SeatStatusChanged(0, SeatStatus.Disconnected));
+            _live.Receive(MessageType.MatchEnded, new MatchEnded(Match, 16, 50));
+            _live.Receive(MessageType.ProfileChanged, new ProfileChanged("Guest", 1050, 1016, 1));
 
-            Assert.That(Recorded().Single().Select(message => message.Envelope.Type), Is.EqualTo(new[] { MessageType.MatchFound, MessageType.SeatStatusChanged }));
+            Assert.That(
+                Recorded().Single().Select(message => message.Envelope.Type),
+                Is.EqualTo(new[] { MessageType.MatchFound, MessageType.SeatStatusChanged, MessageType.MatchEnded }));
         }
 
         [Test]

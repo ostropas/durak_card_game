@@ -85,7 +85,6 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>()[0], Is.InstanceOf<FirebaseStep>(), "crash reporting has to cover every later step");
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<AddressablesInitializationStep>());
             Assert.That(container.Resolve<ILoadingScreen>(), Is.InstanceOf<LoadingScreen>());
-            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<GuestProfileStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.SameAs(container.Resolve<IConnectionStatusModel>()));
@@ -97,6 +96,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<ISettingsService>(), Is.SameAs(container.Resolve<ISettingsModel>()));
             var initializables = container.Resolve<IReadOnlyList<IInitializable>>();
             Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
+            Assert.That(initializables, Has.Exactly(1).InstanceOf<ProfileSync>());
             Assert.That(container.Resolve<InterruptedMatch>(), Is.SameAs(initializables.OfType<InterruptedMatch>().Single()));
             Assert.That(initializables, Has.None.InstanceOf<MatchRecorder>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<AudioService>());

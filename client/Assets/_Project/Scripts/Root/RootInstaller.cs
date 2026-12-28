@@ -60,7 +60,8 @@ namespace Durak.Client.Root
 
             builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();
             builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
-            builder.Register<GuestProfileStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.Register<PlayerPrefsProfileStore>(Lifetime.Singleton).As<IProfileStore>();
+            builder.RegisterEntryPoint<ProfileSync>();
 
             builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();

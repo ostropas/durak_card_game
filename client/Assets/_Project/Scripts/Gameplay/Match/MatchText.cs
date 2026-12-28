@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using Durak.Client.UI.Widgets;
 using Durak.Contracts;
 
 namespace Durak.Client.Gameplay.Match
@@ -28,6 +30,19 @@ namespace Durak.Client.Gameplay.Match
             }
 
             return state.IsDefending ? Defending(state, actions) : Attacking(state, actions);
+        }
+
+        public static string Reward(MatchEnded ended)
+        {
+            var coins = ended.Prize == 0 ? "" : $"+{AmountFormat.Grouped(ended.Prize)} coins";
+            var rating = ended.RatingDelta == 0 ? "" : ended.RatingDelta.ToString("+0;-0", CultureInfo.InvariantCulture) + " rating";
+            return (coins, rating) switch
+            {
+                ("", "") => "Rating unchanged",
+                ("", _) => rating,
+                (_, "") => coins,
+                _ => $"{coins}    {rating}"
+            };
         }
 
         private static string Defending(MatchState state, IReadOnlyList<MatchAction> actions)
