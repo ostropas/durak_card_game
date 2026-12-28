@@ -7,4 +7,10 @@ public interface IMatchLog
     Task OpenAsync(MatchHeader header, CancellationToken cancellationToken);
 
     Task AppendAsync(Guid matchId, int sequence, int seat, GameCommand command, CancellationToken cancellationToken);
+
+    Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken);
+
+    Task<bool> TryTakeOverAsync(Guid matchId, int sequence, CancellationToken cancellationToken);
+
+    Task<bool> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken);
 }

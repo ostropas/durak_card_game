@@ -90,7 +90,7 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
     {
         var source = matchId.ToString();
         return await database.MatchParticipants
-            .Where(participant => participant.MatchId == matchId)
+            .Where(participant => participant.MatchId == matchId && participant.RatingDelta != null)
             .Join(database.Players, participant => participant.PlayerId, player => player.Id, (participant, player) => new MatchReward(
                 new PlayerId(player.Id),
                 participant.RatingDelta!.Value,

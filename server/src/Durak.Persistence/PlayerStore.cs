@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using Durak.Domain;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Durak.Persistence;
 
@@ -21,15 +20,10 @@ public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, Tim
         {
             return await CreateAsync(player, firebaseUid, cancellationToken);
         }
-        catch (DbUpdateException exception) when (IsAlreadyCreated(exception))
+        catch (DbUpdateException exception) when (exception.IsDuplicate())
         {
             return await FindProfileAsync(player, cancellationToken) ?? throw new InvalidOperationException($"Player {player.Value} cannot be created.", exception);
         }
-    }
-
-    private static bool IsAlreadyCreated(DbUpdateException exception)
-    {
-        return exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
     }
 
     public async Task<PlayerProfile?> FindProfileAsync(PlayerId player, CancellationToken cancellationToken)

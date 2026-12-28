@@ -26,11 +26,10 @@ The durable form of a running match is its header and an append-only log of acce
 - Before a rebuilt match sends its first snapshot, the process appends a row of its own, a takeover, which changes nothing in the game. The row takes the next sequence number, so a process that still holds an older copy of the match fails its next append, drops the copy and tells its players to reconnect. The process that rebuilt a match last is the one that owns it.
 - A rebuilt match starts with fresh turn time and a fresh reconnect window for every absent player. Deadlines are not stored: the players were cut off by the server, and a deadline on the wall clock would make them pay for it.
 - Nothing wakes a match up. If its process stops while none of its players is connected, the match stands still until one of them returns.
-- A match whose rules version differs from the running engine's is not replayed. It is voided.
+- A match whose rules version differs from the running engine's is not replayed. It is voided. So is a match whose log the engine rejects, and one with a player who has moved on to another match, running or finished.
 - If the append fails or takes too long, the command is not applied, the process drops its copy of the match and closes the connections of its players. They reconnect, and the match is rebuilt from the log.
 - Rejected commands are not logged.
-
-Until matches are rebuilt from the log, a match that loses its process is voided: no rating change, stakes returned.
+- A void match changes no rating and returns the stakes. Voiding takes the log over as well, so a process that still holds the match drops it.
 
 ## Alternatives
 
@@ -75,3 +74,10 @@ Harder:
 - A failed append drops the match instead of answering its sender with an error. A write that timed out may have reached the database all the same, so the process no longer knows whether the command is in the log; the log does. The price is that a short database failure shows as a reconnect.
 - A row names the seat instead of the player: a bot has no player id that outlives its process.
 - The header is written at the deal. A match that loses its process before that has nothing to keep, and its players look for a new one.
+
+2026-12-28, when recovery was built:
+
+- A match is rebuilt while its player signs in, before `Welcome`, which names the match. A process that cannot read the log refuses the sign-in, and the client tries again: a player let in without their match could start another one.
+- A takeover is a row without a seat and a command.
+- Two more reasons to void a match: its log does not replay, which would otherwise keep its players from ever signing in, and a player who has moved on to another match. Without the second one, a player could be pulled back into a match older than the one they have just finished.
+- The migration that introduces recovery voids the unfinished matches older than an hour. A younger one may still be running in the previous revision.

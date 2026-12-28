@@ -37,7 +37,6 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
         {
             command.HasKey(row => new { row.MatchId, row.Seq });
             command.HasOne<Match>().WithMany().HasForeignKey(row => row.MatchId);
-            command.Property(row => row.Command).HasConversion(value => CommandText.Write(value), text => CommandText.Read(text));
         });
         modelBuilder.Entity<RewardGrant>(grant =>
         {

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Durak.Persistence;
 
-public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases) : IMatchLog
+public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimeProvider time) : IMatchLog
 {
     public async Task OpenAsync(MatchHeader header, CancellationToken cancellationToken)
     {
@@ -25,7 +25,73 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases) : IMat
     public async Task AppendAsync(Guid matchId, int sequence, int seat, GameCommand command, CancellationToken cancellationToken)
     {
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
-        database.MatchCommands.Add(new LoggedCommand { MatchId = matchId, Seq = sequence, Seat = seat, Command = command });
+        database.MatchCommands.Add(new LoggedCommand { MatchId = matchId, Seq = sequence, Seat = seat, Command = CommandText.Write(command) });
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellationToken);
+        var match = await database.Matches
+            .AsNoTracking()
+            .Include(row => row.Participants.OrderBy(participant => participant.Seat))
+            .Where(row => row.EndedAt == null && row.Participants.Any(participant => participant.PlayerId == player.Value))
+            .OrderByDescending(row => row.StartedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (match is null)
+        {
+            return null;
+        }
+
+        var log = await database.MatchCommands.AsNoTracking().Where(row => row.MatchId == match.Id).OrderBy(row => row.Seq).ToListAsync(cancellationToken);
+        Guid?[] players = [.. match.Participants.Select(participant => participant.PlayerId)];
+        Guid[] humans = [.. players.OfType<Guid>()];
+        var isSuperseded = await database.Matches.AnyAsync(
+            row => row.StartedAt > match.StartedAt && row.Participants.Any(participant => participant.PlayerId != null && humans.Contains(participant.PlayerId.Value)),
+            cancellationToken);
+        return new StoredMatch(
+            new MatchHeader(match.Id, match.Seed, match.StartedAt, [.. players.Select(id => id is { } human ? new PlayerId(human) : (PlayerId?)null)]),
+            match.RulesVersion,
+            log.Count,
+            [.. from row in log where row.Seat != null select new StoredMove(row.Seat!.Value, CommandText.TryRead(row.Command!))],
+            isSuperseded);
+    }
+
+    public async Task<bool> TryTakeOverAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellationToken);
+        return await TryTakeOverAsync(database, matchId, sequence, cancellationToken);
+    }
+
+    public async Task<bool> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+
+        // The takeover stops a process that may still play the match.
+        if (!await TryTakeOverAsync(database, matchId, sequence, cancellationToken))
+        {
+            return false;
+        }
+
+        var ended = await database.Matches
+            .Where(row => row.Id == matchId && row.EndedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.EndedAt, time.GetUtcNow()), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ended > 0;
+    }
+
+    private static async Task<bool> TryTakeOverAsync(DurakDbContext database, Guid matchId, int sequence, CancellationToken cancellationToken)
+    {
+        database.MatchCommands.Add(new LoggedCommand { MatchId = matchId, Seq = sequence, Seat = null, Command = null });
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.IsDuplicate())
+        {
+            return false;
+        }
     }
 }

@@ -7,7 +7,7 @@ using static Durak.Matches.Tests.Support.HostedDuel;
 
 namespace Durak.Matches.Tests;
 
-public sealed class MatchRegistryTests
+public sealed class MatchRegistryTests : IDisposable
 {
     private const int Seed = 1;
 
@@ -21,6 +21,11 @@ public sealed class MatchRegistryTests
     {
         var options = new MatchOptions { MinBotThinkTime = TimeSpan.Zero, MaxBotThinkTime = TimeSpan.Zero };
         _matches = new MatchRegistry(_inboxes, _logs, _results, _time, options, NullLogger<MatchRegistry>.Instance);
+    }
+
+    public void Dispose()
+    {
+        _matches.Dispose();
     }
 
     [Fact]
