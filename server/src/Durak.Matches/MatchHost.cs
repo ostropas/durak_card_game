@@ -91,23 +91,28 @@ public sealed class MatchHost
         _mailbox.Writer.TryWrite(new Post.Concede(player));
     }
 
-    public async Task<MatchResult> RunAsync()
+    public Task<MatchResult> RunAsync()
+    {
+        return RunAsync(OpenTable);
+    }
+
+    public Task<MatchResult> ResumeAsync(int stateVersion)
+    {
+        return RunAsync(() => ReopenTable(stateVersion));
+    }
+
+    private async Task<MatchResult> RunAsync(Action begin)
     {
         try
         {
-            foreach (var seat in _humans)
-            {
-                Welcome(seat.Player);
-            }
-
-            _seatingTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.SeatingExpired()), null, _options.SeatingTime, Timeout.InfiniteTimeSpan);
+            begin();
 
             await foreach (var post in _mailbox.Reader.ReadAllAsync())
             {
                 await HandleAsync(post);
             }
 
-            return Result();
+            return MatchResult.Of(Id, _game, HumansBySeat(), _time.GetUtcNow());
         }
         finally
         {
@@ -124,25 +129,30 @@ public sealed class MatchHost
         }
     }
 
-    private MatchResult Result()
+    private void OpenTable()
     {
-        var loser = _game.GetViewFor(_seats[0].Player).Loser;
-        return new MatchResult(Id, _time.GetUtcNow(), [.. _seats.Select(seat => new SeatResult(HumanAt(seat), OutcomeOf(seat.Player, loser)))]);
-    }
-
-    private static PlayerId? HumanAt(Seat seat)
-    {
-        return seat.IsBot ? null : seat.Player;
-    }
-
-    private static SeatOutcome OutcomeOf(PlayerId player, PlayerId? loser)
-    {
-        if (loser is null)
+        foreach (var seat in _humans)
         {
-            return SeatOutcome.Drawn;
+            Welcome(seat.Player);
         }
 
-        return player == loser ? SeatOutcome.Lost : SeatOutcome.Won;
+        _seatingTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.SeatingExpired()), null, _options.SeatingTime, Timeout.InfiniteTimeSpan);
+    }
+
+    private void ReopenTable(int stateVersion)
+    {
+        StateVersion = stateVersion;
+        _isDealt = true;
+        StartTurn();
+        foreach (var seat in _humans)
+        {
+            HoldSeat(seat);
+        }
+    }
+
+    private PlayerId?[] HumansBySeat()
+    {
+        return [.. _seats.Select(seat => seat.IsBot ? (PlayerId?)null : seat.Player)];
     }
 
     private void Close()
@@ -164,7 +174,7 @@ public sealed class MatchHost
                 break;
 
             case Post.Disconnect(var participant):
-                HoldSeat(participant);
+                HoldSeat(FindSeat(participant));
                 break;
 
             case Post.Leave(var participant):
@@ -237,7 +247,7 @@ public sealed class MatchHost
             return;
         }
 
-        var header = new MatchHeader(Id, _seed, _time.GetUtcNow(), [.. _seats.Select(HumanAt)]);
+        var header = new MatchHeader(Id, _seed, _time.GetUtcNow(), HumansBySeat());
         await WriteAsync(limit => _log.OpenAsync(header, limit));
         _isDealt = true;
         _seatingTimer?.Dispose();
@@ -265,9 +275,9 @@ public sealed class MatchHost
         }
     }
 
-    private void HoldSeat(Participant participant)
+    private void HoldSeat(Seat? seat)
     {
-        if (FindSeat(participant) is not { Status: SeatStatus.Connected } seat)
+        if (seat is not { Status: SeatStatus.Connected, Participant: { } participant })
         {
             return;
         }

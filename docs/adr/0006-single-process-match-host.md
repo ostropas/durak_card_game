@@ -54,7 +54,7 @@ Easier:
 
 Harder:
 
-- One process is both the ceiling and the single point of failure. When it stops, every match stops with it and comes back from its command log as its players reconnect (ADR 0005). Until that log is in a database, those matches are voided.
+- One process is both the ceiling and the single point of failure. When it stops, every match stops with it and comes back from its command log as its players reconnect (ADR 0005).
 - A deploy replaces the process, so every deploy interrupts running matches for the length of a reconnect.
 - Nothing but review and tests keeps the loop from blocking. A database write is awaited, and a search runs elsewhere and posts its result.
 - Scaling out is a later piece of work, not a setting. The two calls above become calls routed between processes, which is what Orleans provides. That step gets its own ADR and a load test that shows the need.

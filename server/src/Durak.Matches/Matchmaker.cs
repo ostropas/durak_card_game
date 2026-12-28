@@ -18,7 +18,7 @@ public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOp
 
             var waiting = _waiting;
             StopWaiting();
-            if (waiting is null || waiting.Participant.Player == player)
+            if (waiting is null || waiting.Participant.Player == player || matches.TryRejoin(waiting.Participant))
             {
                 Wait(new Participant(player, connection));
                 return;
@@ -53,7 +53,10 @@ public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOp
             if (_waiting == search)
             {
                 StopWaiting();
-                matches.Start(search.Participant);
+                if (!matches.TryRejoin(search.Participant))
+                {
+                    matches.Start(search.Participant);
+                }
             }
         }
     }

@@ -17,16 +17,16 @@ internal static class CommandText
         };
     }
 
-    public static GameCommand Read(string text)
+    public static GameCommand? TryRead(string text)
     {
         return text.Split(' ') switch
         {
-            ["Attack", var card] => new GameCommand.Attack(ReadCard(card)),
-            ["Defend", var attackCard, var card] => new GameCommand.Defend(ReadCard(attackCard), ReadCard(card)),
+            ["Attack", var first] when TryReadCard(first) is { } card => new GameCommand.Attack(card),
+            ["Defend", var first, var second] when TryReadCard(first) is { } attackCard && TryReadCard(second) is { } card => new GameCommand.Defend(attackCard, card),
             ["Take"] => new GameCommand.Take(),
             ["Done"] => new GameCommand.Done(),
             ["Concede"] => new GameCommand.Concede(),
-            _ => throw new FormatException($"'{text}' is not a command."),
+            _ => null,
         };
     }
 
@@ -35,9 +35,10 @@ internal static class CommandText
         return $"{card.Rank}-{card.Suit}";
     }
 
-    private static Card ReadCard(string text)
+    private static Card? TryReadCard(string text)
     {
-        var parts = text.Split('-');
-        return new Card(Enum.Parse<Rank>(parts[0]), Enum.Parse<Suit>(parts[1]));
+        return text.Split('-') is [var rankText, var suitText] && Enum.TryParse<Rank>(rankText, out var rank) && Enum.TryParse<Suit>(suitText, out var suit)
+            ? new Card(rank, suit)
+            : null;
     }
 }

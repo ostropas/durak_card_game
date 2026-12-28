@@ -5,11 +5,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Durak.Matches;
 
-public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog log, IMatchResults results, TimeProvider time, MatchOptions options, ILogger<MatchRegistry> logger)
+public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog log, IMatchResults results, TimeProvider time, MatchOptions options, ILogger<MatchRegistry> logger) : IDisposable
 {
     private const int SeatsPerMatch = 2;
 
+    private static readonly object NoConnection = new();
+
     private readonly Lock _gate = new();
+    private readonly SemaphoreSlim _restoring = new(1);
     private readonly Dictionary<PlayerId, MatchHost> _matches = [];
 
     public Guid? FindMatch(PlayerId player)
@@ -35,7 +38,7 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         ArgumentNullException.ThrowIfNull(participants);
 
         PlayerId[] players = [.. participants.Select(participant => participant.Player)];
-        var match = Create(participants);
+        var match = Create(participants, players);
         Task[] previous;
         lock (_gate)
         {
@@ -46,7 +49,35 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
             }
         }
 
-        _ = RunAsync(match, players, Task.WhenAll(previous));
+        _ = RunAsync(match, players, async () =>
+        {
+            // A previous match may still be sending its last update.
+            await Task.WhenAll(previous);
+
+            LogStarted(match.Id, IdsOf(players));
+            return await match.RunAsync();
+        });
+    }
+
+    public async Task RestoreAsync(PlayerId player, CancellationToken cancellationToken)
+    {
+        while (FindMatch(player) is null && await log.FindUnfinishedAsync(player, cancellationToken) is { } stored)
+        {
+            // Both players of a match often return at the same moment, and only one copy of it may run.
+            // One lock for all players, so nothing under it waits longer than its own sign-in: a driver can take half a minute to notice a cancellation.
+            await _restoring.WaitAsync(cancellationToken);
+            try
+            {
+                if (FindMatch(player) is not null || await TryRestoreAsync(stored, cancellationToken))
+                {
+                    return;
+                }
+            }
+            finally
+            {
+                _restoring.Release();
+            }
+        }
     }
 
     public void Execute(PlayerId player, MatchCommand command)
@@ -92,6 +123,11 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
+    public void Dispose()
+    {
+        _restoring.Dispose();
+    }
+
     private MatchHost? Find(PlayerId player)
     {
         lock (_gate)
@@ -100,12 +136,82 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
-    private MatchHost Create(Participant[] participants)
+    private MatchHost Create(Participant[] participants, PlayerId[] players)
     {
         var seed = CreateSeed();
-        var bots = Enumerable.Range(participants.Length, SeatsPerMatch - participants.Length).Select(_ => new PlayerId(Guid.NewGuid()));
-        var game = DurakGame.Create([.. participants.Select(participant => participant.Player), .. bots], new SeededRandomSource(seed));
-        return new MatchHost(Guid.NewGuid(), game, seed, participants, messenger, log, time, options, botPace: new SeededRandomSource(CreateSeed()));
+        var bots = Enumerable.Range(players.Length, SeatsPerMatch - players.Length).Select(_ => new PlayerId(Guid.NewGuid()));
+        return Create(Guid.NewGuid(), DurakGame.Create([.. players, .. bots], new SeededRandomSource(seed)), seed, participants);
+    }
+
+    private MatchHost Create(Guid id, DurakGame game, byte[] seed, Participant[] participants)
+    {
+        return new MatchHost(id, game, seed, participants, messenger, log, time, options, botPace: new SeededRandomSource(CreateSeed()));
+    }
+
+    private async Task<bool> TryRestoreAsync(StoredMatch stored, CancellationToken cancellationToken)
+    {
+        var (id, _, _, seats) = stored.Header;
+        if (stored.Replay() is not { } game)
+        {
+            await VoidAsync(stored, $"its log of rules version {stored.RulesVersion} does not replay", cancellationToken);
+            return false;
+        }
+
+        if (game.GetViewFor(game.Seats[0]).Phase == GamePhase.Finished)
+        {
+            _ = results.RecordAsync(MatchResult.Of(id, game, seats, time.GetUtcNow()));
+            return true;
+        }
+
+        PlayerId[] players = [.. seats.OfType<PlayerId>()];
+        if (stored.IsSuperseded || players.Any(player => FindMatch(player) is not null))
+        {
+            await VoidAsync(stored, "one of its players has moved on to another match", cancellationToken);
+            return false;
+        }
+
+        var version = stored.StateVersion + 1;
+        return await WriteAsync(token => log.TryTakeOverAsync(id, version, token), cancellationToken) && TryResume(stored.Header, players, game, version);
+    }
+
+    private async Task VoidAsync(StoredMatch stored, string reason, CancellationToken cancellationToken)
+    {
+        if (await WriteAsync(token => log.TryVoidAsync(stored.Header.MatchId, stored.StateVersion + 1, token), cancellationToken))
+        {
+            LogVoided(stored.Header.MatchId, stored.StateVersion, reason);
+        }
+    }
+
+    private static async Task<bool> WriteAsync(Func<CancellationToken, Task<bool>> write, CancellationToken cancellationToken)
+    {
+        // A token calls its listeners one by one, the latest first, and a driver can block in its own. Linked before the wait starts, the driver hears of the cancellation after it.
+        var driver = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var isWritten = await write(driver.Token).WaitAsync(cancellationToken);
+
+        // Not a using: when the wait ends first, disposing could keep the cancellation from the abandoned write.
+        driver.Dispose();
+        return isWritten;
+    }
+
+    private bool TryResume(MatchHeader header, PlayerId[] players, DurakGame game, int version)
+    {
+        var match = Create(header.MatchId, game, header.Seed, [.. players.Select(player => new Participant(player, NoConnection))]);
+        lock (_gate)
+        {
+            if (players.Any(player => _matches.GetValueOrDefault(player) is { IsOver: false }))
+            {
+                return false;
+            }
+
+            foreach (var player in players)
+            {
+                _matches[player] = match;
+            }
+        }
+
+        LogResumed(match.Id, IdsOf(players), version);
+        _ = RunAsync(match, players, () => match.ResumeAsync(version));
+        return true;
     }
 
     private static byte[] CreateSeed()
@@ -113,22 +219,22 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         return RandomNumberGenerator.GetBytes(SeededRandomSource.SeedLength);
     }
 
-    private async Task RunAsync(MatchHost match, PlayerId[] players, Task previousEnded)
+    private static Guid[] IdsOf(PlayerId[] players)
     {
-        // A previous match may still be sending its last update.
-        await previousEnded;
+        return [.. players.Select(player => player.Value)];
+    }
 
-        Guid[] playerIds = [.. players.Select(player => player.Value)];
-        LogStarted(match.Id, playerIds);
+    private async Task RunAsync(MatchHost match, PlayerId[] players, Func<Task<MatchResult>> play)
+    {
         MatchResult? result = null;
         try
         {
-            result = await match.RunAsync();
-            LogFinished(match.Id, playerIds, match.StateVersion);
+            result = await play();
+            LogFinished(match.Id, IdsOf(players), match.StateVersion);
         }
         catch (Exception exception)
         {
-            LogFailed(exception, match.Id, playerIds, match.StateVersion);
+            LogFailed(exception, match.Id, IdsOf(players), match.StateVersion);
         }
 
         var released = Release(match, players);
@@ -160,6 +266,12 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
 
     [LoggerMessage(LogLevel.Information, "Match {MatchId} of players {PlayerIds} started")]
     private partial void LogStarted(Guid matchId, Guid[] playerIds);
+
+    [LoggerMessage(LogLevel.Information, "Match {MatchId} of players {PlayerIds} goes on from its log at version {StateVersion}")]
+    private partial void LogResumed(Guid matchId, Guid[] playerIds, int stateVersion);
+
+    [LoggerMessage(LogLevel.Warning, "Match {MatchId} is void at version {StateVersion}: {Reason}")]
+    private partial void LogVoided(Guid matchId, int stateVersion, string reason);
 
     [LoggerMessage(LogLevel.Information, "Match {MatchId} of players {PlayerIds} finished at version {StateVersion}")]
     private partial void LogFinished(Guid matchId, Guid[] playerIds, int stateVersion);

@@ -7,7 +7,7 @@ using static Durak.Matches.Tests.Support.HostedDuel;
 
 namespace Durak.Matches.Tests;
 
-public sealed class MatchmakerTests
+public sealed class MatchmakerTests : IDisposable
 {
     private static readonly TimeSpan BotDelay = TimeSpan.FromSeconds(10);
 
@@ -23,6 +23,11 @@ public sealed class MatchmakerTests
         var options = new MatchOptions { BotDelay = BotDelay };
         _matches = new MatchRegistry(_inboxes, new MemoryMatchLog(), new StubMatchResults(), _time, options, NullLogger<MatchRegistry>.Instance);
         _matchmaker = new Matchmaker(_matches, _time, options);
+    }
+
+    public void Dispose()
+    {
+        _matches.Dispose();
     }
 
     [Fact]

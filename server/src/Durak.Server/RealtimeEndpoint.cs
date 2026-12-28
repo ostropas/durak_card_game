@@ -84,7 +84,7 @@ internal sealed partial class RealtimeEndpoint(
             return null;
         }
 
-        if (await ReadProfileAsync(player.Id, async ended => await players.SignInAsync(player.Id, player.FirebaseUid, ended), limit.Token, aborted) is null)
+        if (await ReadProfileAsync(player.Id, ended => SignInAsync(player, ended), limit.Token, aborted) is null)
         {
             connection.Close(WebSocketCloseStatus.InternalServerError);
             return null;
@@ -93,6 +93,13 @@ internal sealed partial class RealtimeEndpoint(
         var welcome = ProtocolSerializer.Serialize(new Welcome(player.Id.Value, matches.FindMatch(player.Id)));
         connection.Send(new Envelope(MessageType.Welcome, envelope.RequestId, welcome));
         return player.Id;
+    }
+
+    private async Task<PlayerProfile?> SignInAsync(VerifiedPlayer player, CancellationToken cancellationToken)
+    {
+        var profile = await players.SignInAsync(player.Id, player.FirebaseUid, cancellationToken);
+        await matches.RestoreAsync(player.Id, cancellationToken);
+        return profile;
     }
 
     private async Task<PlayerProfile?> ReadProfileAsync(PlayerId player, Func<CancellationToken, Task<PlayerProfile?>> read, CancellationToken deadline, CancellationToken aborted)
@@ -189,7 +196,7 @@ internal sealed partial class RealtimeEndpoint(
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "The profile of player {PlayerId} is not available")]
+    [LoggerMessage(LogLevel.Error, "The profile or the match of player {PlayerId} is not available")]
     private partial void LogNoProfile(Exception exception, Guid playerId);
 
     [LoggerMessage(LogLevel.Information, "Player {PlayerId} connected")]

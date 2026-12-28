@@ -33,11 +33,10 @@ namespace Durak.Persistence.Migrations
                         .HasColumnName("seq");
 
                     b.Property<string>("Command")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("command");
 
-                    b.Property<int>("Seat")
+                    b.Property<int?>("Seat")
                         .HasColumnType("integer")
                         .HasColumnName("seat");
 

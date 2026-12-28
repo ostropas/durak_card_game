@@ -27,20 +27,22 @@ public sealed class MatchLogTests
         await client.SendAsync(QuickMatch);
         var (found, end) = await new RandomClient(client.ReceiveAsync, envelope => _ = client.SendAsync(envelope), Seed).PlayAsync();
 
+        await client.ReceiveAsync<MatchEnded>(MessageType.MatchEnded);
         await using var database = server.OpenDatabase();
-        var match = await database.Matches.Include(row => row.Participants).SingleAsync();
-        var log = await database.MatchCommands.OrderBy(row => row.Seq).ToListAsync();
+        await database.Matches.ExecuteUpdateAsync(set => set.SetProperty(row => row.EndedAt, (DateTimeOffset?)null));
 
-        Assert.Equal((found.MatchId, DurakGame.RulesVersion), (match.Id, match.RulesVersion));
-        Assert.Equal([(0, player), (1, null)], match.Participants.OrderBy(row => row.Seat).Select(row => (row.Seat, row.PlayerId)));
-        Assert.Equal(Enumerable.Range(1, log.Count), log.Select(row => row.Seq));
-        PlayerId[] seats = [new(player), new(Guid.NewGuid())];
-        var game = DurakGame.Create(seats, new SeededRandomSource(match.Seed));
-        Assert.All(log, row => Assert.True(game.Execute(seats[row.Seat], row.Command).IsAccepted));
-        var view = game.GetViewFor(seats[0]);
+        var stored = await server.Log.FindUnfinishedAsync(new PlayerId(player), CancellationToken.None);
+
+        Assert.NotNull(stored);
+        Assert.Equal((found.MatchId, DurakGame.RulesVersion), (stored.Header.MatchId, stored.RulesVersion));
+        Assert.Equal([new PlayerId(player), null], stored.Header.Seats);
+        Assert.Equal(Enumerable.Range(1, stored.StateVersion), await database.MatchCommands.OrderBy(row => row.Seq).Select(row => row.Seq).ToListAsync());
+        var game = stored.Replay();
+        Assert.NotNull(game);
+        var view = game.GetViewFor(game.Seats[0]);
         Assert.Equal(GamePhase.Finished, view.Phase);
         Assert.Equal(end.CardCounts, view.Seats.Select(seat => seat.CardCount));
-        Assert.Equal(end.Loser, view.Loser is { } loser ? Array.IndexOf(seats, loser) : null);
+        Assert.Equal(end.Loser, view.Loser is { } loser ? game.Seats.ToList().IndexOf(loser) : null);
     }
 
     [Fact]
@@ -65,8 +67,8 @@ public sealed class MatchLogTests
             await server.Log.AppendAsync(match, index + 1, index % 2, commands[index], CancellationToken.None);
         }
 
-        await using var database = server.OpenDatabase();
-        Assert.Equal(commands, (await database.MatchCommands.OrderBy(row => row.Seq).ToListAsync()).Select(row => row.Command));
+        var stored = await server.Log.FindUnfinishedAsync(new PlayerId(player), CancellationToken.None);
+        Assert.Equal(commands.Select((command, index) => new Matches.StoredMove(index % 2, command)), stored?.Moves);
     }
 
     [Fact]
@@ -81,8 +83,8 @@ public sealed class MatchLogTests
 
         await Assert.ThrowsAsync<DbUpdateException>(() => server.Log.AppendAsync(match, 1, 1, new GameCommand.Done(), CancellationToken.None));
 
-        await using var database = server.OpenDatabase();
-        Assert.Equal(new GameCommand.Take(), (await database.MatchCommands.SingleAsync()).Command);
+        var stored = await server.Log.FindUnfinishedAsync(new PlayerId(player), CancellationToken.None);
+        Assert.Equal([new Matches.StoredMove(0, new GameCommand.Take())], stored?.Moves);
     }
 
     [Fact]
