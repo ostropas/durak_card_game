@@ -39,7 +39,7 @@ namespace Durak.Client.Editor.UiArt
                     rim: buttonRim,
                     shadow: Hex.Parse("#3b2609"), shadowOffset: 8, slice: 44),
                 new ShapeStyle("button_secondary", 112, 112, 56f,
-                    Vertical((0f, "#1b3532"), (1f, "#0c1b1a")),
+                    Solid("#142826"),
                     rim: thinRim, slice: 55),
                 new ShapeStyle("button_round", 128, 128, 64f,
                     Vertical((0f, "#1b3532"), (1f, "#0c1b1a")),
