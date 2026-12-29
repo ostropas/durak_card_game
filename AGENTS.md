@@ -15,7 +15,7 @@
 - Build for the feature in the request. No service, option or failure path for a case no current feature reaches; list what you left out in the report
 - Before adding a type to `Infrastructure`, `UI` or `Editor`, name the MainMenu, Gameplay or server feature that needs it now
 - **After a feature, a refactor, a multi-file bug fix, a new or changed `LifetimeScope` registration, a change to `Durak.Contracts`, or any change to the match host, an endpoint or persistence code, run the `code-review` agent before reporting the work as done** (`## Tool Bindings`). Show its findings to the user; never apply them unasked
-- Server: run `dotnet test` for the projects you touched. Client: no Unity builds or Editor test runs unless asked
+- Server: run `dotnet test` for the projects you touched. Client: run `tools/unity-check.sh`, which compiles in the open Editor and prints the errors; don't write polling loops for that. No Unity builds or Editor test runs unless asked; when asked, `tools/unity-check.sh --tests [filter]`
 - Commit only when asked. Short commit messages; PR descriptions say what changed for the player first, internals after
 - Each PR leaves `main` building and CI green
 - Every PR carries its review. When you open a PR or push to one, have the `code-review` agent review the PR: it posts its findings and its summary there (`## Tool Bindings`). What a review in the conversation found before the PR existed, and what changed because of it, goes in the PR description under `Review`
@@ -67,7 +67,7 @@
 
 ## Project Reference
 "Durak Online": a server-authoritative multiplayer Durak card game for Android, built as a portfolio project.
-- Monorepo (`docs/ARCHITECTURE.md` §3): `client/` (Unity project), `server/` (`Durak.slnx`), `shared/Durak.Contracts`, `tools/` (console tools, built by `server/Durak.slnx`), `docs/`. Anything marked *(planned)* in the §3 tree does not exist yet, including `docs/PROTOCOL.md`
+- Monorepo (`docs/ARCHITECTURE.md` §3): `client/` (Unity project), `server/` (`Durak.slnx`), `shared/Durak.Contracts`, `tools/` (console tools, built by `server/Durak.slnx`, and `unity-check.sh`, which checks the `client/` of its own checkout, so a worktree needs its own Editor), `docs/`. Anything marked *(planned)* in the §3 tree does not exist yet, including `docs/PROTOCOL.md`
 - `shared/Durak.Contracts/Runtime/**/*.cs` is compiled twice: by Unity as the local package `com.durak.contracts`, and by `server/src/Durak.Contracts/Durak.Contracts.csproj` (netstandard2.1, C# 9, no implicit usings or nullable context). Code there must compile under Unity's C# 9: block-scoped namespaces, no C# 10+ features. Records and `init` setters work through the `IsExternalInit` polyfill in the same folder
 - Server build settings are central: `server/Directory.Build.props` (warnings are errors), package versions in `server/Directory.Packages.props`. The SDK is pinned by `global.json` at the repo root. Build and test: `dotnet build server/Durak.slnx && dotnet test server/Durak.slnx`. The integration tests start PostgreSQL in a container, so Docker has to run
 - The server applies EF Core migrations at startup. To add one, in `server/`: `dotnet tool restore && dotnet ef migrations add <Name> --project src/Durak.Persistence --startup-project src/Durak.Server`
