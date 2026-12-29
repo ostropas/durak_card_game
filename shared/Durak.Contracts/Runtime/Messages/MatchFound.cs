@@ -9,8 +9,10 @@ namespace Durak.Contracts
     /// </summary>
     /// <param name="MatchId">The match, as the server's log names it.</param>
     /// <param name="Seats">Who plays, in playing order. <see cref="MatchView.Seat"/> is the receiving player's index.</param>
+    /// <param name="TableId">The table of the match, a <see cref="CatalogTable.Id"/>; null for a match dealt before there were tables.</param>
     [MessagePackObject]
     public sealed record MatchFound(
         [property: Key(0)] Guid MatchId,
-        [property: Key(1)] MatchSeat[] Seats);
+        [property: Key(1)] MatchSeat[] Seats,
+        [property: Key(2)] int? TableId = null);
 }

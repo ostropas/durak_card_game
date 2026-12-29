@@ -8,7 +8,7 @@
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with the server's profile and its copy on the device, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state in the menu, the opponent search in the main menu, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine (throw-in with the transfer) and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL, records the result of a match once, the Elo rating and the coins of a win, and charges for a card taken back (§7.3). It also holds the command log: the header of every dealt match and each accepted command, written before it is applied. A player who signs in returns to their unfinished match, rebuilt from the log (ADR 0005).
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands (`Transfer` and `TakeBack` included) with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin`, `QueueLeave`, `QueueRefused`, `Concede`, `MatchFound` without `Rules`, `TableReady`, the match commands (`Transfer` and `TakeBack` included) with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, `SeatStatusChanged`, and `TablesResponse` of the REST API. The table messages and fields are defined but not used yet: the server ignores the `TableId` of a join and refuses none, and no endpoint returns the catalog.
 - **Not started:** the tables and their catalog (§7.4), `HardBot`, the other protocol messages, REST, stakes and refunds in the grant path (§7.3).
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
@@ -161,7 +161,7 @@ durak/
 │     └─ Runtime/                   # Envelope, ProtocolSerializer, ProtocolVersion, IsExternalInit polyfill
 │        ├─ Messages/               # C2S / S2C messages
 │        ├─ Match/                  # What match messages are made of: cards, the view, events, actions
-│        └─ Dto/                    # (planned) REST DTOs
+│        └─ Dto/                    # REST DTOs
 ├─ server/
 │  ├─ Durak.slnx
 │  ├─ Directory.Build.props         # net10.0, nullable, warnings as errors
@@ -615,7 +615,7 @@ MatchService
 
 - Serialization: **MessagePack-CSharp** (source generator, AOT-safe). Debug builds can switch to JSON to read the traffic.
 - Every async API is `UniTask` with a `CancellationToken` tied to its scope.
-- REST: `UnityWebRequest` + UniTask, `Authorization: Bearer <Firebase ID token>`, retries on 5xx and timeouts.
+- REST: `UnityWebRequest` + UniTask, `Authorization: Bearer <Firebase ID token>`, retries on 5xx and timeouts. Bodies are read into the records of `Durak.Contracts` (`Dto/`) with Newtonsoft.Json (`com.unity.nuget.newtonsoft-json`), because `JsonUtility` fills neither a record nor an `int?`. Newtonsoft calls their constructors by reflection, so a `link.xml` keeps them from IL2CPP's code stripping, and a new DTO is proven by a build on a device.
 - The client asks the Firebase SDK for a current ID token before every REST call and every connect instead of keeping one: a token lasts an hour. The same call signs a new player in anonymously, so a failed sign-in is retried like a failed connection.
 - `JsonProfileStore` keeps the last profile in a JSON file on the device for an instant start; the server remains the source of truth. The copy is only shown: its version is not kept, so whatever profile the server sends first replaces it. After that `ProfileSync` drops a profile older than the last one received (§5.3).
 
@@ -963,11 +963,13 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 ### 6.4 REST API (Minimal API)
 
 ```
-GET  /v1/tables                # the catalog as it stands now: stakes, thresholds, windows (§7.4)
+GET  /v1/tables                # the tables open now: stakes and thresholds (§7.4); with M7 their windows too (§8.2)
 POST /v1/rewards/daily/claim   # once per server day; a repeat changes nothing (§7.5)
 GET  /v1/matches/history
 GET  /v1/matches/{id}/replay   # event log for the replay viewer
 ```
+
+Response bodies are records of `Durak.Contracts` (`Dto/`), written as JSON with camelCase names. A body is always an object, never a bare array, so a field can be added next to a list. `GET /v1/tables` returns `TablesResponse`: every table that is open now, by entry, lowest first. The list is the same for every player, and a table above their rating or coins is in it too, because the menu shows every open table. A closed table is not in it, so the client needs no clock to hide one.
 
 Authentication is the standard `JwtBearer` with `Authority = https://securetoken.google.com/<project-id>` and `Audience = <project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys. `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a verified token names the player without a query. The uid is stored next to it, because it cannot be computed back. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
 
