@@ -6,10 +6,10 @@ namespace Durak.Client.MainMenu.Wallet
     [DisallowMultipleComponent]
     public sealed class WalletView : MonoBehaviour, IWalletView
     {
-        [SerializeField] private CurrencyPill _points;
         [SerializeField] private CurrencyPill _gold;
+        [SerializeField] private CurrencyPill _crystals;
 
-        public ICurrencyPillView Points => _points;
         public ICurrencyPillView Gold => _gold;
+        public ICurrencyPillView Crystals => _crystals;
     }
 }

@@ -237,18 +237,8 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
-  - m_Id: 1204456308779
-    m_Key: PlayerLevel
-    m_Flags: 1
-    m_Metadata:
-      m_Items: []
   - m_Id: 1204456308780
     m_Key: QuickMatch
-    m_Flags: 0
-    m_Metadata:
-      m_Items: []
-  - m_Id: 1204456308781
-    m_Key: ChangeRules
     m_Flags: 0
     m_Metadata:
       m_Items: []
@@ -267,16 +257,6 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
-  - m_Id: 1204456308785
-    m_Key: Tournaments
-    m_Flags: 0
-    m_Metadata:
-      m_Items: []
-  - m_Id: 1204456308786
-    m_Key: Leaderboard
-    m_Flags: 0
-    m_Metadata:
-      m_Items: []
   - m_Id: 1204456308787
     m_Key: Shop
     m_Flags: 0
@@ -284,11 +264,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 1204456308788
     m_Key: ComingSoon
-    m_Flags: 0
-    m_Metadata:
-      m_Items: []
-  - m_Id: 1204456308789
-    m_Key: Points
     m_Flags: 0
     m_Metadata:
       m_Items: []
@@ -405,6 +380,61 @@ MonoBehaviour:
   - m_Id: 1204460503060
     m_Key: Reconnecting
     m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709504
+    m_Key: Events
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709505
+    m_Key: Crystals
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709506
+    m_Key: Rating
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709507
+    m_Key: Win
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709508
+    m_Key: Play
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709509
+    m_Key: EntryGold
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709510
+    m_Key: FreeEntry
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709511
+    m_Key: OpensAtRating
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709512
+    m_Key: RatingToGo
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709513
+    m_Key: NotEnoughGold
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 57751714709514
+    m_Key: WinMoreGold
+    m_Flags: 1
     m_Metadata:
       m_Items: []
   m_Metadata:

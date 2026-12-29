@@ -54,26 +54,19 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakePlayerHeaderView : IPlayerHeaderView
     {
         public string Name;
-        public string Level;
-        public float Progress;
+        public int Rating = -1;
 
         public void SetName(string playerName) => Name = playerName;
 
-        public void SetLevel(string level, float progress)
-        {
-            Level = level;
-            Progress = progress;
-        }
+        public void SetRating(int rating) => Rating = rating;
     }
 
     internal sealed class FakeHeaderView : IHeaderView
     {
         public readonly FakePlayerHeaderView PlayerView = new();
-        public readonly Subject<Unit> Chat = new();
         public readonly Subject<Unit> Settings = new();
 
         public IPlayerHeaderView Player => PlayerView;
-        public Observable<Unit> ChatClicked => Chat;
         public Observable<Unit> SettingsClicked => Settings;
     }
 
@@ -89,11 +82,11 @@ namespace Durak.Client.Tests.EditMode
 
     internal sealed class FakeWalletView : IWalletView
     {
-        public readonly FakeCurrencyPillView PointsView = new();
         public readonly FakeCurrencyPillView GoldView = new();
+        public readonly FakeCurrencyPillView CrystalsView = new();
 
-        public ICurrencyPillView Points => PointsView;
         public ICurrencyPillView Gold => GoldView;
+        public ICurrencyPillView Crystals => CrystalsView;
     }
 
     internal sealed class FakeTabBarView : ITabBarView
@@ -121,23 +114,38 @@ namespace Durak.Client.Tests.EditMode
 
     internal sealed class FakeHomeView : IHomeView
     {
-        public readonly Subject<Unit> QuickMatch = new();
-        public readonly Subject<Unit> ChangeRules = new();
+        public readonly Subject<int> Requests = new();
+        public readonly Subject<Unit> Play = new();
+        public readonly Dictionary<int, (int Prize, bool Locked)> Tables = new();
+        public readonly List<int> TurnedTo = new();
 
-        public Observable<Unit> QuickMatchClicked => QuickMatch;
-        public Observable<Unit> ChangeRulesClicked => ChangeRules;
+        public Observable<int> TableRequested => Requests;
+        public Observable<Unit> PlayClicked => Play;
 
-        public string Caption;
-        public bool QuickMatchAvailable;
-        public int Openings;
+        public int OpenedAt = -1;
+        public bool Available;
+        public string Entry;
+        public string Reason;
+        public string Detail;
 
-        public void ShowQuickMatch(string caption, bool available)
+        public void ShowTable(int index, int prize, bool locked) => Tables[index] = (prize, locked);
+
+        public void OpenAt(int index) => OpenedAt = index;
+
+        public void TurnTo(int index) => TurnedTo.Add(index);
+
+        public void ShowPlay(string entry)
         {
-            Caption = caption;
-            QuickMatchAvailable = available;
+            Available = true;
+            Entry = entry;
         }
 
-        public void PlayOpening() => Openings++;
+        public void ShowUnavailable(string reason, string detail)
+        {
+            Available = false;
+            Reason = reason;
+            Detail = detail;
+        }
     }
 
     internal sealed class FakeSearchView : ISearchView

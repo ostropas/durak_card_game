@@ -1,4 +1,4 @@
-coin.png
+coin.png, crystal.png
 Generated with Ming-Image and cleaned by a script.
 
 License of the model: MIT

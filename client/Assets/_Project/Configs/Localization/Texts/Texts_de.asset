@@ -61,17 +61,12 @@ MonoBehaviour:
   - rid: 2655961146844774648
   - rid: 2655961146844774649
   - rid: 2655961146844774650
-  - rid: 2655961146844774651
   - rid: 2655961146844774652
-  - rid: 2655961146844774653
   - rid: 2655961146844774654
   - rid: 2655961146844774655
   - rid: 2655961146844774656
-  - rid: 2655961146844774657
-  - rid: 2655961146844774658
   - rid: 2655961146844774659
   - rid: 2655961146844774660
-  - rid: 2655961146844774661
   - rid: 2655961146844774662
   - rid: 2655961146844774663
   - rid: 2655961146844774664
@@ -95,6 +90,17 @@ MonoBehaviour:
   - rid: 2655961146844774682
   - rid: 2655961146844774683
   - rid: 2655961146844774684
+  - rid: 2655961172587577442
+  - rid: 2655961172587577443
+  - rid: 2655961172587577444
+  - rid: 2655961172587577445
+  - rid: 2655961172587577446
+  - rid: 2655961172587577447
+  - rid: 2655961172587577448
+  - rid: 2655961172587577449
+  - rid: 2655961172587577450
+  - rid: 2655961172587577451
+  - rid: 2655961172587577452
   references:
     version: 2
     RefIds:
@@ -412,13 +418,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "Auf einem anderen Ger\xE4t angemeldet"
-    - rid: 2655961146844774651
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308779
-        m_Metadata:
-          m_Items: []
-        m_Value: LVL {0}
     - rid: 2655961146844774652
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -426,13 +425,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Schnelles Spiel
-    - rid: 2655961146844774653
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308781
-        m_Metadata:
-          m_Items: []
-        m_Value: "Regeln \xE4ndern"
     - rid: 2655961146844774654
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -454,20 +446,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Start
-    - rid: 2655961146844774657
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308785
-        m_Metadata:
-          m_Items: []
-        m_Value: Turniere
-    - rid: 2655961146844774658
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308786
-        m_Metadata:
-          m_Items: []
-        m_Value: Rangliste
     - rid: 2655961146844774659
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -482,13 +460,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "Demn\xE4chst"
-    - rid: 2655961146844774661
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308789
-        m_Metadata:
-          m_Items: []
-        m_Value: Punkte
     - rid: 2655961146844774662
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -650,3 +621,80 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Neu verbinden...
+    - rid: 2655961172587577442
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709504
+        m_Metadata:
+          m_Items: []
+        m_Value: Events
+    - rid: 2655961172587577443
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709505
+        m_Metadata:
+          m_Items: []
+        m_Value: Kristalle
+    - rid: 2655961172587577444
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709506
+        m_Metadata:
+          m_Items: []
+        m_Value: Wertung
+    - rid: 2655961172587577445
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709507
+        m_Metadata:
+          m_Items: []
+        m_Value: Gewinn
+    - rid: 2655961172587577446
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709508
+        m_Metadata:
+          m_Items: []
+        m_Value: Spielen
+    - rid: 2655961172587577447
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709509
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Eintritt: {0} Gold'
+    - rid: 2655961172587577448
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709510
+        m_Metadata:
+          m_Items: []
+        m_Value: Freier Eintritt
+    - rid: 2655961172587577449
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709511
+        m_Metadata:
+          m_Items: []
+        m_Value: Ab Wertung {0}
+    - rid: 2655961172587577450
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709512
+        m_Metadata:
+          m_Items: []
+        m_Value: "Noch {0} \xB7 Eintritt: {1} Gold"
+    - rid: 2655961172587577451
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709513
+        m_Metadata:
+          m_Items: []
+        m_Value: Nicht genug Gold
+    - rid: 2655961172587577452
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709514
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Eintritt: {0}. Gewinne mehr am freien Tisch'

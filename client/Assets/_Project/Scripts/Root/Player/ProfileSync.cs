@@ -8,8 +8,6 @@ namespace Durak.Client.Root.Player
 {
     public sealed class ProfileSync : IInitializable
     {
-        private const int StartingLevel = 1;
-
         private readonly IRealtimeClient _client;
         private readonly IProfileStore _store;
         private readonly ProfileModel _profile;
@@ -51,7 +49,7 @@ namespace Durak.Client.Root.Player
 
         private void Show(ProfileChanged profile)
         {
-            _profile.Set(new PlayerProfile(profile.Nickname, StartingLevel, 0f, profile.Rating));
+            _profile.Set(new PlayerProfile(profile.Nickname, profile.Rating));
             _wallet.Set(profile.Coins);
         }
     }

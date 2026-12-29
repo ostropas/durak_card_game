@@ -29,6 +29,7 @@ namespace Durak.Client.MainMenu
             RectTransform windows)
         {
             builder.Register<MainMenuNavigation>(Lifetime.Singleton);
+            builder.RegisterInstance(TableCatalog.Sample);
             builder.RegisterEntryPoint<OpponentSearch>().AsSelf();
             builder.RegisterWindowService(windows);
             builder.RegisterSettingsWindow();

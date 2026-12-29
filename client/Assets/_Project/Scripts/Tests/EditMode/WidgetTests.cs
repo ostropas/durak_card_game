@@ -107,16 +107,15 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void PlayerHeader_SetLevel_ShowsLevelAndProgress()
+        public void PlayerHeader_ShowsTheNameAndTheGroupedRating()
         {
             var header = Spawn<PlayerHeader>("PlayerHeader");
 
             header.SetName("Ace 77");
-            header.SetLevel("Level 31", 0.4f);
+            header.SetRating(1040);
 
             Assert.That(header.transform.Find("Name").GetComponent<TMP_Text>().text, Is.EqualTo("Ace 77"));
-            Assert.That(header.transform.Find("LevelRow/Level").GetComponent<TMP_Text>().text, Is.EqualTo("Level 31"));
-            Assert.That(((RectTransform)header.transform.Find("LevelRow/ProgressBar/Fill")).anchorMax.x, Is.EqualTo(0.4f));
+            Assert.That(header.transform.Find("RatingRow/Amount").GetComponent<TMP_Text>().text, Is.EqualTo("1 040"));
         }
 
         [Test]
@@ -139,12 +138,12 @@ namespace Durak.Client.Tests.EditMode
             var bar = Spawn<TabBar>("TabBar");
 
             bar.Select(0);
-            bar.Select(3);
+            bar.Select(2);
 
             var tabCount = bar.GetComponentsInChildren<TabButton>().Length;
             for (var i = 0; i < tabCount; i++)
             {
-                var expected = i == 3 ? ThemeColor.Gold : ThemeColor.Muted;
+                var expected = i == 2 ? ThemeColor.Gold : ThemeColor.Muted;
                 Assert.That(LabelColor(bar, i), Is.EqualTo(ThemeColorOf(expected)), $"tab {i}");
             }
         }
