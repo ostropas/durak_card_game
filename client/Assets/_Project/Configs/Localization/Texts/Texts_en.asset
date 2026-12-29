@@ -1,0 +1,652 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19402, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: Texts_en
+  m_EditorClassIdentifier: UnityEngine.dll::Unity.Localization.ResourceTable
+  m_LocaleCode: en
+  m_SharedData: {fileID: 11400000, guid: c7130c745cba54909ab6de6b066c05f9, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_Entries:
+  - rid: 2655961146844774529
+  - rid: 2655961146844774530
+  - rid: 2655961146844774531
+  - rid: 2655961146844774532
+  - rid: 2655961146844774533
+  - rid: 2655961146844774534
+  - rid: 2655961146844774535
+  - rid: 2655961146844774536
+  - rid: 2655961146844774537
+  - rid: 2655961146844774538
+  - rid: 2655961146844774539
+  - rid: 2655961146844774540
+  - rid: 2655961146844774541
+  - rid: 2655961146844774542
+  - rid: 2655961146844774543
+  - rid: 2655961146844774544
+  - rid: 2655961146844774545
+  - rid: 2655961146844774546
+  - rid: 2655961146844774547
+  - rid: 2655961146844774548
+  - rid: 2655961146844774549
+  - rid: 2655961146844774550
+  - rid: 2655961146844774551
+  - rid: 2655961146844774552
+  - rid: 2655961146844774553
+  - rid: 2655961146844774554
+  - rid: 2655961146844774555
+  - rid: 2655961146844774556
+  - rid: 2655961146844774557
+  - rid: 2655961146844774558
+  - rid: 2655961146844774559
+  - rid: 2655961146844774560
+  - rid: 2655961146844774561
+  - rid: 2655961146844774562
+  - rid: 2655961146844774563
+  - rid: 2655961146844774564
+  - rid: 2655961146844774565
+  - rid: 2655961146844774566
+  - rid: 2655961146844774567
+  - rid: 2655961146844774568
+  - rid: 2655961146844774569
+  - rid: 2655961146844774570
+  - rid: 2655961146844774571
+  - rid: 2655961146844774572
+  - rid: 2655961146844774573
+  - rid: 2655961146844774574
+  - rid: 2655961146844774575
+  - rid: 2655961146844774576
+  - rid: 2655961146844774577
+  - rid: 2655961146844774578
+  - rid: 2655961146844774579
+  - rid: 2655961146844774580
+  - rid: 2655961146844774581
+  - rid: 2655961146844774582
+  - rid: 2655961146844774583
+  - rid: 2655961146844774584
+  - rid: 2655961146844774585
+  - rid: 2655961146844774586
+  - rid: 2655961146844774587
+  - rid: 2655961146844774588
+  - rid: 2655961146844774589
+  - rid: 2655961146844774590
+  - rid: 2655961146844774591
+  - rid: 2655961146844774592
+  - rid: 2655961146844774593
+  - rid: 2655961146844774594
+  - rid: 2655961146844774595
+  - rid: 2655961146844774596
+  - rid: 2655961146844774597
+  - rid: 2655961146844774598
+  - rid: 2655961146844774599
+  - rid: 2655961146844774600
+  - rid: 2655961146844774601
+  - rid: 2655961146844774602
+  - rid: 2655961146844774603
+  - rid: 2655961146844774604
+  - rid: 2655961146844774605
+  - rid: 2655961146844774606
+  references:
+    version: 2
+    RefIds:
+    - rid: 2655961146844774529
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204447920128
+        m_Metadata:
+          m_Items: []
+        m_Value: Opponent
+    - rid: 2655961146844774530
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308736
+        m_Metadata:
+          m_Items: []
+        m_Value: Bot
+    - rid: 2655961146844774531
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308737
+        m_Metadata:
+          m_Items: []
+        m_Value: Offline
+    - rid: 2655961146844774532
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308738
+        m_Metadata:
+          m_Items: []
+        m_Value: Looking for an opponent...
+    - rid: 2655961146844774533
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308739
+        m_Metadata:
+          m_Items: []
+        m_Value: Waiting for the opponent...
+    - rid: 2655961146844774534
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308740
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Your attack: play any card'
+    - rid: 2655961146844774535
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308741
+        m_Metadata:
+          m_Items: []
+        m_Value: Throw in or finish
+    - rid: 2655961146844774536
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308742
+        m_Metadata:
+          m_Items: []
+        m_Value: Throw in or wait
+    - rid: 2655961146844774537
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308743
+        m_Metadata:
+          m_Items: []
+        m_Value: Throw in more?
+    - rid: 2655961146844774538
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308744
+        m_Metadata:
+          m_Items: []
+        m_Value: Opponent is attacking
+    - rid: 2655961146844774539
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308745
+        m_Metadata:
+          m_Items: []
+        m_Value: Bot is attacking
+    - rid: 2655961146844774540
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308746
+        m_Metadata:
+          m_Items: []
+        m_Value: Opponent is defending
+    - rid: 2655961146844774541
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308747
+        m_Metadata:
+          m_Items: []
+        m_Value: Bot is defending
+    - rid: 2655961146844774542
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308748
+        m_Metadata:
+          m_Items: []
+        m_Value: Opponent takes the cards
+    - rid: 2655961146844774543
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308749
+        m_Metadata:
+          m_Items: []
+        m_Value: Bot takes the cards
+    - rid: 2655961146844774544
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308750
+        m_Metadata:
+          m_Items: []
+        m_Value: You take the cards
+    - rid: 2655961146844774545
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308751
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0:plural:Beat the card|Beat the cards} or take'
+    - rid: 2655961146844774546
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308752
+        m_Metadata:
+          m_Items: []
+        m_Value: Beat, transfer or take
+    - rid: 2655961146844774547
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308753
+        m_Metadata:
+          m_Items: []
+        m_Value: 'On a card: beat
+
+          Beside: transfer'
+    - rid: 2655961146844774548
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308754
+        m_Metadata:
+          m_Items: []
+        m_Value: Swipe up to transfer
+    - rid: 2655961146844774549
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308755
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Transferred!
+
+          Beat or transfer'
+    - rid: 2655961146844774550
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308756
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Transferred!
+
+          Beat or take'
+    - rid: 2655961146844774551
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308757
+        m_Metadata:
+          m_Items: []
+        m_Value: Not enough coins
+    - rid: 2655961146844774552
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308758
+        m_Metadata:
+          m_Items: []
+        m_Value: "Take back \xB7 {0}"
+    - rid: 2655961146844774553
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308759
+        m_Metadata:
+          m_Items: []
+        m_Value: Take
+    - rid: 2655961146844774554
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308760
+        m_Metadata:
+          m_Items: []
+        m_Value: Done
+    - rid: 2655961146844774555
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308761
+        m_Metadata:
+          m_Items: []
+        m_Value: Cancel
+    - rid: 2655961146844774556
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308762
+        m_Metadata:
+          m_Items: []
+        m_Value: You win!
+    - rid: 2655961146844774557
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308763
+        m_Metadata:
+          m_Items: []
+        m_Value: You lose
+    - rid: 2655961146844774558
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308764
+        m_Metadata:
+          m_Items: []
+        m_Value: Draw
+    - rid: 2655961146844774559
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308765
+        m_Metadata:
+          m_Items: []
+        m_Value: Opponent is the durak
+    - rid: 2655961146844774560
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308766
+        m_Metadata:
+          m_Items: []
+        m_Value: Bot is the durak
+    - rid: 2655961146844774561
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308767
+        m_Metadata:
+          m_Items: []
+        m_Value: You are the durak
+    - rid: 2655961146844774562
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308768
+        m_Metadata:
+          m_Items: []
+        m_Value: Nobody is the durak
+    - rid: 2655961146844774563
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308769
+        m_Metadata:
+          m_Items: []
+        m_Value: Opponent left the match
+    - rid: 2655961146844774564
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308770
+        m_Metadata:
+          m_Items: []
+        m_Value: +{1} {0:plural:coin|coins}
+    - rid: 2655961146844774565
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308771
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} rating'
+    - rid: 2655961146844774566
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308772
+        m_Metadata:
+          m_Items: []
+        m_Value: Rating unchanged
+    - rid: 2655961146844774567
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308773
+        m_Metadata:
+          m_Items: []
+        m_Value: "Throw-in + transfer \xB7 2 players"
+    - rid: 2655961146844774568
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308774
+        m_Metadata:
+          m_Items: []
+        m_Value: Connecting...
+    - rid: 2655961146844774569
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308775
+        m_Metadata:
+          m_Items: []
+        m_Value: No connection. Retrying...
+    - rid: 2655961146844774570
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308776
+        m_Metadata:
+          m_Items: []
+        m_Value: Can't sign in. Restart the game
+    - rid: 2655961146844774571
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308777
+        m_Metadata:
+          m_Items: []
+        m_Value: Update the game to play
+    - rid: 2655961146844774572
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308778
+        m_Metadata:
+          m_Items: []
+        m_Value: Signed in on another device
+    - rid: 2655961146844774573
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308779
+        m_Metadata:
+          m_Items: []
+        m_Value: LVL {0}
+    - rid: 2655961146844774574
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308780
+        m_Metadata:
+          m_Items: []
+        m_Value: Quick match
+    - rid: 2655961146844774575
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308781
+        m_Metadata:
+          m_Items: []
+        m_Value: Change rules
+    - rid: 2655961146844774576
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308782
+        m_Metadata:
+          m_Items: []
+        m_Value: Searching...
+    - rid: 2655961146844774577
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308783
+        m_Metadata:
+          m_Items: []
+        m_Value: You
+    - rid: 2655961146844774578
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308784
+        m_Metadata:
+          m_Items: []
+        m_Value: Home
+    - rid: 2655961146844774579
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308785
+        m_Metadata:
+          m_Items: []
+        m_Value: Tournaments
+    - rid: 2655961146844774580
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308786
+        m_Metadata:
+          m_Items: []
+        m_Value: Leaderboard
+    - rid: 2655961146844774581
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308787
+        m_Metadata:
+          m_Items: []
+        m_Value: Shop
+    - rid: 2655961146844774582
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308788
+        m_Metadata:
+          m_Items: []
+        m_Value: Coming soon
+    - rid: 2655961146844774583
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308789
+        m_Metadata:
+          m_Items: []
+        m_Value: Points
+    - rid: 2655961146844774584
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308790
+        m_Metadata:
+          m_Items: []
+        m_Value: Gold
+    - rid: 2655961146844774585
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204456308791
+        m_Metadata:
+          m_Items: []
+        m_Value: Settings
+    - rid: 2655961146844774586
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503040
+        m_Metadata:
+          m_Items: []
+        m_Value: Sound
+    - rid: 2655961146844774587
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503041
+        m_Metadata:
+          m_Items: []
+        m_Value: Music
+    - rid: 2655961146844774588
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503042
+        m_Metadata:
+          m_Items: []
+        m_Value: Sound effects
+    - rid: 2655961146844774589
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503043
+        m_Metadata:
+          m_Items: []
+        m_Value: Device
+    - rid: 2655961146844774590
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503044
+        m_Metadata:
+          m_Items: []
+        m_Value: Vibration
+    - rid: 2655961146844774591
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503045
+        m_Metadata:
+          m_Items: []
+        m_Value: Performance mode
+    - rid: 2655961146844774592
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503046
+        m_Metadata:
+          m_Items: []
+        m_Value: Fewer effects and animations. Saves battery on older phones.
+    - rid: 2655961146844774593
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503047
+        m_Metadata:
+          m_Items: []
+        m_Value: Language
+    - rid: 2655961146844774594
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503048
+        m_Metadata:
+          m_Items: []
+        m_Value: Leave the match?
+    - rid: 2655961146844774595
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503049
+        m_Metadata:
+          m_Items: []
+        m_Value: Leaving now counts as a loss.
+    - rid: 2655961146844774596
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503050
+        m_Metadata:
+          m_Items: []
+        m_Value: Stay
+    - rid: 2655961146844774597
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503051
+        m_Metadata:
+          m_Items: []
+        m_Value: Leave
+    - rid: 2655961146844774598
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503052
+        m_Metadata:
+          m_Items: []
+        m_Value: Unfinished match
+    - rid: 2655961146844774599
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503053
+        m_Metadata:
+          m_Items: []
+        m_Value: Your last match is still being played. Leaving it counts as a loss.
+    - rid: 2655961146844774600
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503054
+        m_Metadata:
+          m_Items: []
+        m_Value: Return
+    - rid: 2655961146844774601
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503055
+        m_Metadata:
+          m_Items: []
+        m_Value: Leave match
+    - rid: 2655961146844774602
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503056
+        m_Metadata:
+          m_Items: []
+        m_Value: Main menu
+    - rid: 2655961146844774603
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503057
+        m_Metadata:
+          m_Items: []
+        m_Value: Play again
+    - rid: 2655961146844774604
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503058
+        m_Metadata:
+          m_Items: []
+        m_Value: I take
+    - rid: 2655961146844774605
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503059
+        m_Metadata:
+          m_Items: []
+        m_Value: No connection
+    - rid: 2655961146844774606
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1204460503060
+        m_Metadata:
+          m_Items: []
+        m_Value: Reconnecting...

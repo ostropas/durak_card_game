@@ -17,6 +17,7 @@ using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Assets;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Root.Navigation;
@@ -59,6 +60,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
+            builder.RegisterInstance<ITexts>(new FakeTexts());
             var settings = new FakeSettings();
             builder.RegisterInstance<ISettingsModel>(settings);
             builder.RegisterInstance<ISettingsService>(settings);

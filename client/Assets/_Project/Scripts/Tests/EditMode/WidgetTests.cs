@@ -112,10 +112,10 @@ namespace Durak.Client.Tests.EditMode
             var header = Spawn<PlayerHeader>("PlayerHeader");
 
             header.SetName("Ace 77");
-            header.SetLevel(31, 0.4f);
+            header.SetLevel("Level 31", 0.4f);
 
             Assert.That(header.transform.Find("Name").GetComponent<TMP_Text>().text, Is.EqualTo("Ace 77"));
-            Assert.That(header.transform.Find("LevelRow/Level").GetComponent<TMP_Text>().text, Is.EqualTo("LVL 31"));
+            Assert.That(header.transform.Find("LevelRow/Level").GetComponent<TMP_Text>().text, Is.EqualTo("Level 31"));
             Assert.That(((RectTransform)header.transform.Find("LevelRow/ProgressBar/Fill")).anchorMax.x, Is.EqualTo(0.4f));
         }
 

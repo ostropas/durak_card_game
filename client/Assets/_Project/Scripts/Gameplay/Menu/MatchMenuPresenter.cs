@@ -1,4 +1,5 @@
 using Durak.Client.Gameplay.Leave;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Windows;
@@ -14,10 +15,16 @@ namespace Durak.Client.Gameplay.Menu
         private readonly SettingsPresenter _settings;
         private readonly TableExit _exit;
 
-        public MatchMenuPresenter(MatchMenuView view, ISettingsModel model, ISettingsService settings, TableExit exit)
+        public MatchMenuPresenter(
+            MatchMenuView view,
+            ISettingsModel model,
+            ISettingsService settings,
+            ITexts texts,
+            ILanguageService languages,
+            TableExit exit)
         {
             _view = view;
-            _settings = new SettingsPresenter(view.Settings, model, settings);
+            _settings = new SettingsPresenter(view.Settings, model, settings, texts, languages);
             _exit = exit;
         }
 

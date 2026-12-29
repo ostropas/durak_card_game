@@ -2,6 +2,7 @@ using System;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Match;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.UI.Search;
 using R3;
 using VContainer.Unity;
@@ -13,20 +14,22 @@ namespace Durak.Client.Gameplay.Search
         private readonly ISearchView _view;
         private readonly IMatchModel _model;
         private readonly TableExit _exit;
+        private readonly ITexts _texts;
         private readonly IScopeLifetime _lifetime;
 
-        public NextMatchSearchPresenter(ISearchView view, IMatchModel model, TableExit exit, IScopeLifetime lifetime)
+        public NextMatchSearchPresenter(ISearchView view, IMatchModel model, TableExit exit, ITexts texts, IScopeLifetime lifetime)
         {
             _view = view;
             _model = model;
             _exit = exit;
+            _texts = texts;
             _lifetime = lifetime;
         }
 
         public void Initialize()
         {
             _model.NextMatchSearch
-                .Subscribe(_view, static (search, view) => Show(search, view))
+                .Subscribe(this, static (search, presenter) => presenter.Show(search))
                 .AddTo(_lifetime);
 
             _view.CancelClicked
@@ -34,21 +37,21 @@ namespace Durak.Client.Gameplay.Search
                 .AddTo(_lifetime);
         }
 
-        private static void Show(NextMatchStage search, ISearchView view)
+        private void Show(NextMatchStage search)
         {
             switch (search)
             {
                 case NextMatchStage.NotSearching:
-                    view.Hide();
+                    _view.Hide();
                     break;
                 case NextMatchStage.Looking:
-                    view.ShowLooking();
+                    _view.ShowLooking();
                     break;
                 case NextMatchStage.FoundPlayer:
-                    view.ShowOpponent("Opponent");
+                    _view.ShowOpponent(_texts.Get(TextId.Opponent));
                     break;
                 case NextMatchStage.FoundBot:
-                    view.ShowOpponent("Bot");
+                    _view.ShowOpponent(_texts.Get(TextId.Bot));
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(search), search, null);

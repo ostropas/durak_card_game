@@ -5,6 +5,7 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Assets;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.MainMenu;
@@ -63,6 +64,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
+            builder.RegisterInstance<ITexts>(new FakeTexts());
             builder.RegisterInstance<ISettingsModel>(new FakeSettings());
             builder.RegisterInstance<IBackButton>(new FakeBackButton());
             builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());

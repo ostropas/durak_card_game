@@ -1,6 +1,8 @@
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Match;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Root.Navigation;
+using Durak.Contracts;
 using R3;
 using VContainer.Unity;
 
@@ -12,6 +14,8 @@ namespace Durak.Client.Gameplay.Result
         private readonly IMatchModel _model;
         private readonly MatchPlayback _playback;
         private readonly IMatchService _match;
+        private readonly MatchText _matchText;
+        private readonly ITexts _texts;
         private readonly ISceneNavigation _navigation;
         private readonly IScopeLifetime _lifetime;
 
@@ -20,6 +24,8 @@ namespace Durak.Client.Gameplay.Result
             IMatchModel model,
             MatchPlayback playback,
             IMatchService match,
+            MatchText matchText,
+            ITexts texts,
             ISceneNavigation navigation,
             IScopeLifetime lifetime)
         {
@@ -27,6 +33,8 @@ namespace Durak.Client.Gameplay.Result
             _model = model;
             _playback = playback;
             _match = match;
+            _matchText = matchText;
+            _texts = texts;
             _navigation = navigation;
             _lifetime = lifetime;
         }
@@ -34,11 +42,13 @@ namespace Durak.Client.Gameplay.Result
         public void Initialize()
         {
             _playback.Shown
-                .Subscribe(_view, static (shown, view) => Show(shown?.State, view))
+                .CombineLatest(_texts.Language, static (shown, _) => shown?.State)
+                .Subscribe(this, static (state, presenter) => presenter.Show(state))
                 .AddTo(_lifetime);
 
             _model.Reward
-                .Subscribe(_view, static (ended, view) => view.ShowReward(ended == null ? "" : MatchText.Reward(ended)))
+                .CombineLatest(_texts.Language, static (ended, _) => ended)
+                .Subscribe(this, static (ended, presenter) => presenter.ShowReward(ended))
                 .AddTo(_lifetime);
 
             _view.PlayAgainClicked
@@ -50,26 +60,18 @@ namespace Durak.Client.Gameplay.Result
                 .AddTo(_lifetime);
         }
 
-        private static void Show(MatchState state, IResultView view)
+        private void Show(MatchState state)
         {
             if (state is not { IsFinished: true })
             {
-                view.Hide();
+                _view.Hide();
                 return;
             }
 
-            if (state.View.Loser is not { } loser)
-            {
-                view.Show("Draw", "Nobody is the durak");
-            }
-            else if (loser == state.View.Seat)
-            {
-                view.Show("You lose", "You are the durak");
-            }
-            else
-            {
-                view.Show("You win!", state.IsConceded ? $"{MatchText.Opponent(state)} left the match" : $"{MatchText.Opponent(state)} is the durak");
-            }
+            var (title, details) = _matchText.Result(state);
+            _view.Show(title, details);
         }
+
+        private void ShowReward(MatchEnded ended) => _view.ShowReward(ended == null ? "" : _matchText.Reward(ended));
     }
 }

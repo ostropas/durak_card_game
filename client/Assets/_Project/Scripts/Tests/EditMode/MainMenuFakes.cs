@@ -54,12 +54,12 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakePlayerHeaderView : IPlayerHeaderView
     {
         public string Name;
-        public int Level;
+        public string Level;
         public float Progress;
 
         public void SetName(string playerName) => Name = playerName;
 
-        public void SetLevel(int level, float progress)
+        public void SetLevel(string level, float progress)
         {
             Level = level;
             Progress = progress;

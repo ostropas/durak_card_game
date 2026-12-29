@@ -1,4 +1,5 @@
 using Durak.Client.UI.Widgets;
+using R3;
 
 namespace Durak.Client.UI.Settings
 {
@@ -8,5 +9,7 @@ namespace Durak.Client.UI.Settings
         ISliderView Effects { get; }
         ISwitchView Vibration { get; }
         ISwitchView PerformanceMode { get; }
+        Observable<Unit> LanguageClicked { get; }
+        void ShowLanguage(string language);
     }
 }

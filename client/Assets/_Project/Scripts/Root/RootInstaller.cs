@@ -6,6 +6,7 @@ using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Lifecycle;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Performance;
 using Durak.Client.Infrastructure.Scopes;
@@ -57,6 +58,7 @@ namespace Durak.Client.Root
             builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.Register<LocalizedTexts>(Lifetime.Singleton).As<IInitializationStep, ITexts, ILanguageService>();
             builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
 
             builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();

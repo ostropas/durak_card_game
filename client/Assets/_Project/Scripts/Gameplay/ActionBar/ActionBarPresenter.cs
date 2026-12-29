@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Match;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Root.Navigation;
 using Durak.Contracts;
 using R3;
@@ -20,6 +21,8 @@ namespace Durak.Client.Gameplay.ActionBar
         private readonly IMatchModel _model;
         private readonly IMatchService _match;
         private readonly CardPlay _play;
+        private readonly MatchText _matchText;
+        private readonly ITexts _texts;
         private readonly ISceneNavigation _navigation;
         private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
@@ -33,6 +36,8 @@ namespace Durak.Client.Gameplay.ActionBar
             IMatchModel model,
             IMatchService match,
             CardPlay play,
+            MatchText matchText,
+            ITexts texts,
             ISceneNavigation navigation,
             TimeProvider time,
             IScopeLifetime lifetime)
@@ -42,6 +47,8 @@ namespace Durak.Client.Gameplay.ActionBar
             _model = model;
             _match = match;
             _play = play;
+            _matchText = matchText;
+            _texts = texts;
             _navigation = navigation;
             _time = time;
             _lifetime = lifetime;
@@ -55,7 +62,8 @@ namespace Durak.Client.Gameplay.ActionBar
                     _play.Selected,
                     _model.IsMatchFound,
                     _model.NextMatchSearch,
-                    static (shown, actions, selected, found, search) => (shown?.State, actions, selected, found, search))
+                    _texts.Language,
+                    static (shown, actions, selected, found, search, _) => (shown?.State, actions, selected, found, search))
                 .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.selected, match.found, match.search))
                 .AddTo(_lifetime);
 
@@ -64,7 +72,8 @@ namespace Durak.Client.Gameplay.ActionBar
                 .AddTo(_lifetime);
 
             _playback.ActionsOnceShown
-                .Subscribe(this, static (actions, presenter) => presenter.OfferTakeBack(TakeBack(actions)))
+                .CombineLatest(_texts.Language, static (actions, _) => TakeBack(actions))
+                .Subscribe(this, static (offer, presenter) => presenter.OfferTakeBack(offer))
                 .AddTo(_lifetime);
 
             _view.TakeBackClicked
@@ -72,7 +81,7 @@ namespace Durak.Client.Gameplay.ActionBar
                 .AddTo(_lifetime);
 
             _model.TakeBackRefused
-                .Subscribe(_view, static (_, view) => view.ShowStatus(MatchText.NotEnoughCoins))
+                .Subscribe(this, static (_, presenter) => presenter._view.ShowStatus(presenter._matchText.NotEnoughCoins))
                 .AddTo(_lifetime);
         }
 
@@ -118,13 +127,13 @@ namespace Durak.Client.Gameplay.ActionBar
             }
 
             _takeBackOfferedAt = _time.GetTimestamp();
-            _view.ShowTakeBack(MatchText.TakeBack(offerOrNull));
+            _view.ShowTakeBack(_matchText.TakeBack(offerOrNull));
         }
 
         private void Show(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound, NextMatchStage search)
         {
             var isSearchOnItsOwnPanel = search != NextMatchStage.NotSearching;
-            _view.ShowStatus(isSearchOnItsOwnPanel ? "" : MatchText.Status(state, actions, selected, isMatchFound));
+            _view.ShowStatus(isSearchOnItsOwnPanel ? "" : _matchText.Status(state, actions, selected, isMatchFound));
             var label = isSearchOnItsOwnPanel ? null : ButtonLabel(state, actions);
             if (label != _shown)
             {
@@ -141,18 +150,18 @@ namespace Durak.Client.Gameplay.ActionBar
             _view.ShowAction(label);
         }
 
-        private static string ButtonLabel(MatchState state, IReadOnlyList<MatchAction> actions)
+        private string ButtonLabel(MatchState state, IReadOnlyList<MatchAction> actions)
         {
             if (state == null)
             {
-                return "Cancel";
+                return _texts.Get(TextId.Cancel);
             }
 
             return EndOfBout(actions)?.Kind switch
             {
                 null => null,
-                MatchActionKind.Take => "Take",
-                _ => "Done"
+                MatchActionKind.Take => _texts.Get(TextId.Take),
+                _ => _texts.Get(TextId.Done)
             };
         }
 

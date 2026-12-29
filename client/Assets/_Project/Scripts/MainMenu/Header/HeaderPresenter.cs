@@ -1,6 +1,7 @@
 using Durak.Client.Core.Lifetime;
 using System;
 using Cysharp.Threading.Tasks;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Widgets;
@@ -16,14 +17,22 @@ namespace Durak.Client.MainMenu.Header
         private readonly IHeaderView _view;
         private readonly IProfileModel _profile;
         private readonly IWindowService _windows;
+        private readonly ITexts _texts;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
-        public HeaderPresenter(IHeaderView view, IProfileModel profile, IWindowService windows, ILogger logger, IScopeLifetime lifetime)
+        public HeaderPresenter(
+            IHeaderView view,
+            IProfileModel profile,
+            IWindowService windows,
+            ITexts texts,
+            ILogger logger,
+            IScopeLifetime lifetime)
         {
             _view = view;
             _profile = profile;
             _windows = windows;
+            _texts = texts;
             _logger = logger;
             _lifetime = lifetime;
         }
@@ -31,7 +40,8 @@ namespace Durak.Client.MainMenu.Header
         public void Initialize()
         {
             _profile.Profile
-                .Subscribe(_view.Player, static (profile, player) => Show(profile, player))
+                .CombineLatest(_texts.Language, static (profile, _) => profile)
+                .Subscribe(this, static (profile, presenter) => presenter.Show(profile))
                 .AddTo(_lifetime);
 
             _view.ChatClicked
@@ -58,10 +68,10 @@ namespace Durak.Client.MainMenu.Header
             }
         }
 
-        private static void Show(PlayerProfile profile, IPlayerHeaderView player)
+        private void Show(PlayerProfile profile)
         {
-            player.SetName(profile.Name);
-            player.SetLevel(profile.Level, profile.LevelProgress);
+            _view.Player.SetName(profile.Name);
+            _view.Player.SetLevel(_texts.Get(TextId.PlayerLevel, profile.Level), profile.LevelProgress);
         }
     }
 }
