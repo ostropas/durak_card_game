@@ -15,7 +15,7 @@ namespace Durak.Client.Gameplay.Match
         private readonly IMatchService _match;
         private readonly IScopeLifetime _lifetime;
         private Card _inFingers;
-        private bool _wasDefendingAtPickUp;
+        private bool _hasOpponentChangedItsPlays;
 
         public CardPlay(IMatchModel model, MatchPlayback playback, IMatchService match, IScopeLifetime lifetime)
         {
@@ -27,12 +27,17 @@ namespace Durak.Client.Gameplay.Match
 
         public ReadOnlyReactiveProperty<Card> Selected => _selected;
 
-        private bool IsDefending => _playback.Shown.CurrentValue?.State.IsDefending == true;
-
-        public void Initialize() =>
+        public void Initialize()
+        {
             _model.State
                 .Subscribe(this, static (state, play) => play.StartOver(state))
                 .AddTo(_lifetime);
+
+            _playback.Shown
+                .Where(static shown => shown != null && ChangesWhatACardDoes(shown.State))
+                .Subscribe(this, static (_, play) => play._hasOpponentChangedItsPlays = true)
+                .AddTo(_lifetime);
+        }
 
         public void Dispose() => _selected.Dispose();
 
@@ -47,7 +52,7 @@ namespace Durak.Client.Gameplay.Match
         public void PickUp(Card card)
         {
             _inFingers = card;
-            _wasDefendingAtPickUp = IsDefending;
+            _hasOpponentChangedItsPlays = false;
             _selected.Value = card;
         }
 
@@ -61,8 +66,7 @@ namespace Durak.Client.Gameplay.Match
         {
             _inFingers = null;
             var plays = PlaysOf(card);
-            var hasBecomeDefender = IsDefending && !_wasDefendingAtPickUp;
-            var play = hasBecomeDefender ? null : PlayMeantBy(plays, ontoOrNull, isOverTable);
+            var play = _hasOpponentChangedItsPlays ? null : PlayMeantBy(plays, ontoOrNull, isOverTable);
             if (play == null)
             {
                 _selected.Value = plays.Length > 0 ? card : null;
@@ -72,6 +76,10 @@ namespace Durak.Client.Gameplay.Match
             _selected.Value = null;
             _match.Play(play);
         }
+
+        private static bool ChangesWhatACardDoes(MatchState state) =>
+            state.EventsSincePrevious.Any(played =>
+                played.Seat == state.OpponentSeat && played.Kind is MatchEventKind.CardTransferred or MatchEventKind.CardTakenBack);
 
         private static MatchAction PlayMeantBy(MatchAction[] plays, Card ontoOrNull, bool isOverTable)
         {

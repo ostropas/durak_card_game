@@ -12,7 +12,7 @@ namespace Durak.Client.Gameplay.ActionBar
 {
     public sealed class ActionBarPresenter : IInitializable
     {
-        // The buttons share one place, and "Take" can replace "Done" between the two taps of a double tap.
+        // Between the two taps of a double tap "Take" can replace "Done" in the same place, and a take-back can be followed by an offer for the card before.
         private static readonly TimeSpan DoubleTapGuard = TimeSpan.FromSeconds(0.4);
 
         private readonly IActionBarView _view;
@@ -25,6 +25,7 @@ namespace Durak.Client.Gameplay.ActionBar
         private readonly IScopeLifetime _lifetime;
         private string _shown;
         private long _shownAt;
+        private long _takeBackOfferedAt;
 
         public ActionBarPresenter(
             IActionBarView view,
@@ -61,6 +62,14 @@ namespace Durak.Client.Gameplay.ActionBar
             _view.ActionClicked
                 .Subscribe(this, static (_, presenter) => presenter.Act())
                 .AddTo(_lifetime);
+
+            _playback.ActionsOnceShown
+                .Subscribe(this, static (actions, presenter) => presenter.OfferTakeBack(TakeBack(actions)))
+                .AddTo(_lifetime);
+
+            _view.TakeBackClicked
+                .Subscribe(this, static (_, presenter) => presenter.PlayTakeBack())
+                .AddTo(_lifetime);
         }
 
         private void Act()
@@ -81,6 +90,31 @@ namespace Durak.Client.Gameplay.ActionBar
             {
                 _match.Play(action);
             }
+        }
+
+        private void PlayTakeBack()
+        {
+            if (_time.GetElapsedTime(_takeBackOfferedAt) < DoubleTapGuard)
+            {
+                return;
+            }
+
+            if (TakeBack(_playback.ActionsOnceShown.CurrentValue) is { } offer)
+            {
+                _match.Play(offer);
+            }
+        }
+
+        private void OfferTakeBack(MatchAction offerOrNull)
+        {
+            if (offerOrNull == null)
+            {
+                _view.HideTakeBack();
+                return;
+            }
+
+            _takeBackOfferedAt = _time.GetTimestamp();
+            _view.ShowTakeBack(MatchText.TakeBack(offerOrNull));
         }
 
         private void Show(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound, NextMatchStage search)
@@ -121,5 +155,8 @@ namespace Durak.Client.Gameplay.ActionBar
         // The server never offers both: only the defender takes, and only an attacker is done.
         private static MatchAction EndOfBout(IReadOnlyList<MatchAction> actions) =>
             actions.FirstOrDefault(static action => action.Kind is MatchActionKind.Take or MatchActionKind.Done);
+
+        private static MatchAction TakeBack(IReadOnlyList<MatchAction> actions) =>
+            actions.FirstOrDefault(static action => action.Kind == MatchActionKind.TakeBack);
     }
 }

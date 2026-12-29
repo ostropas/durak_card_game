@@ -29,8 +29,11 @@ namespace Durak.Client.Gameplay.Match
                 return "";
             }
 
-            return state.IsDefending ? Defending(state, actions, selected) : Attacking(state, actions);
+            var moves = actions.Where(static action => action.Kind != MatchActionKind.TakeBack).ToArray();
+            return state.IsDefending ? Defending(state, moves, selected) : Attacking(state, moves);
         }
+
+        public static string TakeBack(MatchAction offer) => $"Take back · {AmountFormat.Grouped(offer.Price)}";
 
         public static string Reward(MatchEnded ended)
         {

@@ -11,8 +11,13 @@ namespace Durak.Client.Gameplay.ActionBar
         [SerializeField] private TMP_Text _status;
         [SerializeField] private UiButton _action;
         [SerializeField] private TMP_Text _actionLabel;
+        [SerializeField] private UiButton _takeBack;
+        [SerializeField] private TMP_Text _takeBackLabel;
 
         public Observable<Unit> ActionClicked => _action.Clicked;
+
+        // The Gameplay scene has no such button yet.
+        public Observable<Unit> TakeBackClicked => _takeBack ? _takeBack.Clicked : Observable.Empty<Unit>();
 
         public void ShowStatus(string status) => _status.text = status;
 
@@ -23,5 +28,19 @@ namespace Durak.Client.Gameplay.ActionBar
         }
 
         public void HideAction() => _action.gameObject.SetActive(false);
+
+        public void ShowTakeBack(string label)
+        {
+            _takeBackLabel.text = label;
+            _takeBack.gameObject.SetActive(true);
+        }
+
+        public void HideTakeBack()
+        {
+            if (_takeBack)
+            {
+                _takeBack.gameObject.SetActive(false);
+            }
+        }
     }
 }

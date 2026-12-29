@@ -24,6 +24,7 @@ namespace Durak.Contracts
         Concede = 19,
         ProfileChanged = 20,
         MatchEnded = 21,
-        Transfer = 22
+        Transfer = 22,
+        TakeBack = 23
     }
 }
