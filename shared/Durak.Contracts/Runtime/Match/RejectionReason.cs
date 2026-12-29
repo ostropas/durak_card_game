@@ -1,6 +1,6 @@
 namespace Durak.Contracts
 {
-    /// <summary>The rule a rejected command broke. Values are part of the protocol: append only.</summary>
+    /// <summary>Why a command was rejected. Values are part of the protocol: append only.</summary>
     public enum RejectionReason
     {
         GameFinished = 0,
