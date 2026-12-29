@@ -5,12 +5,16 @@ using Durak.Contracts;
 using LitMotion;
 using R3;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.UI;
 using VContainer;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Durak.Client.Gameplay.Cards
 {
     [DisallowMultipleComponent]
-    public sealed class CardPool : MonoBehaviour
+    public sealed class CardPool : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         private static readonly CardArea[] AreasBackToFront = { CardArea.Table, CardArea.Hand };
 
@@ -20,12 +24,18 @@ namespace Durak.Client.Gameplay.Cards
         private readonly Dictionary<Card, CardView> _inPlay = new();
         private readonly HashSet<Card> _unclaimed = new();
         private readonly List<CardView> _leaving = new();
-        private readonly List<CardView> _arriving = new();
+        private readonly List<CardView> _raised = new();
         private readonly Stack<CardView> _free = new();
-        private readonly Subject<CardView> _tapped = new();
+        private readonly CardFingers _fingers = new();
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
+        private CardView _carriedWhenLaid;
         private bool _isChanged;
+
+        public Observable<Card> Tapped => _fingers.Tapped;
+        public Observable<Card> PickedUp => _fingers.PickedUp;
+        public Observable<Card> PutBack => _fingers.PutBack;
+        public Observable<CardDrop> Dropped => _fingers.Dropped.Select(this, static (view, pool) => new CardDrop(view.Card, pool.TableCardUnder(view)));
 
         private float FlightSeconds => _settings.PerformanceMode.CurrentValue ? 0f : (float)MatchFrames.Flight.TotalSeconds;
 
@@ -36,24 +46,72 @@ namespace Durak.Client.Gameplay.Cards
             _scheduler = scheduler;
         }
 
-        public Observable<Card> TappedIn(CardArea area) =>
-            _tapped.Where(area, static (view, area) => view.Area == area).Select(static view => view.Card);
-
         public void Lay(CardArea area, Transform space, IReadOnlyList<CardPlace> places, Transform from, Transform to)
         {
             _layouts[area] = new Layout(space, places, from, to);
             _isChanged = true;
         }
 
+        public void OnPointerDown(PointerEventData finger)
+        {
+            var pressed = finger.pointerPressRaycast.gameObject;
+            var view = pressed ? pressed.GetComponentInParent<CardView>() : null;
+            if (view)
+            {
+                _fingers.Press(finger.pointerId, view, PointOf(finger));
+            }
+        }
+
+        public void OnDrag(PointerEventData finger) => _fingers.Move(finger.pointerId, PointOf(finger), Time.unscaledTime);
+
+        public void OnPointerUp(PointerEventData finger)
+        {
+            _isChanged = true;
+            if (IsCancelled(finger))
+            {
+                _fingers.TakeAway(finger.pointerId);
+                return;
+            }
+
+            _fingers.Release(finger.pointerId, PointOf(finger), Time.unscaledTime);
+        }
+
         private void LateUpdate()
         {
-            if (_isChanged)
+            if (_isChanged || _carriedWhenLaid != _fingers.Carried)
             {
                 _isChanged = false;
+                _carriedWhenLaid = _fingers.Carried;
                 LayCards();
             }
 
             ReturnArrived();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                _fingers.TakeAllAway();
+            }
+        }
+
+        // Android takes a touch away for its own gestures and for a call: the player didn't let the card go.
+        private static bool IsCancelled(PointerEventData finger) =>
+            finger is ExtendedPointerEventData { control: { parent: TouchControl touch } } && touch.phase.ReadValue() == TouchPhase.Canceled;
+
+        private Card TableCardUnder(CardView dropped)
+        {
+            CardView closest = null;
+            foreach (var view in _inPlay.Values)
+            {
+                if (view.Area == CardArea.Table && dropped.LiesOn(view) && (!closest || dropped.DistanceTo(view) < dropped.DistanceTo(closest)))
+                {
+                    closest = view;
+                }
+            }
+
+            return closest ? closest.Card : null;
         }
 
         private void LayCards()
@@ -86,15 +144,22 @@ namespace Durak.Client.Gameplay.Cards
                     }
 
                     var changesArea = isNew || view.Area != area;
-                    if (area == CardArea.Table && changesArea)
+                    var staysOut = !changesArea && IsOutOfHand(view, place);
+                    if (staysOut || (area == CardArea.Table && changesArea))
                     {
-                        _arriving.Add(view);
+                        _raised.Add(view);
                     }
 
-                    view.Show(place.Card, area, place.IsDimmed, place.IsHighlighted);
+                    view.Show(place, area);
                     view.transform.SetSiblingIndex(order++);
+                    if (staysOut)
+                    {
+                        continue;
+                    }
+
                     if (changesArea)
                     {
+                        _fingers.Forget(view);
                         view.FlyTo(position, place.Width, place.TiltDegrees, FlightSeconds, isNew ? place.EntersAfterSeconds : 0f, _scheduler);
                     }
                     else
@@ -104,7 +169,7 @@ namespace Durak.Client.Gameplay.Cards
                 }
             }
 
-            RaiseArrivingAboveTheHand();
+            RaiseAboveTheHand();
 
             foreach (var card in _unclaimed)
             {
@@ -121,14 +186,16 @@ namespace Durak.Client.Gameplay.Cards
             }
         }
 
-        private void RaiseArrivingAboveTheHand()
+        private bool IsOutOfHand(CardView view, CardPlace place) => view.IsPickedUp && (place.IsPlayed || view == _fingers.Carried);
+
+        private void RaiseAboveTheHand()
         {
-            foreach (var view in _arriving)
+            foreach (var view in _raised)
             {
                 view.transform.SetAsLastSibling();
             }
 
-            _arriving.Clear();
+            _raised.Clear();
         }
 
         private void Enter(CardView view, Layout layout, CardPlace place, Vector2 position)
@@ -159,6 +226,7 @@ namespace Durak.Client.Gameplay.Cards
 
         private void Return(CardView view)
         {
+            _fingers.Forget(view);
             view.gameObject.SetActive(false);
             _free.Push(view);
         }
@@ -168,7 +236,6 @@ namespace Durak.Client.Gameplay.Cards
             if (!_free.TryPop(out var view))
             {
                 view = Instantiate(_prefab, transform);
-                view.Tapped.Subscribe(_tapped, static (tapped, all) => all.OnNext(tapped)).AddTo(this);
             }
 
             view.gameObject.SetActive(true);
@@ -176,6 +243,12 @@ namespace Durak.Client.Gameplay.Cards
         }
 
         private Vector2 PointOf(Transform space, Vector2 position) => transform.InverseTransformPoint(space.TransformPoint(position));
+
+        private Vector2 PointOf(PointerEventData finger)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, finger.position, finger.pressEventCamera, out var point);
+            return point;
+        }
 
         // A pile is as wide as its card. A place without a size, such as the opponent's fan, leaves the card as it is.
         private float WidthOf(Transform pile, float otherwise)
@@ -186,7 +259,7 @@ namespace Durak.Client.Gameplay.Cards
 
         private float TiltOf(Transform pile) => Mathf.DeltaAngle(transform.eulerAngles.z, pile.eulerAngles.z);
 
-        private void OnDestroy() => _tapped.Dispose();
+        private void OnDestroy() => _fingers.Dispose();
 
         private sealed class Layout
         {

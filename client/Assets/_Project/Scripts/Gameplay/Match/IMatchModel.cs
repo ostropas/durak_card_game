@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Durak.Contracts;
 using R3;
 
@@ -7,6 +8,7 @@ namespace Durak.Client.Gameplay.Match
     {
         // Null until the cards of a match are dealt.
         ReadOnlyReactiveProperty<MatchState> State { get; }
+        ReadOnlyReactiveProperty<IReadOnlyList<Card>> CardsBeingPlayed { get; }
         ReadOnlyReactiveProperty<SeatStatus> OpponentStatus { get; }
         ReadOnlyReactiveProperty<bool> IsMatchFound { get; }
         ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch { get; }

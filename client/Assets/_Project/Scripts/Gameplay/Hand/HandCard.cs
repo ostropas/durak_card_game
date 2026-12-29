@@ -7,7 +7,8 @@ namespace Durak.Client.Gameplay.Hand
         Dimmed,
         Resting,
         Raised,
-        Selected
+        Selected,
+        Played
     }
 
     public readonly struct HandCard

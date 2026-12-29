@@ -16,19 +16,19 @@ namespace Durak.Client.Gameplay.Match
         public static readonly TimeSpan OpponentShownFor = TimeSpan.FromSeconds(1.2);
 
         private readonly ReactiveProperty<MatchState> _state = new();
+        private readonly ReactiveProperty<IReadOnlyList<Card>> _cardsBeingPlayed = new(Array.Empty<Card>());
         private readonly ReactiveProperty<SeatStatus> _opponentStatus = new();
         private readonly ReactiveProperty<bool> _isMatchFound = new();
         private readonly ReactiveProperty<NextMatchStage> _nextMatchSearch = new(NextMatchStage.NotSearching);
         private readonly ReactiveProperty<MatchEnded> _reward = new();
         private readonly SerialDisposable _takingTheSeat = new();
-        private readonly Subject<Unit> _playRejected = new();
         private readonly IRealtimeClient _client;
         private readonly IConnectionStatusModel _connection;
         private readonly ISceneNavigation _navigation;
         private readonly ILogger _logger;
         private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
-        private readonly Dictionary<uint, MatchAction> _unansweredCardPlays = new();
+        private readonly Dictionary<uint, (MatchAction Action, bool IsRepeat)> _cardPlays = new();
         private MatchFound _match;
         private uint _lastRequestId;
 
@@ -49,11 +49,11 @@ namespace Durak.Client.Gameplay.Match
         }
 
         public ReadOnlyReactiveProperty<MatchState> State => _state;
+        public ReadOnlyReactiveProperty<IReadOnlyList<Card>> CardsBeingPlayed => _cardsBeingPlayed;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => _opponentStatus;
         public ReadOnlyReactiveProperty<bool> IsMatchFound => _isMatchFound;
         public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => _nextMatchSearch;
         public ReadOnlyReactiveProperty<MatchEnded> Reward => _reward;
-        public Observable<Unit> PlayRejected => _playRejected;
 
         public void Initialize()
         {
@@ -72,12 +72,12 @@ namespace Durak.Client.Gameplay.Match
         public void Dispose()
         {
             _state.Dispose();
+            _cardsBeingPlayed.Dispose();
             _opponentStatus.Dispose();
             _isMatchFound.Dispose();
             _takingTheSeat.Dispose();
             _nextMatchSearch.Dispose();
             _reward.Dispose();
-            _playRejected.Dispose();
         }
 
         public void PlayAgain()
@@ -87,19 +87,11 @@ namespace Durak.Client.Gameplay.Match
             _nextMatchSearch.Value = NextMatchStage.Looking;
             _state.Value = null;
             _reward.Value = null;
+            ForgetCardPlays();
             AskForMatch();
         }
 
-        public void Play(MatchAction action)
-        {
-            var requestId = ++_lastRequestId;
-            if (action.Card != null)
-            {
-                _unansweredCardPlays.Add(requestId, action);
-            }
-
-            Send(action, requestId);
-        }
+        public void Play(MatchAction action) => Send(action, isRepeat: false);
 
         public void Concede()
         {
@@ -117,8 +109,15 @@ namespace Durak.Client.Gameplay.Match
             }
         }
 
-        private void Send(MatchAction action, uint requestId)
+        private void Send(MatchAction action, bool isRepeat)
         {
+            var requestId = ++_lastRequestId;
+            if (action.Card != null)
+            {
+                _cardPlays.Add(requestId, (action, isRepeat));
+                ShowCardsBeingPlayed();
+            }
+
             var version = _state.Value.Version;
             switch (action.Kind)
             {
@@ -150,12 +149,12 @@ namespace Durak.Client.Gameplay.Match
                     break;
                 case MessageType.MatchFound:
                     _match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
-                    _unansweredCardPlays.Clear();
                     _isMatchFound.Value = true;
                     TakeTheSeatOrShowTheOpponentFirst();
                     break;
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);
+                    ForgetCardPlays();
                     _opponentStatus.Value = snapshot.Statuses?[1 - snapshot.View.Seat] ?? SeatStatus.Connected;
                     Show(snapshot.StateVersion, Array.Empty<MatchEvent>(), snapshot.View, snapshot.AvailableActions, snapshot.Clocks);
                     break;
@@ -163,7 +162,7 @@ namespace Durak.Client.Gameplay.Match
                     var update = ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload);
                     if (update.Events.Any(static played => played.Kind is MatchEventKind.TrickBeaten or MatchEventKind.CardsTaken))
                     {
-                        _unansweredCardPlays.Clear();
+                        ForgetCardPlays();
                     }
 
                     Show(update.StateVersion, update.Events, update.View, update.AvailableActions, update.Clocks);
@@ -181,8 +180,8 @@ namespace Durak.Client.Gameplay.Match
                     break;
                 case MessageType.CommandReply:
                     var reply = ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload);
-                    ResendIfStale(envelope.RequestId, reply);
-                    Report(reply);
+                    Settle(envelope.RequestId, reply);
+                    LogRejection(reply);
                     break;
             }
         }
@@ -237,26 +236,53 @@ namespace Durak.Client.Gameplay.Match
                 _state.Value = new MatchState(version, events, view, availableActions, clocks?.FirstOrDefault(), isOpponentBot);
                 _takingTheSeat.Disposable = null;
                 _nextMatchSearch.Value = NextMatchStage.NotSearching;
+                ForgetCardPlaysOutside(view.Hand);
             }
         }
 
-        // The update that made a command stale arrives before the reply, so the state here is the one the server refused it at.
-        private void ResendIfStale(uint requestId, CommandReply reply)
+        // The update that takes an accepted card out of the hand arrives after the reply, and the update that made a command stale before it.
+        private void Settle(uint requestId, CommandReply reply)
         {
-            if (_unansweredCardPlays.Remove(requestId, out var action)
-                && reply.Outcome == CommandOutcome.Stale
-                && _state.Value.AvailableActions.Contains(action))
+            if (reply.Outcome == CommandOutcome.Accepted || !_cardPlays.Remove(requestId, out var play))
             {
-                Send(action, ++_lastRequestId);
+                return;
             }
+
+            if (reply.Outcome == CommandOutcome.Stale && !play.IsRepeat && _state.Value.AvailableActions.Contains(play.Action))
+            {
+                Send(play.Action, isRepeat: true);
+                return;
+            }
+
+            ShowCardsBeingPlayed();
         }
 
-        private void Report(CommandReply reply)
+        private void ForgetCardPlaysOutside(IReadOnlyCollection<Card> hand)
+        {
+            foreach (var (requestId, play) in _cardPlays.ToArray())
+            {
+                if (!hand.Contains(play.Action.Card))
+                {
+                    _cardPlays.Remove(requestId);
+                }
+            }
+
+            ShowCardsBeingPlayed();
+        }
+
+        private void ForgetCardPlays()
+        {
+            _cardPlays.Clear();
+            ShowCardsBeingPlayed();
+        }
+
+        private void ShowCardsBeingPlayed() => _cardsBeingPlayed.Value = _cardPlays.Values.Select(static play => play.Action.Card).ToArray();
+
+        private void LogRejection(CommandReply reply)
         {
             if (reply.Outcome == CommandOutcome.Rejected)
             {
                 _logger.LogWarning(nameof(MatchService), $"The server rejected a command: {reply.Reason}");
-                _playRejected.OnNext(Unit.Default);
             }
         }
     }

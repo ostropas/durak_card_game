@@ -2,23 +2,24 @@ using System;
 using Durak.Client.UI.Theme;
 using Durak.Contracts;
 using LitMotion;
-using R3;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Durak.Client.Gameplay.Cards
 {
     [DisallowMultipleComponent]
-    public sealed class CardView : MonoBehaviour, IPointerClickHandler
+    public sealed class CardView : MonoBehaviour
     {
         public const float Aspect = 1.4f;
 
         private const float LiftScale = 0.18f;
+        private const float CarriedScale = 1.08f;
         private const float SwingDegrees = 7f;
 
         private const float FaceUpAtProgress = 0.6f;
+
+        private const float CoveringShareOfHeight = 0.65f;
 
         [SerializeField] private ThemeGraphic _face;
         [SerializeField] private TMP_Text _rank;
@@ -28,7 +29,6 @@ namespace Durak.Client.Gameplay.Cards
         [SerializeField] private GameObject _back;
         [SerializeField] private SuitSprites _suitSprites;
 
-        private readonly Subject<CardView> _tapped = new();
         private MotionHandle _motion;
         private Vector2 _from;
         private Vector2 _to;
@@ -40,8 +40,8 @@ namespace Durak.Client.Gameplay.Cards
         private float _swing;
         private bool _isFaceDown;
         private bool _isBackShown;
+        private bool _isPlayed;
 
-        public Observable<CardView> Tapped => _tapped;
         public Card Card { get; private set; }
         public CardArea Area { get; private set; }
 
@@ -49,12 +49,15 @@ namespace Durak.Client.Gameplay.Cards
         public float Tilt { get; private set; }
 
         public bool IsMoving => _motion.IsActive();
+        public bool IsPickedUp { get; private set; }
+        public bool IsInHand => gameObject.activeSelf && Area == CardArea.Hand && !_isFaceDown && !_isPlayed;
 
-        public void Show(Card card, CardArea area, bool isDimmed, bool isHighlighted)
+        public void Show(CardPlace place, CardArea area)
         {
             Area = area;
-            Show(card, isDimmed);
-            _highlight.SetActive(isHighlighted);
+            _isPlayed = place.IsPlayed;
+            Show(place.Card, place.IsDimmed);
+            _highlight.SetActive(place.IsHighlighted);
         }
 
         public void Show(Card card, bool dimmed)
@@ -77,12 +80,8 @@ namespace Durak.Client.Gameplay.Cards
 
         public void Place(Vector2 position, float width, float tilt)
         {
-            _motion.TryCancel();
-            _to = position;
-            Width = width;
-            Tilt = tilt;
-            _isFaceDown = false;
-            Pose(position, width, tilt, turned: 1f);
+            IsPickedUp = false;
+            MoveAtOnce(position, width, tilt);
         }
 
         public void PlaceFaceDown(Vector2 position, float width)
@@ -101,10 +100,39 @@ namespace Durak.Client.Gameplay.Cards
             MoveTo(position, width, tilt, seconds, startsAfter, scheduler, LiftScale, Mathf.Approximately(left, 0f) ? 0f : Mathf.Sign(left) * SwingDegrees);
         }
 
-        public void OnPointerClick(PointerEventData eventData) => _tapped.OnNext(this);
+        public void PickUp()
+        {
+            if (!IsPickedUp)
+            {
+                IsPickedUp = true;
+                Width *= CarriedScale;
+            }
+        }
+
+        public void Carry(Vector2 position) => MoveAtOnce(position, Width, Tilt);
+
+        public bool LiesOn(CardView other)
+        {
+            var reach = (Width + other.Width) / 2f;
+            var distance = _to - other._to;
+            return Mathf.Abs(distance.x) < reach && Mathf.Abs(distance.y) < reach * Aspect * CoveringShareOfHeight;
+        }
+
+        public float DistanceTo(CardView other) => Vector2.Distance(_to, other._to);
+
+        private void MoveAtOnce(Vector2 position, float width, float tilt)
+        {
+            _motion.TryCancel();
+            _to = position;
+            Width = width;
+            Tilt = tilt;
+            _isFaceDown = false;
+            Pose(position, width, tilt, turned: 1f);
+        }
 
         private void MoveTo(Vector2 position, float width, float tilt, float seconds, float startsAfter, IMotionScheduler scheduler, float lift, float swing)
         {
+            IsPickedUp = false;
             if (position == _to && Mathf.Approximately(width, Width) && Mathf.Approximately(tilt, Tilt))
             {
                 return;
@@ -179,11 +207,7 @@ namespace Durak.Client.Gameplay.Cards
             }
         }
 
-        private void OnDestroy()
-        {
-            _motion.TryCancel();
-            _tapped.Dispose();
-        }
+        private void OnDestroy() => _motion.TryCancel();
 
         private static string Label(Rank rank) => rank switch
         {

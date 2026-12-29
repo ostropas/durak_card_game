@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Gameplay.ActionBar;
+using Durak.Client.Gameplay.Cards;
 using Durak.Client.Gameplay.Hand;
 using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Match;
@@ -44,18 +45,18 @@ namespace Durak.Client.Tests.EditMode
         public readonly ReactiveProperty<bool> Found = new();
         public readonly ReactiveProperty<MatchEnded> Ended = new();
         public readonly List<MatchAction> Played = new();
-        public readonly Subject<Unit> Rejections = new();
+        public readonly ReactiveProperty<IReadOnlyList<Card>> BeingPlayed = new(Array.Empty<Card>());
         public readonly ReactiveProperty<NextMatchStage> Search = new(NextMatchStage.NotSearching);
         public int SearchesForTheNextMatch;
         public int Concessions;
         public int LeavesBeforeTheDeal;
 
         public ReadOnlyReactiveProperty<MatchState> State => Value;
+        public ReadOnlyReactiveProperty<IReadOnlyList<Card>> CardsBeingPlayed => BeingPlayed;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => Status;
         public ReadOnlyReactiveProperty<bool> IsMatchFound => Found;
         public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => Search;
         public ReadOnlyReactiveProperty<MatchEnded> Reward => Ended;
-        public Observable<Unit> PlayRejected => Rejections;
 
         public void PlayAgain() => SearchesForTheNextMatch++;
 
@@ -78,21 +79,26 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeHandView : IHandView
     {
         public readonly Subject<Card> Taps = new();
+        public readonly Subject<Card> PickUps = new();
+        public readonly Subject<Card> PutBacks = new();
+        public readonly Subject<CardDrop> Drops = new();
         public IReadOnlyList<HandCard> Shown;
         public MatchMotion Motion;
 
         public Observable<Card> CardTapped => Taps;
+        public Observable<Card> CardPickedUp => PickUps;
+        public Observable<Card> CardPutBack => PutBacks;
+        public Observable<CardDrop> CardDropped => Drops;
+
+        public void Drop(Card card, Card ontoOrNull = null) => Drops.OnNext(new CardDrop(card, ontoOrNull));
 
         public void Show(IReadOnlyList<HandCard> cards, MatchMotion motion) => (Shown, Motion) = (cards, motion);
     }
 
     internal sealed class FakeTableView : ITableView
     {
-        public readonly Subject<Card> Taps = new();
         public IReadOnlyList<TableCard> Shown;
         public MatchMotion Motion;
-
-        public Observable<Card> CardTapped => Taps;
 
         public void Show(IReadOnlyList<TableCard> cards, MatchMotion motion) => (Shown, Motion) = (cards, motion);
     }

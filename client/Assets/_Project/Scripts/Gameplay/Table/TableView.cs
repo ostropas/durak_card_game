@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using Durak.Client.Gameplay.Cards;
 using Durak.Client.Gameplay.Match;
 using Durak.Contracts;
-using R3;
 using UnityEngine;
 
 namespace Durak.Client.Gameplay.Table
@@ -22,8 +21,6 @@ namespace Durak.Client.Gameplay.Table
         [SerializeField] private CardPool _cards;
         [SerializeField] private RectTransform _opponent;
         [SerializeField] private RectTransform _discard;
-
-        public Observable<Card> CardTapped => _cards.TappedIn(CardArea.Table);
 
         public void Show(IReadOnlyList<TableCard> cards, MatchMotion motion)
         {

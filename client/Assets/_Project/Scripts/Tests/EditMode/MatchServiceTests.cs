@@ -1,11 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using NUnit.Framework;
-using R3;
 using UnityEngine;
 using static Durak.Client.Tests.EditMode.Matches;
 
@@ -332,6 +332,90 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void AcceptedCard_IsBeingPlayedUntilItLeavesTheHand()
+        {
+            Found(Match);
+            Update(3, new[] { Attack(SixOfClubs), Attack(TenOfClubs) });
+            Assert.That(CardsBeingPlayed, Is.Empty);
+
+            _service.Play(Attack(SixOfClubs));
+            Assert.That(CardsBeingPlayed, Is.EqualTo(new[] { SixOfClubs }));
+            Reply(_client.LastRequestId, CommandOutcome.Accepted);
+            Assert.That(CardsBeingPlayed, Is.EqualTo(new[] { SixOfClubs }), "the reply arrives before the update");
+            Update(4, new[] { Attack(TenOfClubs) });
+
+            Assert.That(CardsBeingPlayed, Is.Empty);
+        }
+
+        [Test]
+        public void CardSentAgain_IsBeingPlayedUntilItIsStaleASecondTime()
+        {
+            var plays = new[] { Attack(SixOfClubs), Attack(TenOfClubs) };
+            Found(Match);
+            Update(3, plays);
+            _service.Play(plays[0]);
+
+            Update(4, plays);
+            Assert.That(CardsBeingPlayed, Is.EqualTo(new[] { SixOfClubs }), "the opponent moved first");
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+            Assert.That(CardsBeingPlayed, Is.EqualTo(new[] { SixOfClubs }), "sent again");
+            Update(5, plays);
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+
+            Assert.That(CardsBeingPlayed, Is.Empty);
+        }
+
+        [Test]
+        public void RefusedCard_IsNoLongerBeingPlayed_WhileTheOtherOneIs([Values] bool stale)
+        {
+            Found(Match);
+            Update(3, new[] { Attack(SixOfClubs), Attack(TenOfClubs) });
+            _service.Play(Attack(SixOfClubs));
+            var refused = _client.LastRequestId;
+            _service.Play(Attack(TenOfClubs));
+            Assert.That(CardsBeingPlayed, Is.EquivalentTo(new[] { SixOfClubs, TenOfClubs }));
+
+            if (stale)
+            {
+                _client.Receive(
+                    MessageType.MatchUpdate,
+                    new MatchUpdate(4, Array.Empty<MatchEvent>(), View(new[] { SixOfClubs, TenOfClubs }), new[] { Attack(TenOfClubs) }));
+            }
+
+            Reply(refused, stale ? CommandOutcome.Stale : CommandOutcome.Rejected);
+
+            Assert.That(CardsBeingPlayed, Is.EqualTo(new[] { TenOfClubs }));
+        }
+
+        [TestCase(MatchEventKind.TrickBeaten)]
+        [TestCase(MatchEventKind.CardsTaken)]
+        public void EndOfBout_LeavesNoCardBeingPlayed(MatchEventKind endOfBout)
+        {
+            Found(Match);
+            Update(3, SixOfClubs);
+            _service.Play(Attack(SixOfClubs));
+
+            Update(4, new[] { Attack(SixOfClubs) }, new MatchEvent(endOfBout, null, null, null, 2));
+
+            Assert.That(CardsBeingPlayed, Is.Empty);
+        }
+
+        [Test]
+        public void CardPlayedIntoALostConnection_IsBeingPlayedUntilTheSnapshot()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            _service.Play(Attack(SixOfClubs));
+
+            Welcome(Match);
+            Found(Match);
+            Assert.That(CardsBeingPlayed, Is.EqualTo(new[] { SixOfClubs }));
+            Snapshot(3, SixOfClubs);
+
+            Assert.That(CardsBeingPlayed, Is.Empty);
+        }
+
+        [Test]
         public void Reconnect_ToTheRunningMatch_AsksForItAndKeepsTheTable()
         {
             Found(Match);
@@ -508,23 +592,20 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void RejectedCommand_IsReportedAndLoggedWithItsReason()
+        public void RejectedCommand_IsLoggedWithItsReason()
         {
-            var rejections = 0;
-            _service.PlayRejected.Subscribe(_ => rejections++).AddTo(_lifetime);
             _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Accepted, null));
             _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Stale, null));
             Assert.That(_log.Messages, Is.Empty);
-            Assert.That(rejections, Is.Zero);
 
             _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Rejected, RejectionReason.CardNotInHand));
 
-            Assert.That(rejections, Is.EqualTo(1));
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
             Assert.That(_log.Messages[0], Does.Contain(nameof(RejectionReason.CardNotInHand)));
         }
 
         private MatchState State => _service.State.CurrentValue;
+        private IReadOnlyList<Card> CardsBeingPlayed => _service.CardsBeingPlayed.CurrentValue;
 
         private void Welcome(Guid? activeMatch) => _client.Receive(MessageType.Welcome, new Welcome(Player, activeMatch));
 
@@ -538,7 +619,10 @@ namespace Durak.Client.Tests.EditMode
             _client.Receive(MessageType.MatchUpdate, new MatchUpdate(version, Array.Empty<MatchEvent>(), View(new[] { card }), new[] { Attack(card) }));
 
         private void Update(int version, MatchAction[] actions, params MatchEvent[] events) =>
-            _client.Receive(MessageType.MatchUpdate, new MatchUpdate(version, events, View(), actions));
+            _client.Receive(MessageType.MatchUpdate, new MatchUpdate(version, events, View(CardsOf(actions)), actions));
+
+        private static Card[] CardsOf(IEnumerable<MatchAction> actions) =>
+            actions.Where(action => action.Card != null).Select(action => action.Card).ToArray();
 
         private void Reply(uint requestId, CommandOutcome outcome) =>
             _client.Receive(MessageType.CommandReply, new CommandReply(outcome, null), requestId);

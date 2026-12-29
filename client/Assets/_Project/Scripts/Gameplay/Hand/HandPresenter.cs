@@ -29,16 +29,38 @@ namespace Durak.Client.Gameplay.Hand
         public void Initialize()
         {
             _playback.Shown
-                .CombineLatest(_model.State, _playback.ActionsOnceShown, _play.Selected, static (shown, latest, actions, selected) => (Cards: Arrange(shown, latest, actions, selected), shown?.Motion))
+                .CombineLatest(
+                    _model.State,
+                    _playback.ActionsOnceShown,
+                    _play.Selected,
+                    _model.CardsBeingPlayed,
+                    static (shown, latest, actions, selected, played) => (Cards: Arrange(shown, latest, actions, selected, played), shown?.Motion))
                 .Subscribe(_view, static (hand, view) => view.Show(hand.Cards, hand.Motion ?? MatchMotion.Appear))
                 .AddTo(_lifetime);
 
             _view.CardTapped
-                .Subscribe(_play, static (card, play) => play.TapHandCard(card))
+                .Subscribe(_play, static (card, play) => play.Tap(card))
+                .AddTo(_lifetime);
+
+            _view.CardPickedUp
+                .Subscribe(_play, static (card, play) => play.PickUp(card))
+                .AddTo(_lifetime);
+
+            _view.CardPutBack
+                .Subscribe(_play, static (_, play) => play.PutBack())
+                .AddTo(_lifetime);
+
+            _view.CardDropped
+                .Subscribe(_play, static (drop, play) => play.Drop(drop.Card, drop.OntoOrNull))
                 .AddTo(_lifetime);
         }
 
-        private static IReadOnlyList<HandCard> Arrange(MatchFrame shown, MatchState latest, IReadOnlyList<MatchAction> actions, Card selected)
+        private static IReadOnlyList<HandCard> Arrange(
+            MatchFrame shown,
+            MatchState latest,
+            IReadOnlyList<MatchAction> actions,
+            Card selected,
+            IReadOnlyList<Card> played)
         {
             if (shown == null || latest == null)
             {
@@ -58,13 +80,17 @@ namespace Durak.Client.Gameplay.Hand
 
             HandCardPose Pose(Card card)
             {
-                var isPlayedAlready = !latest.View.Hand.Contains(card);
-                if (card == selected || isPlayedAlready)
+                if (played.Contains(card) || !latest.View.Hand.Contains(card))
                 {
-                    return HandCardPose.Selected;
+                    return HandCardPose.Played;
                 }
 
-                return playable.Contains(card) ? playablePose : HandCardPose.Dimmed;
+                if (!playable.Contains(card))
+                {
+                    return HandCardPose.Dimmed;
+                }
+
+                return card == selected ? HandCardPose.Selected : playablePose;
             }
         }
     }
