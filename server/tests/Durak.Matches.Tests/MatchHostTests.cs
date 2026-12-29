@@ -59,6 +59,33 @@ public sealed class MatchHostTests
     }
 
     [Fact]
+    public async Task TransferredAttack_ReachesEveryPlayerWithTheRolesChanged()
+    {
+        var duel = Deal(AliceHand, bob: "7♦ 9♥ Q♣ K♣ Q♠ K♠", stock: "7♥ 8♥ A♦");
+        await duel.SnapshotAsync(Alice);
+        await duel.SnapshotAsync(Bob);
+        duel.Send(Alice, MessageType.Attack, new Attack(0, Card("9♣")));
+        await duel.ReplyAsync(Alice);
+        await duel.UpdateAsync(Alice);
+        var attack = await duel.UpdateAsync(Bob);
+
+        duel.Send(Bob, MessageType.Transfer, new Transfer(1, Card("9♥")));
+
+        Assert.Contains(new MatchAction(MatchActionKind.Transfer, Card("9♥"), null), attack.AvailableActions);
+        Assert.Equal(CommandOutcome.Accepted, (await duel.ReplyAsync(Bob)).Outcome);
+        var alice = await duel.UpdateAsync(Alice);
+        var bob = await duel.UpdateAsync(Bob);
+        Assert.All([alice, bob], update =>
+        {
+            Assert.Equal([new MatchEvent(MatchEventKind.CardTransferred, 1, Card("9♥"), null, 0)], update.Events);
+            Assert.Equal((1, 0), (update.View.Attacker, update.View.Defender));
+            Assert.Equal([new SeatClock(0, 30_000, 30_000)], update.Clocks);
+        });
+        Assert.Contains(new MatchAction(MatchActionKind.Take, null, null), alice.AvailableActions);
+        Assert.DoesNotContain(new MatchAction(MatchActionKind.Take, null, null), bob.AvailableActions);
+    }
+
+    [Fact]
     public async Task RepeatedCommand_IsStaleAndChangesNothing()
     {
         var duel = await DealAndSkipSnapshots();

@@ -105,14 +105,16 @@ public sealed class SignInTests
     }
 
     [Fact]
-    public async Task ClientFromBeforeTheTransfer_StillSignsIn()
+    public async Task ClientFromBeforeTheTransfer_IsToldToUpdate()
     {
         using var server = new TestServer();
         using var client = await server.ConnectAsync();
 
         await client.SendHelloAsync(server.Tokens.Issue("alice"), protocolVersion: 1);
 
-        Assert.Equal(MessageType.Welcome, (await client.ReceiveAsync()).Type);
+        var refusal = await client.ReceiveAsync();
+        Assert.Equal(MessageType.UpdateRequired, refusal.Type);
+        Assert.Equal(new UpdateRequired(2), ProtocolSerializer.Deserialize<UpdateRequired>(refusal.Payload));
     }
 
     [Fact]

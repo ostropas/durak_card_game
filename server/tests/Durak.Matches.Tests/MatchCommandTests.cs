@@ -21,6 +21,7 @@ public sealed class MatchCommandTests
     public void Read_TellsTheCommandsApart()
     {
         Assert.Equal(new GameCommand.Attack(Cards.Card("9♣")), MatchCommand.Read(Envelope(MessageType.Attack, new Attack(1, HostedDuel.Card("9♣")))).Command);
+        Assert.Equal(new GameCommand.Transfer(Cards.Card("9♣")), MatchCommand.Read(Envelope(MessageType.Transfer, new Transfer(1, HostedDuel.Card("9♣")))).Command);
         Assert.Equal(new GameCommand.Take(), MatchCommand.Read(Envelope(MessageType.Take, new Take(1))).Command);
         Assert.Equal(new GameCommand.Done(), MatchCommand.Read(Envelope(MessageType.Done, new Done(1))).Command);
     }
@@ -30,6 +31,12 @@ public sealed class MatchCommandTests
     {
         Assert.Throws<MessagePackSerializationException>(() => MatchCommand.Read(Envelope(MessageType.Attack, new Attack(1, null))));
         Assert.Throws<MessagePackSerializationException>(() => MatchCommand.Read(Envelope(MessageType.Defend, new Defend(1, null, HostedDuel.Card("9♣")))));
+    }
+
+    [Fact]
+    public void Read_KeepsTheVersionOfATransfer()
+    {
+        Assert.Equal(7, MatchCommand.Read(Envelope(MessageType.Transfer, new Transfer(7, HostedDuel.Card("9♣")))).StateVersion);
     }
 
     [Fact]

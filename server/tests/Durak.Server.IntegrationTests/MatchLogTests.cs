@@ -57,6 +57,7 @@ public sealed class MatchLogTests
         [
             new GameCommand.Attack(new(Domain.Rank.Ten, Domain.Suit.Hearts)),
             new GameCommand.Defend(new(Domain.Rank.Ten, Domain.Suit.Hearts), new(Domain.Rank.Six, Domain.Suit.Spades)),
+            new GameCommand.Transfer(new(Domain.Rank.Ten, Domain.Suit.Clubs)),
             new GameCommand.Take(),
             new GameCommand.Done(),
             new GameCommand.Concede(),

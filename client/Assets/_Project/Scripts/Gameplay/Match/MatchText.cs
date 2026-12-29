@@ -91,7 +91,12 @@ namespace Durak.Client.Gameplay.Match
                 return "Your attack: play any card";
             }
 
-            return taking ? "Throw in more?" : "Throw in or finish";
+            if (taking)
+            {
+                return "Throw in more?";
+            }
+
+            return actions.Any(static action => action.Kind == MatchActionKind.Done) ? "Throw in or finish" : "Throw in or wait";
         }
     }
 }

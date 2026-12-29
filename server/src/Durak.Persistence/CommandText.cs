@@ -10,6 +10,7 @@ internal static class CommandText
         {
             GameCommand.Attack attack => $"Attack {Write(attack.Card)}",
             GameCommand.Defend defend => $"Defend {Write(defend.AttackCard)} {Write(defend.Card)}",
+            GameCommand.Transfer transfer => $"Transfer {Write(transfer.Card)}",
             GameCommand.Take => "Take",
             GameCommand.Done => "Done",
             GameCommand.Concede => "Concede",
@@ -23,6 +24,7 @@ internal static class CommandText
         {
             ["Attack", var first] when TryReadCard(first) is { } card => new GameCommand.Attack(card),
             ["Defend", var first, var second] when TryReadCard(first) is { } attackCard && TryReadCard(second) is { } card => new GameCommand.Defend(attackCard, card),
+            ["Transfer", var first] when TryReadCard(first) is { } card => new GameCommand.Transfer(card),
             ["Take"] => new GameCommand.Take(),
             ["Done"] => new GameCommand.Done(),
             ["Concede"] => new GameCommand.Concede(),

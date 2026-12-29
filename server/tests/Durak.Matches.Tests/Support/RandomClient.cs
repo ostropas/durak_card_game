@@ -64,6 +64,7 @@ internal sealed class RandomClient(Func<Task<Envelope>> receive, Action<Envelope
         {
             MatchActionKind.Attack => Write(MessageType.Attack, new Attack(version, action.Card)),
             MatchActionKind.Defend => Write(MessageType.Defend, new Defend(version, action.AttackCard, action.Card)),
+            MatchActionKind.Transfer => Write(MessageType.Transfer, new Transfer(version, action.Card)),
             MatchActionKind.Take => Write(MessageType.Take, new Take(version)),
             MatchActionKind.Done => Write(MessageType.Done, new Done(version)),
             _ => throw new InvalidOperationException($"Unknown action {action.Kind}."),

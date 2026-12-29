@@ -61,6 +61,25 @@ public sealed class EasyBotTests
     }
 
     [Fact]
+    public void Transfer_GoesBeforeADefense()
+    {
+        var duel = Duel.Deal(alice: "7♥ 9♠ 10♣ K♠ 6♦ 9♦", bob: "8♥ 7♠ J♥ Q♥ 7♦ 8♦");
+        duel.Accept(Duel.Alice, Command.Attack("7♥"));
+
+        Assert.Equal(Command.Transfer("7♠"), Choose(duel, Duel.Bob));
+    }
+
+    [Fact]
+    public void Transfer_DoesNotSpendATrump()
+    {
+        var duel = Duel.Deal(alice: "7♠ 9♠ 10♣ K♠ 6♦ 9♦", bob: "8♠ 8♥ J♥ Q♥ 7♦ 8♦");
+        duel.Accept(Duel.Alice, Command.Attack("7♠"));
+
+        Assert.Contains(Command.Transfer("7♦"), duel.Game.GetAvailableActions(Duel.Bob));
+        Assert.Equal(Command.Defend("7♠", "8♠"), Choose(duel, Duel.Bob));
+    }
+
+    [Fact]
     public void ThrowIn_AddsTheLowestPlainCardOfAMatchingRank()
     {
         var duel = Duel.Deal(alice: "6♥ 7♠ 6♠ K♠ 6♦ 9♦", BobHand);

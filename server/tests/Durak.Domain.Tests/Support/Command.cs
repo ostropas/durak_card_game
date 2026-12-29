@@ -15,4 +15,9 @@ internal static class Command
     {
         return new GameCommand.Defend(Cards.Card(attackCard), Cards.Card(card));
     }
+
+    public static GameCommand Transfer(string card)
+    {
+        return new GameCommand.Transfer(Cards.Card(card));
+    }
 }

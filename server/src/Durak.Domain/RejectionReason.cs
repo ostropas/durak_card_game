@@ -14,4 +14,5 @@ public enum RejectionReason
     NothingToTake,
     EmptyTable,
     UndefendedCards,
+    DefenseStarted,
 }

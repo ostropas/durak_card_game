@@ -209,6 +209,7 @@ namespace Durak.Client.Tests.EditMode
             AssertStatus("Your attack: play any card", State(actions: new[] { Attack(SixOfClubs) }));
             AssertStatus("Opponent is defending", State(table: Table(SixOfClubs)));
             AssertStatus("Throw in or finish", State(table: Table(SixOfClubs), actions: answers));
+            AssertStatus("Throw in or wait", State(table: Table(SixOfClubs), actions: new[] { Attack(EightOfClubs) }));
             AssertStatus("Throw in more?", State(table: Table(SixOfClubs), actions: answers, phase: MatchPhase.Taking));
             AssertStatus("Bot takes the cards", State(table: Table(SixOfClubs), phase: MatchPhase.Taking, againstBot: true));
         }

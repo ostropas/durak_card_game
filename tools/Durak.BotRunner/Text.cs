@@ -19,6 +19,7 @@ internal static class Text
         {
             GameEvent.CardAttacked attacked => $"{Player(attacked.Player)} attacks with {Card(attacked.Card)}",
             GameEvent.CardDefended defended => $"{Player(defended.Player)} beats {Card(defended.AttackCard)} with {Card(defended.Card)}",
+            GameEvent.CardTransferred transferred => $"{Player(transferred.Player)} transfers with {Card(transferred.Card)}",
             GameEvent.TakeDeclared taking => $"{Player(taking.Player)} takes",
             GameEvent.PlayerDone done => $"{Player(done.Player)} is done",
             GameEvent.TrickBeaten beaten => $"  {beaten.CardCount} cards go to the discard pile",
