@@ -39,6 +39,12 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 32115a92d5b744a019f4c987d7544dab
+    m_Address: Cards
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 44efa9834419d4f00a60a66ca8000000
     m_Address: Sfx_Toggle
     m_ReadOnly: 0

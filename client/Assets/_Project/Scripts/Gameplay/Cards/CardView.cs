@@ -1,8 +1,6 @@
-using System;
 using Durak.Client.UI.Theme;
 using Durak.Contracts;
 using LitMotion;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,13 +19,11 @@ namespace Durak.Client.Gameplay.Cards
 
         private const float CoveringShareOfHeight = 0.65f;
 
-        [SerializeField] private ThemeGraphic _face;
-        [SerializeField] private TMP_Text _rank;
-        [SerializeField] private Image[] _suits;
-        [SerializeField] private ThemeGraphic[] _ink;
+        [SerializeField] private Image _face;
+        [SerializeField] private ThemeGraphic _faceTint;
         [SerializeField] private GameObject _highlight;
         [SerializeField] private GameObject _back;
-        [SerializeField] private SuitSprites _suitSprites;
+        [SerializeField] private CardFaces _faces;
 
         private MotionHandle _motion;
         private Vector2 _from;
@@ -63,18 +59,8 @@ namespace Durak.Client.Gameplay.Cards
         public void Show(Card card, bool dimmed)
         {
             Card = card;
-            _rank.text = Label(card.Rank);
-            foreach (var suit in _suits)
-            {
-                suit.sprite = _suitSprites.Get(card.Suit);
-            }
-
-            foreach (var ink in _ink)
-            {
-                ink.SetToken(SuitSprites.Color(card.Suit));
-            }
-
-            _face.SetToken(dimmed ? ThemeColor.CardFaceDimmed : ThemeColor.CardFace);
+            _face.sprite = _faces.Get(card);
+            _faceTint.SetToken(dimmed ? ThemeColor.CardFaceDimmed : ThemeColor.CardFace);
             _highlight.SetActive(false);
         }
 
@@ -208,19 +194,5 @@ namespace Durak.Client.Gameplay.Cards
         }
 
         private void OnDestroy() => _motion.TryCancel();
-
-        private static string Label(Rank rank) => rank switch
-        {
-            Rank.Six => "6",
-            Rank.Seven => "7",
-            Rank.Eight => "8",
-            Rank.Nine => "9",
-            Rank.Ten => "10",
-            Rank.Jack => "J",
-            Rank.Queen => "Q",
-            Rank.King => "K",
-            Rank.Ace => "A",
-            _ => throw new ArgumentOutOfRangeException(nameof(rank), rank, null)
-        };
     }
 }
