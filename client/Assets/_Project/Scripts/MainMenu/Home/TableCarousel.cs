@@ -29,7 +29,8 @@ namespace Durak.Client.MainMenu.Home
         private int? _finger;
         private int _shown;
         private float _position;
-        private float _grabbedAt;
+        private float _draggedFrom;
+        private float _fingerFrom;
 
         public Observable<int> Requested => _requested ??= Observable.Merge(
             _previous.Clicked.Select(this, static (_, carousel) => carousel._shown - 1),
@@ -62,7 +63,8 @@ namespace Durak.Client.MainMenu.Home
 
             _finger = eventData.pointerId;
             _glide.TryCancel();
-            _grabbedAt = _position + PagesFromCentre(eventData);
+            _draggedFrom = _position;
+            _fingerFrom = PagesFromCentre(eventData);
         }
 
         public void OnDrag(PointerEventData eventData)
@@ -72,7 +74,7 @@ namespace Durak.Client.MainMenu.Home
                 return;
             }
 
-            var wanted = _grabbedAt - PagesFromCentre(eventData);
+            var wanted = _draggedFrom + _fingerFrom - PagesFromCentre(eventData);
             var within = Mathf.Clamp(wanted, 0f, Last);
             Slide(within + (wanted - within) * PullBeyondTheEnds);
         }
@@ -85,7 +87,7 @@ namespace Durak.Client.MainMenu.Home
             }
 
             _finger = null;
-            var travelled = _position - _shown;
+            var travelled = _position - _draggedFrom;
             var step = Mathf.Abs(travelled) < TurningShareOfPage ? 0 : (int)Mathf.Sign(travelled);
             _swiped.OnNext(Mathf.Clamp(_shown + step, 0, Last));
         }

@@ -67,6 +67,23 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_requested, Is.EqualTo(new[] { 0, _last }));
         }
 
+        [TestCase(-0.3f, 2, TestName = "Swiped on during a glide")]
+        [TestCase(-0.1f, 1, TestName = "Touched during a glide")]
+        [TestCase(0.3f, 0, TestName = "Swiped back during a glide")]
+        public void ASwipeDuringAGlide_CountsFromTheTableTheGlideLeadsTo(float pages, int expected)
+        {
+            var motions = new ManualMotionDispatcher();
+            _carousel.Place(0);
+            _carousel.Glide(1, motions.Scheduler);
+            motions.Update(0.1d);
+            Assert.That(MiddleOf(1), Is.GreaterThan(0.2f * Width));
+            using var subscription = _carousel.Requested.Subscribe(_requested.Add);
+
+            Swipe(pages);
+
+            Assert.That(_requested, Is.EqualTo(new[] { expected }));
+        }
+
         [Test]
         public void ASecondFinger_NeitherMovesTheTrackNorTurnsIt()
         {
