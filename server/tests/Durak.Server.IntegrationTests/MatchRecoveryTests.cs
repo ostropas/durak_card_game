@@ -308,6 +308,7 @@ public sealed class MatchRecoveryTests
         {
             MatchActionKind.Attack => new Envelope(MessageType.Attack, 3, ProtocolSerializer.Serialize(new Attack(version, action.Card))),
             MatchActionKind.Defend => new Envelope(MessageType.Defend, 3, ProtocolSerializer.Serialize(new Defend(version, action.AttackCard, action.Card))),
+            MatchActionKind.Transfer => new Envelope(MessageType.Transfer, 3, ProtocolSerializer.Serialize(new Transfer(version, action.Card))),
             MatchActionKind.Take => new Envelope(MessageType.Take, 3, ProtocolSerializer.Serialize(new Take(version))),
             MatchActionKind.Done => new Envelope(MessageType.Done, 3, ProtocolSerializer.Serialize(new Done(version))),
             _ => throw new InvalidOperationException($"Unknown action {action.Kind}."),

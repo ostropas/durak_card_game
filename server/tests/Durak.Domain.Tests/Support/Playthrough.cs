@@ -50,11 +50,12 @@ internal sealed class Playthrough
         var first = deck[_choices.Next(deck.Count)];
         var second = deck[_choices.Next(deck.Count)];
 
-        GameCommand command = _choices.Next(4) switch
+        GameCommand command = _choices.Next(5) switch
         {
             0 => new GameCommand.Attack(first),
             1 => new GameCommand.Defend(first, second),
-            2 => new GameCommand.Take(),
+            2 => new GameCommand.Transfer(first),
+            3 => new GameCommand.Take(),
             _ => new GameCommand.Done(),
         };
 

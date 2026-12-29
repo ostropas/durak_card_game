@@ -16,7 +16,7 @@ public sealed class RulesVersionTests
         var played = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, Games).Select(Play)))));
 
         // Different games mean that a match stored before this change replays differently: raise RulesVersion together with the hash.
-        Assert.Equal((1, "B91803D1ED3C84910B4A1DE8B89BEDF37BF9CFA8D4C819A134374A38D00B5128"), (DurakGame.RulesVersion, played));
+        Assert.Equal((2, "CBAD9D6125397CF27464D38906CDF9F8C60756ACE654BE429244DBEAA9A3EA8A"), (DurakGame.RulesVersion, played));
     }
 
     private static string Play(int number)
@@ -55,6 +55,7 @@ public sealed class RulesVersionTests
         {
             GameCommand.Attack attack => $"a{Describe(attack.Card)}",
             GameCommand.Defend defend => $"d{Describe(defend.AttackCard)}{Describe(defend.Card)}",
+            GameCommand.Transfer transfer => $"r{Describe(transfer.Card)}",
             GameCommand.Take => "t",
             GameCommand.Done => "e",
             _ => throw new ArgumentOutOfRangeException(nameof(command)),

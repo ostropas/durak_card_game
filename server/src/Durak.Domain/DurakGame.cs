@@ -4,7 +4,7 @@ namespace Durak.Domain;
 
 public sealed class DurakGame
 {
-    public const int RulesVersion = 1;
+    public const int RulesVersion = 2;
 
     private const int MinSeats = 2;
     private const int MaxSeats = 6;
@@ -146,6 +146,7 @@ public sealed class DurakGame
         foreach (var card in _hands[seat])
         {
             yield return new GameCommand.Attack(card);
+            yield return new GameCommand.Transfer(card);
 
             foreach (var slot in _table)
             {
@@ -176,6 +177,7 @@ public sealed class DurakGame
         {
             GameCommand.Attack attack => ValidateAttack(seat, attack.Card),
             GameCommand.Defend defend => ValidateDefend(seat, defend.AttackCard, defend.Card),
+            GameCommand.Transfer transfer => ValidateTransfer(seat, transfer.Card),
             GameCommand.Take => ValidateTake(seat),
             GameCommand.Done => ValidateDone(seat),
             GameCommand.Concede => null,
@@ -205,7 +207,7 @@ public sealed class DurakGame
             return RejectionReason.RankNotOnTable;
         }
 
-        if (_table.Length >= AttackLimit())
+        if (_table.Length >= AttackLimit(_defender))
         {
             return RejectionReason.AttackLimitReached;
         }
@@ -238,6 +240,47 @@ public sealed class DurakGame
         if (!card.Beats(attackCard, _trump.Suit))
         {
             return RejectionReason.DoesNotBeat;
+        }
+
+        return null;
+    }
+
+    private RejectionReason? ValidateTransfer(int seat, Card card)
+    {
+        if (seat != _defender)
+        {
+            return RejectionReason.NotYourTurn;
+        }
+
+        if (_phase == GamePhase.Taking)
+        {
+            return RejectionReason.AlreadyTaking;
+        }
+
+        if (_table.IsEmpty)
+        {
+            return RejectionReason.EmptyTable;
+        }
+
+        if (!_hands[seat].Contains(card))
+        {
+            return RejectionReason.CardNotInHand;
+        }
+
+        if (_table.Any(slot => slot.Defense is not null))
+        {
+            return RejectionReason.DefenseStarted;
+        }
+
+        if (!IsRankOnTable(card.Rank))
+        {
+            return RejectionReason.RankNotOnTable;
+        }
+
+        var nextDefender = NextWithCards(seat + 1);
+        if (nextDefender == seat || _table.Length >= AttackLimit(nextDefender))
+        {
+            return RejectionReason.AttackLimitReached;
         }
 
         return null;
@@ -303,6 +346,14 @@ public sealed class DurakGame
                 events.Add(new GameEvent.CardDefended(player, defend.AttackCard, defend.Card));
                 break;
 
+            case GameCommand.Transfer transfer:
+                RemoveFromHand(seat, transfer.Card);
+                _table = _table.Add(new TableSlot(transfer.Card, null));
+                _attacker = seat;
+                _defender = NextWithCards(seat + 1);
+                events.Add(new GameEvent.CardTransferred(player, transfer.Card));
+                break;
+
             case GameCommand.Take:
                 _phase = GamePhase.Taking;
                 _done = [];
@@ -330,7 +381,7 @@ public sealed class DurakGame
             return;
         }
 
-        if (_table.Length < AttackLimit() && Throwers().Any(seat => !_done.Contains(seat)))
+        if (_table.Length < AttackLimit(_defender) && Throwers().Any(seat => !_done.Contains(seat)))
         {
             return;
         }
@@ -397,10 +448,10 @@ public sealed class DurakGame
         events.Add(new GameEvent.CardsDrawn(_seats[seat], count));
     }
 
-    private int AttackLimit()
+    private int AttackLimit(int defender)
     {
         var defended = _table.Count(slot => slot.Defense is not null);
-        var defenderHandAtTrickStart = _hands[_defender].Length + defended;
+        var defenderHandAtTrickStart = _hands[defender].Length + defended;
         var trickLimit = _firstTrick ? FirstTrickMaxAttackCards : MaxAttackCards;
         return Math.Min(trickLimit, defenderHandAtTrickStart);
     }

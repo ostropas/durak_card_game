@@ -2,7 +2,7 @@ namespace Durak.Server;
 
 internal sealed class RealtimeOptions
 {
-    public int MinProtocolVersion { get; init; } = 1;
+    public int MinProtocolVersion { get; init; } = 2;
 
     public TimeSpan HelloDeadline { get; init; } = TimeSpan.FromSeconds(10);
 

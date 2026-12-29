@@ -25,6 +25,7 @@ internal static class ContractMapping
         {
             GameCommand.Attack attack => new(Contracts.MatchActionKind.Attack, attack.Card.ToContract(), null),
             GameCommand.Defend defend => new(Contracts.MatchActionKind.Defend, defend.Card.ToContract(), defend.AttackCard.ToContract()),
+            GameCommand.Transfer transfer => new(Contracts.MatchActionKind.Transfer, transfer.Card.ToContract(), null),
             GameCommand.Take => new(Contracts.MatchActionKind.Take, null, null),
             GameCommand.Done => new(Contracts.MatchActionKind.Done, null, null),
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
@@ -37,6 +38,7 @@ internal static class ContractMapping
         {
             GameEvent.CardAttacked e => new(Contracts.MatchEventKind.CardAttacked, seats.SeatOf(e.Player), e.Card.ToContract(), null, 0),
             GameEvent.CardDefended e => new(Contracts.MatchEventKind.CardDefended, seats.SeatOf(e.Player), e.Card.ToContract(), e.AttackCard.ToContract(), 0),
+            GameEvent.CardTransferred e => new(Contracts.MatchEventKind.CardTransferred, seats.SeatOf(e.Player), e.Card.ToContract(), null, 0),
             GameEvent.TakeDeclared e => new(Contracts.MatchEventKind.TakeDeclared, seats.SeatOf(e.Player), null, null, 0),
             GameEvent.PlayerDone e => new(Contracts.MatchEventKind.PlayerDone, seats.SeatOf(e.Player), null, null, 0),
             GameEvent.TrickBeaten e => new(Contracts.MatchEventKind.TrickBeaten, null, null, null, e.CardCount),

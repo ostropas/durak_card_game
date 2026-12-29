@@ -14,7 +14,7 @@ public static class EasyBot
         var take = actions.OfType<GameCommand.Take>().FirstOrDefault();
         if (take is not null)
         {
-            return (GameCommand?)CheapestDefense(view, actions, trump) ?? take;
+            return PlainTransfer(actions, trump) ?? (GameCommand?)CheapestDefense(view, actions, trump) ?? take;
         }
 
         var attacks = actions.OfType<GameCommand.Attack>();
@@ -25,6 +25,11 @@ public static class EasyBot
 
         return attacks.Where(attack => attack.Card.Suit != trump).MinBy(attack => Cost(attack.Card, trump))
             ?? (GameCommand?)actions.OfType<GameCommand.Done>().FirstOrDefault();
+    }
+
+    private static GameCommand.Transfer? PlainTransfer(IReadOnlyList<GameCommand> actions, Suit trump)
+    {
+        return actions.OfType<GameCommand.Transfer>().FirstOrDefault(transfer => transfer.Card.Suit != trump);
     }
 
     private static GameCommand.Defend? CheapestDefense(PlayerView view, IReadOnlyList<GameCommand> actions, Suit trump)

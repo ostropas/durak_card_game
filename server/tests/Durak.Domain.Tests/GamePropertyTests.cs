@@ -80,6 +80,11 @@ public sealed class GamePropertyTests
 
         foreach (var move in playthrough.Moves())
         {
+            if (move.Command is GameCommand.Transfer)
+            {
+                defenderHandAtTrickStart = DefenderHand(playthrough);
+            }
+
             var view = playthrough.Game.GetViewFor(playthrough.Seats[0]);
             var trickLimit = firstTrick ? FirstTrickMaxAttackCards : MaxAttackCards;
 
@@ -90,6 +95,24 @@ public sealed class GamePropertyTests
                 firstTrick = false;
                 defenderHandAtTrickStart = DefenderHand(playthrough);
             }
+        }
+    }
+
+    [Property]
+    public void TransferHandsEqualUnbeatenCardsToTheNextPlayerWhoCanAnswerThemAll(int seed)
+    {
+        var playthrough = new Playthrough(seed);
+
+        foreach (var move in playthrough.Moves().Where(move => move.Command is GameCommand.Transfer))
+        {
+            var view = playthrough.Game.GetViewFor(move.Player);
+
+            Assert.All(view.Table, slot => Assert.Null(slot.Defense));
+            Assert.Single(view.Table.Select(slot => slot.Attack.Rank).Distinct());
+            Assert.Equal(move.Player, view.Attacker);
+            Assert.Equal(NextHolder(view, move.Player), view.Defender);
+            Assert.NotEqual(move.Player, view.Defender);
+            Assert.True(DefenderHand(playthrough) >= view.Table.Count);
         }
     }
 
@@ -118,6 +141,12 @@ public sealed class GamePropertyTests
 
         Assert.NotEmpty(first);
         Assert.Equal(first, second);
+    }
+
+    private static PlayerId NextHolder(PlayerView view, PlayerId player)
+    {
+        var seat = view.Seats.TakeWhile(other => other.Player != player).Count();
+        return view.Seats.Skip(seat + 1).Concat(view.Seats).First(other => other.CardCount > 0).Player;
     }
 
     private static int DefenderHand(Playthrough playthrough)

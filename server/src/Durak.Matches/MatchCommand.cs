@@ -20,6 +20,10 @@ public sealed record MatchCommand(uint RequestId, int StateVersion, GameCommand 
                 var defend = ProtocolSerializer.Deserialize<Defend>(envelope.Payload);
                 return new MatchCommand(envelope.RequestId, defend.StateVersion, new GameCommand.Defend(ReadCard(defend.AttackCard), ReadCard(defend.Card)));
 
+            case MessageType.Transfer:
+                var transfer = ProtocolSerializer.Deserialize<Transfer>(envelope.Payload);
+                return new MatchCommand(envelope.RequestId, transfer.StateVersion, new GameCommand.Transfer(ReadCard(transfer.Card)));
+
             case MessageType.Take:
                 var take = ProtocolSerializer.Deserialize<Take>(envelope.Payload);
                 return new MatchCommand(envelope.RequestId, take.StateVersion, new GameCommand.Take());
