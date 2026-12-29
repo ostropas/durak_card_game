@@ -9,11 +9,13 @@ namespace Durak.Client.Editor.UiArt
         public int Width { get; }
         public int Height { get; }
         public float Radius { get; }
-        public IShapeFill Fill { get; }
+        public ColorRamp Fill { get; }
         public Color Border { get; }
         public float BorderWidth { get; }
         public Color Highlight { get; }
         public float HighlightWidth { get; }
+        public MetalRim Rim { get; }
+        public float RimGap { get; }
         public Color Shadow { get; }
         public int ShadowOffset { get; }
         public int ShadowBlur { get; }
@@ -24,11 +26,13 @@ namespace Durak.Client.Editor.UiArt
             int width,
             int height,
             float radius,
-            IShapeFill fill,
+            ColorRamp fill,
             Color border = default,
             float borderWidth = 0f,
             Color highlight = default,
             float highlightWidth = 0f,
+            MetalRim rim = null,
+            float rimGap = 0f,
             Color shadow = default,
             int shadowOffset = 0,
             int shadowBlur = 0,
@@ -43,6 +47,8 @@ namespace Durak.Client.Editor.UiArt
             BorderWidth = borderWidth;
             Highlight = highlight;
             HighlightWidth = highlightWidth;
+            Rim = rim;
+            RimGap = rimGap;
             Shadow = shadow;
             ShadowOffset = shadowOffset;
             ShadowBlur = shadowBlur;

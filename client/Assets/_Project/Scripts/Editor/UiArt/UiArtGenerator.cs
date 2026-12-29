@@ -17,12 +17,12 @@ namespace Durak.Client.Editor.UiArt
         private const string TexturesFolder = ArtRoot + "/Textures";
         private const string IconsFolder = ArtRoot + "/Icons";
         private const string SuitsFolder = ArtRoot + "/Suits";
+        private const string PaintingsFolder = ArtRoot + "/Paintings";
         private const string SvgSourceRoot = "ArtSource/UI";
         private const string IconsSourceFolder = SvgSourceRoot + "/Icons";
         private const string SuitsSourceFolder = SvgSourceRoot + "/Suits";
         private const string AtlasPath = ArtRoot + "/UI_Common.spriteatlasv2";
         private const string FeltPath = TexturesFolder + "/felt.png";
-        private const string NoisePath = TexturesFolder + "/felt_noise.png";
         private const string ThemeFolder = "Assets/_Project/Configs/UI";
         private const string ThemePath = ThemeFolder + "/UiTheme.asset";
         private const int IconTextureSize = 128;
@@ -40,7 +40,6 @@ namespace Durak.Client.Editor.UiArt
             }
 
             WritePng(FeltPath, FeltTextures.FeltWidth, FeltTextures.FeltHeight, FeltTextures.Background());
-            WritePng(NoisePath, FeltTextures.NoiseSize, FeltTextures.NoiseSize, FeltTextures.Noise());
             var vectorSprites = new List<string>(RasterizeSvgs(IconsSourceFolder, IconsFolder));
             vectorSprites.AddRange(RasterizeSvgs(SuitsSourceFolder, SuitsFolder));
             AssetDatabase.Refresh();
@@ -54,8 +53,7 @@ namespace Durak.Client.Editor.UiArt
                     ConfigureSprite(SpritePath(style), style.SpriteBorder);
                 }
 
-                ConfigureTexture(FeltPath, TextureWrapMode.Clamp, TextureImporterFormat.ASTC_6x6);
-                ConfigureTexture(NoisePath, TextureWrapMode.Repeat, TextureImporterFormat.RGBA32);
+                ConfigureFelt();
                 foreach (var path in vectorSprites)
                 {
                     ConfigureSprite(path, Vector4.zero);
@@ -111,18 +109,18 @@ namespace Durak.Client.Editor.UiArt
             importer.SaveAndReimport();
         }
 
-        private static void ConfigureTexture(string path, TextureWrapMode wrap, TextureImporterFormat androidFormat)
+        private static void ConfigureFelt()
         {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(FeltPath);
             importer.textureType = TextureImporterType.Default;
             importer.mipmapEnabled = false;
-            importer.wrapMode = wrap;
+            importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
             importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = AndroidPlatform,
                 overridden = true,
-                format = androidFormat,
+                format = TextureImporterFormat.ASTC_6x6,
                 maxTextureSize = AtlasMaxSize,
             });
             importer.SaveAndReimport();
@@ -216,6 +214,7 @@ namespace Durak.Client.Editor.UiArt
                     AssetDatabase.LoadAssetAtPath<DefaultAsset>(SpritesFolder),
                     AssetDatabase.LoadAssetAtPath<DefaultAsset>(IconsFolder),
                     AssetDatabase.LoadAssetAtPath<DefaultAsset>(SuitsFolder),
+                    AssetDatabase.LoadAssetAtPath<DefaultAsset>(PaintingsFolder),
                 });
                 SpriteAtlasAsset.Save(atlas, AtlasPath);
                 AssetDatabase.ImportAsset(AtlasPath);

@@ -4,6 +4,8 @@ namespace Durak.Client.Editor.UiArt
 {
     internal static class ShapeRasterizer
     {
+        private const float RimGapFade = 21f;
+
         public static Color[] Rasterize(ShapeStyle style)
         {
             var width = style.TextureWidth;
@@ -25,9 +27,8 @@ namespace Durak.Client.Editor.UiArt
                     var py = y - centerY;
                     var distance = SignedDistanceToRoundedBox(px, py, halfWidth, halfHeight, style.Radius);
 
-                    var color = style.Fill.Sample(
-                        Mathf.Clamp01((x - style.Padding) / style.Width),
-                        Mathf.Clamp01((y - style.Padding) / style.Height));
+                    var v = Mathf.Clamp01((y - style.Padding) / style.Height);
+                    var color = style.Fill.Sample(v);
                     if (style.HighlightWidth > 0f)
                     {
                         var shifted = SignedDistanceToRoundedBox(px, py - style.HighlightWidth, halfWidth, halfHeight, style.Radius);
@@ -37,6 +38,18 @@ namespace Durak.Client.Editor.UiArt
                     if (style.BorderWidth > 0f)
                     {
                         color = Over(WithAlpha(style.Border, Mathf.Clamp01(distance + style.BorderWidth + 0.5f)), color);
+                    }
+
+                    if (style.Rim != null)
+                    {
+                        var coverage = Mathf.Clamp01(distance + style.Rim.Width + 0.5f);
+                        if (style.RimGap > 0f)
+                        {
+                            var fromGap = Mathf.Abs(px) - style.RimGap * 0.5f;
+                            coverage *= Mathf.SmoothStep(0f, 1f, fromGap / RimGapFade);
+                        }
+
+                        color = Over(WithAlpha(style.Rim.Sample(-distance, v), coverage), color);
                     }
 
                     color.a *= Mathf.Clamp01(0.5f - distance);
