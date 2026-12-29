@@ -61,7 +61,8 @@ namespace Durak.Client.Gameplay.Match
         {
             _inFingers = null;
             var plays = PlaysOf(card);
-            var play = IsDefending == _wasDefendingAtPickUp ? PlayMeantBy(plays, ontoOrNull, isOverTable) : null;
+            var hasBecomeDefender = IsDefending && !_wasDefendingAtPickUp;
+            var play = hasBecomeDefender ? null : PlayMeantBy(plays, ontoOrNull, isOverTable);
             if (play == null)
             {
                 _selected.Value = plays.Length > 0 ? card : null;

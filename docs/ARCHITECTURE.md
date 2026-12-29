@@ -7,7 +7,7 @@
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with the server's profile and its copy on the device, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the opponent search in the main menu, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
-- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL, and records the result of a match once: the Elo rating and the coins of a win (§7.3). It also holds the command log: the header of every dealt match and each accepted command, written before it is applied. A player who signs in returns to their unfinished match, rebuilt from the log (ADR 0005).
+- **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine (throw-in, without the transfer yet) and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL, and records the result of a match once: the Elo rating and the coins of a win (§7.3). It also holds the command log: the header of every dealt match and each accepted command, written before it is applied. A player who signs in returns to their unfinished match, rebuilt from the log (ADR 0005).
 - **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands (`Transfer` included) with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
 - **Not started:** the tables and their catalog (§7.4), the transfer in the rules engine and in `EasyBot` (the protocol and the client already have it, so no match offers one yet), `HardBot`, the other protocol messages, REST, stakes and refunds in the grant path (§7.3).
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
@@ -774,7 +774,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | Message | Fields |
 |---|---|
 | `Hello` | `ProtocolVersion`, `IdToken` |
-| `QueueJoin` / `QueueLeave` | `TableId`: a table of the catalog, which names the rules, the stake and the turn time (§7.4) |
+| `QueueJoin` / `QueueLeave` | `TableId`: a table of the catalog, which names the stake and the turn time (§7.4) |
 | `TableReady` | `MatchId`: the player's screen shows the table of this match |
 | `Concede` | `MatchId`: the player gives this match up and loses it |
 | `Attack` | `StateVersion`, `Card` (the first card of a bout or a card thrown in) |
@@ -970,8 +970,8 @@ Authentication is the standard `JwtBearer` with `Authority = https://securetoken
 players(id, firebase_uid, nickname, avatar_id, created_at, version)  -- version: of the whole profile
 wallets(player_id, coins)
 player_stats(player_id, games, wins, durak_count, rating)
-tables(id, mode, entry, prize, min_rating, turn_seconds, opens_at, closes_at, boost_prize, boost_from, boost_until)  -- the catalog, §7.4
-matches(id, table_id, mode, entry, prize, rules_version, seed, started_at, ended_at, result_json)
+tables(id, entry, prize, min_rating, turn_seconds, opens_at, closes_at, boost_prize, boost_from, boost_until)  -- the catalog, §7.4
+matches(id, table_id, entry, prize, rules_version, seed, started_at, ended_at, result_json)
 match_commands(match_id, seq, seat, command)  -- PRIMARY KEY(match_id, seq); a seat, because a bot has no player id; ADR 0005
 match_participants(match_id, seat, player_id, outcome, rating_delta)  -- player_id is null for a bot
 reward_grants(source_type, source_id, player_id, coins, granted_at)  -- PRIMARY KEY(source_type, source_id, player_id)
@@ -981,7 +981,7 @@ A player's rows are created at their first sign-in, with a guest name, 1,000 coi
 
 A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match is a grant with a negative amount. The primary key guarantees that an entry is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
 
-A match keeps the mode and the stake it was dealt with, so a later change to its table's row does not reach it.
+A match keeps the stake it was dealt with, so a later change to its table's row does not reach it.
 
 `match_commands.seq` is the match's `StateVersion` (§5.5). `matches` and `match_commands` hold the seed and every hidden card, so only the server reads them.
 
@@ -999,11 +999,11 @@ A win pays 50 coins, against a bot as well; a loss and a draw pay nothing. Givin
 
 The grant path is the only code that changes coins or rating. It locks the rows in `players` of everyone it changes, in the order of their ids, before it reads their balances, so two changes of one player never work from the same old values. The entry at the deal, the prize, the refund of a drawn or voided match and the daily reward all go through it, each with its own unique key.
 
-Rating is Elo with K = 32 for two-player matches, updated after every game; a draw is half a win, and a bot plays at 1,000. Glicko-2 is built around rating periods of ten or more games per player and rates two-player games only. Tables of three to six get a ranking model (OpenSkill) when they arrive. There is one rating for every mode.
+Rating is Elo with K = 32 for two-player matches, updated after every game; a draw is half a win, and a bot plays at 1,000. Glicko-2 is built around rating periods of ten or more games per player and rates two-player games only. Tables of three to six get a ranking model (OpenSkill) when they arrive.
 
 ### 7.4 Tables and Stakes
 
-A table is a row of the catalog: the rules mode, the entry, the prize, the rating it opens at, the turn time and, for a timed table, the window it exists in. Coins and rating are the whole of a player's progress; rating opens tables, and coins pay for a seat at them.
+A table is a row of the catalog: the entry, the prize, the rating it opens at, the turn time and, for a timed table, the window it exists in. Coins and rating are the whole of a player's progress; rating opens tables, and coins pay for a seat at them.
 
 - **The server owns the catalog.** The client shows what `GET /v1/tables` returns and decides nothing: when a player joins a table's queue, the server checks the table's window against its own clock, the player's rating against the threshold and the wallet against the entry, and refuses the join otherwise.
 - **The catalog is rows in the database,** so the tables on offer change without a client release and without a deploy. A row's entry is never edited: a table with another entry is a new row, and the old one is closed by its window. The entry a wallet was checked against at the join is therefore the entry the deal charges. A row's prize may change.

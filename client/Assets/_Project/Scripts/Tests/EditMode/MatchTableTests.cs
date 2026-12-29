@@ -263,6 +263,23 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CardLiftedWhileTheTableIsCleared_OpensTheNextBout()
+        {
+            _match.Value.Value = State(hand: new[] { EightOfClubs, NineOfSpades }, table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, defending: true);
+            _time.Advance(TimeSpan.FromSeconds(1));
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, NineOfSpades },
+                actions: new[] { Attack(EightOfClubs), Attack(NineOfSpades) },
+                events: Beaten(2));
+            _hand.PickUp(EightOfClubs);
+
+            _time.Advance(MatchFrames.LastLook + MatchFrames.Flight);
+            _hand.Drop(EightOfClubs);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { Attack(EightOfClubs) }));
+        }
+
+        [Test]
         public void CardInFingers_NoLongerInTheHand_IsForgotten()
         {
             ShowTwoTargets();
