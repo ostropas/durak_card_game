@@ -8,6 +8,8 @@ public interface IMatchLog
 
     Task AppendAsync(Guid matchId, int sequence, int seat, GameCommand command, CancellationToken cancellationToken);
 
+    Task<PlayerProfile?> TryAppendTakeBackAsync(Guid matchId, int sequence, int seat, PlayerId payer, long price, CancellationToken cancellationToken);
+
     Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken);
 
     Task<bool> TryTakeOverAsync(Guid matchId, int sequence, CancellationToken cancellationToken);

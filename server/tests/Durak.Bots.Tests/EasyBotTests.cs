@@ -105,7 +105,7 @@ public sealed class EasyBotTests
         var duel = Duel.Deal(alice: "6♥ 9♠ 10♣ K♠ 6♦ 9♦", BobHand);
         duel.Accept(Duel.Alice, Command.Attack("6♥"));
 
-        Assert.Equal([Command.Attack("6♦")], duel.Game.GetAvailableActions(Duel.Alice));
+        Assert.Equal([Command.Attack("6♦"), Command.TakeBack], duel.Game.GetAvailableActions(Duel.Alice));
         Assert.Null(Choose(duel, Duel.Alice));
     }
 

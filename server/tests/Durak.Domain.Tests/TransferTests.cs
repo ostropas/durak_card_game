@@ -143,7 +143,7 @@ public sealed class TransferTests
             Command.Defend("6♦", "7♠"),
         ];
         Assert.Equal(expected, duel.Game.GetAvailableActions(Duel.Alice).ToHashSet());
-        Assert.Equal([Command.Attack("6♣")], duel.Game.GetAvailableActions(Duel.Bob));
+        Assert.Equal([Command.Attack("6♣"), Command.TakeBack], duel.Game.GetAvailableActions(Duel.Bob));
     }
 
     [Fact]

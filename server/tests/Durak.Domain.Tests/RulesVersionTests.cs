@@ -10,23 +10,25 @@ public sealed class RulesVersionTests
 
     private static readonly PlayerId[] Seats = [new(new Guid(1, 0, 0, new byte[8])), new(new Guid(2, 0, 0, new byte[8]))];
 
-    [Fact]
-    public void RulesVersion_NamesTheGamesItPlays()
+    [Theory]
+    [InlineData(false, "CBAD9D6125397CF27464D38906CDF9F8C60756ACE654BE429244DBEAA9A3EA8A")]
+    [InlineData(true, "51852AD4DA52B10B52DDEAD8DA3EA2C160C2C5EBAF0E75905342C5E926B6B61B")]
+    public void RulesVersion_NamesTheGamesItPlays(bool withTakeBacks, string games)
     {
-        var played = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, Games).Select(Play)))));
+        var played = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, Games).Select(number => Play(number, withTakeBacks))))));
 
         // Different games mean that a match stored before this change replays differently: raise RulesVersion together with the hash.
-        Assert.Equal((2, "CBAD9D6125397CF27464D38906CDF9F8C60756ACE654BE429244DBEAA9A3EA8A"), (DurakGame.RulesVersion, played));
+        Assert.Equal((2, games), (DurakGame.RulesVersion, played));
     }
 
-    private static string Play(int number)
+    private static string Play(int number, bool withTakeBacks)
     {
         var seed = new byte[SeededRandomSource.SeedLength];
         BitConverter.TryWriteBytes(seed, number);
         var game = DurakGame.Create(Seats, new SeededRandomSource(seed));
         var choices = new SeededRandomSource([.. seed.Reverse()]);
         var record = new StringBuilder(Describe(game));
-        while (Moves(game) is { Count: > 0 } moves)
+        while (Moves(game, withTakeBacks) is { Count: > 0 } moves)
         {
             // Long tricks reach the attack limits, and random play hardly ever gets there.
             var attacks = moves.Where(move => move.Command is GameCommand.Attack).ToList();
@@ -39,12 +41,13 @@ public sealed class RulesVersionTests
         return record.ToString();
     }
 
-    private static List<(int Seat, GameCommand Command, string Text)> Moves(DurakGame game)
+    private static List<(int Seat, GameCommand Command, string Text)> Moves(DurakGame game, bool withTakeBacks)
     {
         return
         [
             .. Enumerable.Range(0, Seats.Length)
                 .SelectMany(seat => game.GetAvailableActions(Seats[seat]), (seat, command) => (seat, command, $"{seat}{Describe(command)}"))
+                .Where(move => withTakeBacks || move.command is not GameCommand.TakeBack)
                 .OrderBy(move => move.Item3, StringComparer.Ordinal),
         ];
     }
@@ -58,6 +61,7 @@ public sealed class RulesVersionTests
             GameCommand.Transfer transfer => $"r{Describe(transfer.Card)}",
             GameCommand.Take => "t",
             GameCommand.Done => "e",
+            GameCommand.TakeBack => "b",
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
         };
     }

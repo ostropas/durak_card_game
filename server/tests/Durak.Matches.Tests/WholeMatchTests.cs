@@ -22,7 +22,7 @@ public sealed class WholeMatchTests
         {
             if (duel.HasNoMessages(HostedDuel.Alice))
             {
-                duel.Time.Advance(HostedDuel.BotThinkTime);
+                duel.Time.Advance(HostedDuel.TakeBackTime);
             }
 
             return duel.NextAsync(HostedDuel.Alice);

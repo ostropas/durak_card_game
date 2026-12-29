@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using Durak.Contracts;
+using Durak.Matches;
 using Durak.Matches.Tests.Support;
 using Durak.Server.IntegrationTests.Support;
 
@@ -23,19 +24,21 @@ public sealed class QuickMatchTests
             DealtOnlyToSeatedPlayers,
             ("Matches:MinBotThinkTime", "00:00:00"),
             ("Matches:MaxBotThinkTime", "00:00:00"),
+            ("Matches:TakeBackTime", "00:00:00"),
             ("Realtime:MaxMessagesPerSecond", "10000"));
         var (client, _) = await server.SignInAsync("alice");
         using var _1 = client;
 
         await client.SendAsync(QuickMatch);
-        var (match, end) = await new RandomClient(client.ReceiveAsync, envelope => _ = client.SendAsync(envelope), Seed).PlayAsync();
+        var player = new RandomClient(client.ReceiveAsync, envelope => _ = client.SendAsync(envelope), Seed);
+        var (match, end) = await player.PlayAsync();
 
         Assert.Equal([new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)], match.Seats);
         Assert.Equal(MatchPhase.Finished, end.Phase);
         var (ratingDelta, prize) = end.Loser is null ? (0, 0) : end.Loser == end.Seat ? (-16, 0) : (16, 50);
         Assert.Equal(new MatchEnded(match.MatchId, ratingDelta, prize), await client.ReceiveAsync<MatchEnded>(MessageType.MatchEnded));
         var profile = await client.ReceiveAsync<ProfileChanged>(MessageType.ProfileChanged);
-        Assert.Equal((1000 + prize, 1000 + ratingDelta, 1), (profile.Coins, profile.Rating, profile.Version));
+        Assert.Equal((1000 + prize - (player.TakeBacks * MatchHost.TakeBackPrice), 1000 + ratingDelta, 1 + player.TakeBacks), (profile.Coins, profile.Rating, profile.Version));
     }
 
     [Fact]

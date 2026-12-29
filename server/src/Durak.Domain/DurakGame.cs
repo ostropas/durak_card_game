@@ -11,6 +11,7 @@ public sealed class DurakGame
     private const int HandSize = 6;
     private const int MaxAttackCards = 6;
     private const int FirstTrickMaxAttackCards = 5;
+    private const int MaxTakeBacks = 3;
 
     private readonly ImmutableArray<PlayerId> _seats;
     private readonly ImmutableArray<Card> _deck;
@@ -19,6 +20,8 @@ public sealed class DurakGame
     private ImmutableArray<ImmutableArray<Card>> _hands;
     private ImmutableArray<TableSlot> _table = [];
     private ImmutableHashSet<int> _done = [];
+    private ImmutableStack<PlayedCard> _playedSinceAnswer = [];
+    private ImmutableArray<int> _takeBacks;
     private int _drawn;
     private int _discarded;
     private int _attacker;
@@ -32,6 +35,7 @@ public sealed class DurakGame
         _seats = seats;
         _deck = deck;
         _trump = deck[^1];
+        _takeBacks = [.. seats.Select(_ => 0)];
 
         var hands = seats.Select(_ => ImmutableArray.CreateBuilder<Card>(HandSize)).ToArray();
         for (var round = 0; round < HandSize; round++)
@@ -159,6 +163,7 @@ public sealed class DurakGame
 
         yield return new GameCommand.Take();
         yield return new GameCommand.Done();
+        yield return new GameCommand.TakeBack();
     }
 
     private RejectionReason? Validate(int seat, GameCommand command)
@@ -180,6 +185,7 @@ public sealed class DurakGame
             GameCommand.Transfer transfer => ValidateTransfer(seat, transfer.Card),
             GameCommand.Take => ValidateTake(seat),
             GameCommand.Done => ValidateDone(seat),
+            GameCommand.TakeBack => ValidateTakeBack(seat),
             GameCommand.Concede => null,
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
         };
@@ -326,6 +332,13 @@ public sealed class DurakGame
         return null;
     }
 
+    private RejectionReason? ValidateTakeBack(int seat)
+    {
+        var isAnswered = _playedSinceAnswer.IsEmpty || _playedSinceAnswer.Peek().Seat != seat;
+
+        return isAnswered || _takeBacks[seat] == MaxTakeBacks ? RejectionReason.TakeBackUnavailable : null;
+    }
+
     private void Apply(int seat, GameCommand command, List<GameEvent> events)
     {
         var player = _seats[seat];
@@ -333,21 +346,21 @@ public sealed class DurakGame
         switch (command)
         {
             case GameCommand.Attack attack:
-                RemoveFromHand(seat, attack.Card);
+                PlayFromHand(seat, attack.Card);
                 _table = _table.Add(new TableSlot(attack.Card, null));
                 _done = [];
                 events.Add(new GameEvent.CardAttacked(player, attack.Card));
                 break;
 
             case GameCommand.Defend defend:
-                RemoveFromHand(seat, defend.Card);
+                PlayFromHand(seat, defend.Card);
                 _table = _table.SetItem(UndefendedSlot(defend.AttackCard), new TableSlot(defend.AttackCard, defend.Card));
                 _done = [];
                 events.Add(new GameEvent.CardDefended(player, defend.AttackCard, defend.Card));
                 break;
 
             case GameCommand.Transfer transfer:
-                RemoveFromHand(seat, transfer.Card);
+                PlayFromHand(seat, transfer.Card);
                 _table = _table.Add(new TableSlot(transfer.Card, null));
                 _attacker = seat;
                 _defender = NextWithCards(seat + 1);
@@ -357,12 +370,21 @@ public sealed class DurakGame
             case GameCommand.Take:
                 _phase = GamePhase.Taking;
                 _done = [];
+                _playedSinceAnswer = [];
                 events.Add(new GameEvent.TakeDeclared(player));
                 break;
 
             case GameCommand.Done:
                 _done = _done.Add(seat);
+                _playedSinceAnswer = [];
                 events.Add(new GameEvent.PlayerDone(player));
+                break;
+
+            case GameCommand.TakeBack:
+                _playedSinceAnswer = _playedSinceAnswer.Pop(out var played);
+                _takeBacks = _takeBacks.SetItem(seat, _takeBacks[seat] + 1);
+                (_hands, _table, _done, _attacker, _defender) = played.Before;
+                events.Add(new GameEvent.CardTakenBack(player, played.Card));
                 break;
 
             case GameCommand.Concede:
@@ -402,6 +424,7 @@ public sealed class DurakGame
 
         _table = [];
         _done = [];
+        _playedSinceAnswer = [];
         _firstTrick = false;
         _phase = GamePhase.Attack;
 
@@ -491,8 +514,11 @@ public sealed class DurakGame
         return _table.IndexOf(new TableSlot(attackCard, null));
     }
 
-    private void RemoveFromHand(int seat, Card card)
+    private void PlayFromHand(int seat, Card card)
     {
+        var isAnswer = !_playedSinceAnswer.IsEmpty && _playedSinceAnswer.Peek().Seat != seat;
+        var earlier = isAnswer ? [] : _playedSinceAnswer;
+        _playedSinceAnswer = earlier.Push(new PlayedCard(seat, card, new Position(_hands, _table, _done, _attacker, _defender)));
         _hands = _hands.SetItem(seat, _hands[seat].Remove(card));
     }
 
@@ -529,4 +555,13 @@ public sealed class DurakGame
 
         throw new InvalidOperationException("No seat holds cards.");
     }
+
+    private sealed record PlayedCard(int Seat, Card Card, Position Before);
+
+    private sealed record Position(
+        ImmutableArray<ImmutableArray<Card>> Hands,
+        ImmutableArray<TableSlot> Table,
+        ImmutableHashSet<int> Done,
+        int Attacker,
+        int Defender);
 }

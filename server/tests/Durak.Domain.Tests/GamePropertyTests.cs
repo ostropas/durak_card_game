@@ -80,17 +80,17 @@ public sealed class GamePropertyTests
 
         foreach (var move in playthrough.Moves())
         {
-            if (move.Command is GameCommand.Transfer)
+            var view = playthrough.Game.GetViewFor(playthrough.Seats[0]);
+            if (move.Command is GameCommand.Transfer or GameCommand.TakeBack)
             {
-                defenderHandAtTrickStart = DefenderHand(playthrough);
+                defenderHandAtTrickStart = DefenderHand(playthrough) + view.Table.Count(slot => slot.Defense is not null);
             }
 
-            var view = playthrough.Game.GetViewFor(playthrough.Seats[0]);
             var trickLimit = firstTrick ? FirstTrickMaxAttackCards : MaxAttackCards;
 
             Assert.True(view.Table.Count <= Math.Min(trickLimit, defenderHandAtTrickStart));
 
-            if (view.Table.Count == 0 && view.Phase != GamePhase.Finished)
+            if (view.Table.Count == 0 && move.Command is not GameCommand.TakeBack && view.Phase != GamePhase.Finished)
             {
                 firstTrick = false;
                 defenderHandAtTrickStart = DefenderHand(playthrough);
@@ -113,6 +113,37 @@ public sealed class GamePropertyTests
             Assert.Equal(NextHolder(view, move.Player), view.Defender);
             Assert.NotEqual(move.Player, view.Defender);
             Assert.True(DefenderHand(playthrough) >= view.Table.Count);
+        }
+    }
+
+    [Property]
+    public void TakeBack_ReturnsToThePositionBeforeTheCard(int seed)
+    {
+        var playthrough = new Playthrough(seed);
+        var position = playthrough.Describe();
+        var before = new Stack<(PlayerId Player, string Position)>();
+
+        foreach (var move in playthrough.Moves())
+        {
+            if (move.Command is GameCommand.TakeBack)
+            {
+                Assert.Equal((move.Player, playthrough.Describe()), before.Pop());
+            }
+            else
+            {
+                if (before.TryPeek(out var last) && last.Player != move.Player)
+                {
+                    before.Clear();
+                }
+
+                before.Push((move.Player, position));
+                if (move.Command is GameCommand.Take or GameCommand.Done || playthrough.Game.GetViewFor(move.Player).Table.Count == 0)
+                {
+                    before.Clear();
+                }
+            }
+
+            position = playthrough.Describe();
         }
     }
 

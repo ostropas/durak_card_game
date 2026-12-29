@@ -44,7 +44,7 @@ namespace Durak.Client.MainMenu.Home
 
         private static string Caption(ConnectionStatus status) => status switch
         {
-            ConnectionStatus.Connected => "Throw-in · 2 players",
+            ConnectionStatus.Connected => "Throw-in + transfer · 2 players",
             ConnectionStatus.Connecting => "Connecting...",
             ConnectionStatus.Retrying => "No connection. Retrying...",
             ConnectionStatus.SignInFailed => "Can't sign in. Restart the game",

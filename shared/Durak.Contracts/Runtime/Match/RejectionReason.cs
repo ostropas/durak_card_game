@@ -15,6 +15,7 @@ namespace Durak.Contracts
         NothingToTake = 9,
         EmptyTable = 10,
         UndefendedCards = 11,
-        DefenseStarted = 12
+        DefenseStarted = 12,
+        TakeBackUnavailable = 13
     }
 }

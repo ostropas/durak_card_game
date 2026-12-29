@@ -25,8 +25,34 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
     public async Task AppendAsync(Guid matchId, int sequence, int seat, GameCommand command, CancellationToken cancellationToken)
     {
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
-        database.MatchCommands.Add(new LoggedCommand { MatchId = matchId, Seq = sequence, Seat = seat, Command = CommandText.Write(command) });
+        Append(database, matchId, sequence, seat, command);
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<PlayerProfile?> TryAppendTakeBackAsync(Guid matchId, int sequence, int seat, PlayerId payer, long price, CancellationToken cancellationToken)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var player = (await database.LockPlayersAsync([payer.Value], cancellationToken))[payer.Value];
+        if (player.Wallet.Coins < price)
+        {
+            return null;
+        }
+
+        player.Version++;
+        player.Wallet.Coins -= price;
+        database.RewardGrants.Add(new RewardGrant
+        {
+            SourceType = GrantSource.TakeBack,
+            SourceId = $"{matchId}/{sequence}",
+            PlayerId = player.Id,
+            Coins = -price,
+            GrantedAt = time.GetUtcNow(),
+        });
+        Append(database, matchId, sequence, seat, new GameCommand.TakeBack());
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new PlayerProfile(player.Nickname, player.Wallet.Coins, player.Stats.Rating, player.Version);
     }
 
     public async Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken)
@@ -79,6 +105,11 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.EndedAt, time.GetUtcNow()), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return ended > 0;
+    }
+
+    private static void Append(DurakDbContext database, Guid matchId, int sequence, int seat, GameCommand command)
+    {
+        database.MatchCommands.Add(new LoggedCommand { MatchId = matchId, Seq = sequence, Seat = seat, Command = CommandText.Write(command) });
     }
 
     private static async Task<bool> TryTakeOverAsync(DurakDbContext database, Guid matchId, int sequence, CancellationToken cancellationToken)

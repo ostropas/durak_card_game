@@ -50,12 +50,13 @@ internal sealed class Playthrough
         var first = deck[_choices.Next(deck.Count)];
         var second = deck[_choices.Next(deck.Count)];
 
-        GameCommand command = _choices.Next(5) switch
+        GameCommand command = _choices.Next(6) switch
         {
             0 => new GameCommand.Attack(first),
             1 => new GameCommand.Defend(first, second),
             2 => new GameCommand.Transfer(first),
             3 => new GameCommand.Take(),
+            4 => new GameCommand.TakeBack(),
             _ => new GameCommand.Done(),
         };
 
@@ -64,7 +65,12 @@ internal sealed class Playthrough
 
     public string Describe()
     {
-        return string.Join(" | ", Seats.Select(player => Describe(Game.GetViewFor(player))));
+        return string.Join(" | ", Seats.Select(player => $"{Describe(Game.GetViewFor(player))};{MovesForward(player)}"));
+    }
+
+    private string MovesForward(PlayerId player)
+    {
+        return string.Join(',', Game.GetAvailableActions(player).Where(command => command is not GameCommand.TakeBack));
     }
 
     private static string Describe(PlayerView view)

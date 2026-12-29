@@ -12,6 +12,8 @@ public abstract record GameEvent
 
     public sealed record CardTransferred(PlayerId Player, Card Card) : GameEvent;
 
+    public sealed record CardTakenBack(PlayerId Player, Card Card) : GameEvent;
+
     public sealed record TakeDeclared(PlayerId Player) : GameEvent;
 
     public sealed record PlayerDone(PlayerId Player) : GameEvent;

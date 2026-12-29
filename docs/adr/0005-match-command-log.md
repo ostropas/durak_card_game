@@ -1,6 +1,6 @@
 # 0005. A running match is its seed and a command log
 
-- Status: accepted; amended on 2026-12-22 and 2026-12-28 (see Amendments)
+- Status: accepted; amended on 2026-12-22, 2026-12-28 and 2026-12-29 (see Amendments)
 - Date: 2026-12-22
 
 ## Context
@@ -81,3 +81,10 @@ Harder:
 - A takeover is a row without a seat and a command.
 - Two more reasons to void a match: its log does not replay, which would otherwise keep its players from ever signing in, and a player who has moved on to another match. Without the second one, a player could be pulled back into a match older than the one they have just finished.
 - The migration that introduces recovery voids the unfinished matches older than an hour. A younger one may still be running in the previous revision.
+
+2026-12-29, when a player could take a card back for coins:
+
+- A row can now cost something. The row of a take-back, its `reward_grants` row and the wallet change are one transaction. The sequence number guards the charge as it guards the move: a process that has lost the match, or a repeated write, fails on `(match_id, seq)` and charges nothing.
+- A take-back that is not paid for is a rejected command, so it is not logged.
+- `RulesVersion` stays: a match without take-backs replays as it did before them.
+- Voiding a match does not return the price of its take-backs. A stake is returned because the match it was put on did not count; a take-back was used at once.

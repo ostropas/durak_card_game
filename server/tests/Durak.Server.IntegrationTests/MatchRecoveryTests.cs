@@ -49,6 +49,44 @@ public sealed class MatchRecoveryTests
     }
 
     [Fact]
+    public async Task CardTakenBackBeforeTheStop_StaysInTheHandAndPaidFor()
+    {
+        string database;
+        string attacker;
+        ProfileChanged paid;
+        MatchUpdate last;
+        using (var stopped = new TestServer())
+        {
+            var (alice, bob, _) = await StartMatchAsync(stopped);
+            using var _1 = alice;
+            using var _2 = bob;
+            var opening = (await alice.ReceiveAsync<MatchSnapshot>(MessageType.MatchSnapshot)).AvailableActions;
+            attacker = opening.Length > 0 ? "alice" : "bob";
+            var client = opening.Length > 0 ? alice : bob;
+            if (opening.Length == 0)
+            {
+                opening = (await bob.ReceiveAsync<MatchSnapshot>(MessageType.MatchSnapshot)).AvailableActions;
+            }
+
+            await client.SendAsync(Command(0, opening[0]));
+            var offer = Assert.Single((await client.ReceiveAsync<MatchUpdate>(MessageType.MatchUpdate)).AvailableActions, action => action.Kind == MatchActionKind.TakeBack);
+            await client.SendAsync(Command(1, offer));
+            paid = await client.ReceiveAsync<ProfileChanged>(MessageType.ProfileChanged);
+            last = await client.ReceiveAsync<MatchUpdate>(MessageType.MatchUpdate);
+            Assert.Equal(1000 - offer.Price, paid.Coins);
+            database = stopped.DatabaseConnection;
+        }
+
+        using var server = new TestServer((TestServer.DatabaseSetting, database));
+        var (returned, _, profile) = await server.ReceiveProfileAsync(attacker);
+        using var _3 = returned;
+
+        Assert.Equal(paid, profile);
+        Assert.Equal(6, last.View.Hand.Length);
+        AssertSameTable(last, await ReturnAsync(returned));
+    }
+
+    [Fact]
     public async Task ServerThatLostAMatchToAnother_SendsItsPlayersThere()
     {
         using var previous = new TestServer();
@@ -289,17 +327,22 @@ public sealed class MatchRecoveryTests
     {
         TestClient[] clients = [alice, bob];
         var snapshots = await Task.WhenAll(clients.Select(client => client.ReceiveAsync<MatchSnapshot>(MessageType.MatchSnapshot)));
-        MatchAction[][] actions = [.. snapshots.Select(snapshot => snapshot.AvailableActions)];
+        MatchAction[][] actions = [.. snapshots.Select(snapshot => MovesForward(snapshot.AvailableActions))];
         MatchUpdate[] updates = [];
         for (var version = 0; version < MovesBeforeTheStop; version++)
         {
             var seat = Array.FindIndex(actions, available => available.Length > 0);
             await clients[seat].SendAsync(Command(version, actions[seat][0]));
             updates = await Task.WhenAll(clients.Select(client => client.ReceiveAsync<MatchUpdate>(MessageType.MatchUpdate)));
-            actions = [.. updates.Select(update => update.AvailableActions)];
+            actions = [.. updates.Select(update => MovesForward(update.AvailableActions))];
         }
 
         return (updates[0], updates[1]);
+    }
+
+    private static MatchAction[] MovesForward(MatchAction[] available)
+    {
+        return [.. available.Where(action => action.Kind != MatchActionKind.TakeBack)];
     }
 
     private static Envelope Command(int version, MatchAction action)
@@ -311,6 +354,7 @@ public sealed class MatchRecoveryTests
             MatchActionKind.Transfer => new Envelope(MessageType.Transfer, 3, ProtocolSerializer.Serialize(new Transfer(version, action.Card))),
             MatchActionKind.Take => new Envelope(MessageType.Take, 3, ProtocolSerializer.Serialize(new Take(version))),
             MatchActionKind.Done => new Envelope(MessageType.Done, 3, ProtocolSerializer.Serialize(new Done(version))),
+            MatchActionKind.TakeBack => new Envelope(MessageType.TakeBack, 3, ProtocolSerializer.Serialize(new TakeBack(version))),
             _ => throw new InvalidOperationException($"Unknown action {action.Kind}."),
         };
     }

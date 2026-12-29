@@ -8,6 +8,8 @@ namespace Durak.Matches;
 
 public sealed class MatchHost
 {
+    public const long TakeBackPrice = 25;
+
     private const uint NoRequest = 0;
 
     private readonly Channel<Post> _mailbox = Channel.CreateUnbounded<Post>(new UnboundedChannelOptions { SingleReader = true });
@@ -325,8 +327,30 @@ public sealed class MatchHost
             return;
         }
 
+        if (command.Command is GameCommand.TakeBack)
+        {
+            await TakeBackAsync(player, command);
+            return;
+        }
+
         var events = await PlayAsync(player, command.Command);
         Reply(player, command, new CommandReply(CommandOutcome.Accepted, null));
+        Advance(events);
+    }
+
+    private async Task TakeBackAsync(PlayerId player, MatchCommand command)
+    {
+        PlayerProfile? payer = null;
+        await WriteAsync(async limit => payer = await _log.TryAppendTakeBackAsync(Id, StateVersion + 1, _game.Seats.SeatOf(player), player, TakeBackPrice, limit));
+        if (payer is null)
+        {
+            Reply(player, command, new CommandReply(CommandOutcome.Rejected, Contracts.RejectionReason.TakeBackUnavailable));
+            return;
+        }
+
+        var events = _game.Execute(player, command.Command).Events;
+        Reply(player, command, new CommandReply(CommandOutcome.Accepted, null));
+        _messenger.Send(player, payer.ToEnvelope());
         Advance(events);
     }
 
@@ -438,7 +462,7 @@ public sealed class MatchHost
         }
 
         var version = StateVersion;
-        _botTimer ??= _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.BotTurn(version)), null, NextBotThinkTime(), Timeout.InfiniteTimeSpan);
+        _botTimer ??= _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.BotTurn(version)), null, NextBotDelay(), Timeout.InfiniteTimeSpan);
     }
 
     private void StopBotTurn()
@@ -447,10 +471,20 @@ public sealed class MatchHost
         _botTimer = null;
     }
 
-    private TimeSpan NextBotThinkTime()
+    private TimeSpan NextBotDelay()
     {
+        if (IsTakeBackOffered())
+        {
+            return _options.TakeBackTime;
+        }
+
         var spread = (int)(_options.MaxBotThinkTime - _options.MinBotThinkTime).TotalMilliseconds;
         return _options.MinBotThinkTime + TimeSpan.FromMilliseconds(_botPace.NextBelow(spread + 1));
+    }
+
+    private bool IsTakeBackOffered()
+    {
+        return _humans.Any(seat => seat.Status != SeatStatus.PlayedByBot && _game.Check(seat.Player, new GameCommand.TakeBack()) is null);
     }
 
     private void Reply(PlayerId player, MatchCommand command, CommandReply reply)

@@ -16,8 +16,7 @@ namespace Durak.Client.Gameplay.ActionBar
 
         public Observable<Unit> ActionClicked => _action.Clicked;
 
-        // The Gameplay scene has no such button yet.
-        public Observable<Unit> TakeBackClicked => _takeBack ? _takeBack.Clicked : Observable.Empty<Unit>();
+        public Observable<Unit> TakeBackClicked => _takeBack.Clicked;
 
         public void ShowStatus(string status) => _status.text = status;
 
@@ -35,12 +34,6 @@ namespace Durak.Client.Gameplay.ActionBar
             _takeBack.gameObject.SetActive(true);
         }
 
-        public void HideTakeBack()
-        {
-            if (_takeBack)
-            {
-                _takeBack.gameObject.SetActive(false);
-            }
-        }
+        public void HideTakeBack() => _takeBack.gameObject.SetActive(false);
     }
 }

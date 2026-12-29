@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Durak.Domain;
+using Durak.Matches;
 using Microsoft.EntityFrameworkCore;
 
 namespace Durak.Persistence;

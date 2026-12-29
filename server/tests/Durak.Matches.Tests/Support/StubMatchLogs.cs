@@ -22,6 +22,11 @@ internal sealed class StubMatchLogs : IMatchLog
         return Of(matchId).AppendAsync(matchId, sequence, seat, command, cancellationToken);
     }
 
+    public Task<PlayerProfile?> TryAppendTakeBackAsync(Guid matchId, int sequence, int seat, PlayerId payer, long price, CancellationToken cancellationToken)
+    {
+        return Of(matchId).TryAppendTakeBackAsync(matchId, sequence, seat, payer, price, cancellationToken);
+    }
+
     public async Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken)
     {
         var found = await Task.WhenAll(_logs.Values.Select(log => log.FindUnfinishedAsync(player, cancellationToken)));

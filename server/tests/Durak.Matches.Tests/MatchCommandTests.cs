@@ -24,6 +24,7 @@ public sealed class MatchCommandTests
         Assert.Equal(new GameCommand.Transfer(Cards.Card("9♣")), MatchCommand.Read(Envelope(MessageType.Transfer, new Transfer(1, HostedDuel.Card("9♣")))).Command);
         Assert.Equal(new GameCommand.Take(), MatchCommand.Read(Envelope(MessageType.Take, new Take(1))).Command);
         Assert.Equal(new GameCommand.Done(), MatchCommand.Read(Envelope(MessageType.Done, new Done(1))).Command);
+        Assert.Equal(new GameCommand.TakeBack(), MatchCommand.Read(Envelope(MessageType.TakeBack, new TakeBack(1))).Command);
     }
 
     [Fact]
@@ -34,9 +35,10 @@ public sealed class MatchCommandTests
     }
 
     [Fact]
-    public void Read_KeepsTheVersionOfATransfer()
+    public void Read_KeepsTheVersionOfATransferAndATakeBack()
     {
         Assert.Equal(7, MatchCommand.Read(Envelope(MessageType.Transfer, new Transfer(7, HostedDuel.Card("9♣")))).StateVersion);
+        Assert.Equal(7, MatchCommand.Read(Envelope(MessageType.TakeBack, new TakeBack(7))).StateVersion);
     }
 
     [Fact]
