@@ -8,6 +8,7 @@ using Durak.Client.Infrastructure.Assets;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Input;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Windows;
@@ -64,10 +65,13 @@ namespace Durak.Client.Tests.EditMode
             _motion = new ManualMotionDispatcher();
             _log = new RecordingLogHandler();
             _audio = new FakeAudio();
+            var texts = new FakeTexts();
 
             var builder = new ContainerBuilder();
             builder.RegisterInstance<ISettingsModel>(_settings);
             builder.RegisterInstance<ISettingsService>(_settings);
+            builder.RegisterInstance<ITexts>(texts);
+            builder.RegisterInstance<ILanguageService>(texts);
             builder.RegisterInstance<IBackButton>(_back);
             builder.RegisterInstance<IAssetProvider>(_assets);
             builder.RegisterInstance<IScopeLifetime>(_lifetime);

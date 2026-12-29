@@ -12,9 +12,9 @@ namespace Durak.Client.UI.Widgets
 
         public void SetName(string playerName) => _name.SetText(playerName);
 
-        public void SetLevel(int level, float progress)
+        public void SetLevel(string level, float progress)
         {
-            _level.SetText("LVL {0}", level);
+            _level.text = level;
             _progress.SetProgress(progress);
         }
     }

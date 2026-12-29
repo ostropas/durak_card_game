@@ -2,9 +2,11 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Search;
+using Durak.Client.Infrastructure.Localization;
 using NUnit.Framework;
 using R3;
 using UnityEngine;
+using static Durak.Client.Tests.EditMode.FakeTexts;
 
 namespace Durak.Client.Tests.EditMode
 {
@@ -23,7 +25,7 @@ namespace Durak.Client.Tests.EditMode
             _navigation = new FakeSceneNavigation();
             _lifetime = new ScopeLifetime();
             var exit = new TableExit(_match, _match, new FakeWindowService(), _navigation, new Logger(new RecordingLogHandler()), _lifetime);
-            new NextMatchSearchPresenter(_view, _match, exit, _lifetime).Initialize();
+            new NextMatchSearchPresenter(_view, _match, exit, new FakeTexts(), _lifetime).Initialize();
         }
 
         [TearDown]
@@ -38,7 +40,9 @@ namespace Durak.Client.Tests.EditMode
             _match.Search.Value = NextMatchStage.Looking;
             _match.Search.Value = NextMatchStage.FoundPlayer;
 
-            Assert.That(_view.Shown, Is.EqualTo(new[] { "hidden", "looking", "Bot", "hidden", "looking", "Opponent" }));
+            Assert.That(
+                _view.Shown,
+                Is.EqualTo(new[] { "hidden", "looking", Text(TextId.Bot), "hidden", "looking", Text(TextId.Opponent) }));
         }
 
         [Test]

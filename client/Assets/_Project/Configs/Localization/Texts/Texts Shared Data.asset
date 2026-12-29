@@ -1,0 +1,418 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19403, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: Texts Shared Data
+  m_EditorClassIdentifier: UnityEngine.dll::Unity.Localization.SharedTableData
+  m_TableCollectionName: Texts
+  m_TableCollectionNameGuid: 094091b5b67ad4be486a8cf3ba9d88e8
+  m_KeyGenerator:
+    rid: 2655961146844774520
+  m_Entries:
+  - m_Id: 1204447920128
+    m_Key: Opponent
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308736
+    m_Key: Bot
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308737
+    m_Key: Offline
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308738
+    m_Key: LookingForOpponent
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308739
+    m_Key: WaitingForOpponent
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308740
+    m_Key: YourAttack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308741
+    m_Key: ThrowInOrFinish
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308742
+    m_Key: ThrowInOrWait
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308743
+    m_Key: ThrowInMore
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308744
+    m_Key: OpponentAttacks
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308745
+    m_Key: BotAttacks
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308746
+    m_Key: OpponentDefends
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308747
+    m_Key: BotDefends
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308748
+    m_Key: OpponentTakesCards
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308749
+    m_Key: BotTakesCards
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308750
+    m_Key: YouTakeCards
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308751
+    m_Key: BeatOrTake
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308752
+    m_Key: BeatTransferOrTake
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308753
+    m_Key: BeatOnCardTransferBeside
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308754
+    m_Key: SwipeUpToTransfer
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308755
+    m_Key: TransferredBeatOrTransfer
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308756
+    m_Key: TransferredBeatOrTake
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308757
+    m_Key: NotEnoughCoins
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308758
+    m_Key: TakeBackForPrice
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308759
+    m_Key: Take
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308760
+    m_Key: Done
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308761
+    m_Key: Cancel
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308762
+    m_Key: YouWin
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308763
+    m_Key: YouLose
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308764
+    m_Key: Draw
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308765
+    m_Key: OpponentIsDurak
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308766
+    m_Key: BotIsDurak
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308767
+    m_Key: YouAreDurak
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308768
+    m_Key: NobodyIsDurak
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308769
+    m_Key: OpponentLeft
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308770
+    m_Key: CoinsWon
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308771
+    m_Key: RatingChange
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308772
+    m_Key: RatingUnchanged
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308773
+    m_Key: QuickMatchRules
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308774
+    m_Key: Connecting
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308775
+    m_Key: NoConnectionRetrying
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308776
+    m_Key: SignInFailed
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308777
+    m_Key: UpdateRequired
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308778
+    m_Key: SignedInElsewhere
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308779
+    m_Key: PlayerLevel
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308780
+    m_Key: QuickMatch
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308781
+    m_Key: ChangeRules
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308782
+    m_Key: Searching
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308783
+    m_Key: You
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308784
+    m_Key: Home
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308785
+    m_Key: Tournaments
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308786
+    m_Key: Leaderboard
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308787
+    m_Key: Shop
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308788
+    m_Key: ComingSoon
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308789
+    m_Key: Points
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308790
+    m_Key: Gold
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204456308791
+    m_Key: Settings
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503040
+    m_Key: Sound
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503041
+    m_Key: Music
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503042
+    m_Key: SoundEffects
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503043
+    m_Key: Device
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503044
+    m_Key: Vibration
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503045
+    m_Key: PerformanceMode
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503046
+    m_Key: PerformanceModeHint
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503047
+    m_Key: Language
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503048
+    m_Key: LeaveMatchQuestion
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503049
+    m_Key: LeaveMatchWarning
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503050
+    m_Key: Stay
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503051
+    m_Key: Leave
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503052
+    m_Key: UnfinishedMatch
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503053
+    m_Key: UnfinishedMatchWarning
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503054
+    m_Key: ReturnToMatch
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503055
+    m_Key: LeaveMatch
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503056
+    m_Key: MainMenu
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503057
+    m_Key: PlayAgain
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503058
+    m_Key: ITake
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503059
+    m_Key: NoConnection
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1204460503060
+    m_Key: Reconnecting
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 2655961146844774520
+      type: {class: DistributedUIDGenerator, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_CustomEpoch: 1798564429645

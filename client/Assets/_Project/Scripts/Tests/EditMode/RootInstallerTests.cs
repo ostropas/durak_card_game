@@ -9,6 +9,7 @@ using Durak.Client.Infrastructure.Haptics;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Lifecycle;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Network.Recording;
 using Durak.Client.Infrastructure.Performance;
@@ -86,6 +87,8 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<AddressablesInitializationStep>());
             Assert.That(container.Resolve<ILoadingScreen>(), Is.InstanceOf<LoadingScreen>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
+            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<ITexts>()));
+            Assert.That(container.Resolve<ILanguageService>(), Is.SameAs(container.Resolve<ITexts>()));
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.InstanceOf<RealtimeClient>());

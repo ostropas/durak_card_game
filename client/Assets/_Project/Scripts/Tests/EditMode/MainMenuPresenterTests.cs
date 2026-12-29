@@ -1,5 +1,6 @@
 using System;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
@@ -12,6 +13,7 @@ using Durak.Client.UI.Settings;
 using NUnit.Framework;
 using R3;
 using UnityEngine;
+using static Durak.Client.Tests.EditMode.FakeTexts;
 
 namespace Durak.Client.Tests.EditMode
 {
@@ -26,6 +28,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeSceneNavigation _scenes;
         private FakeRealtimeClient _client;
         private OpponentSearch _search;
+        private FakeTexts _texts;
         private RecordingLogHandler _log;
         private Logger _logger;
 
@@ -41,6 +44,7 @@ namespace Durak.Client.Tests.EditMode
             _scenes = new FakeSceneNavigation();
             _client = new FakeRealtimeClient();
             _search = new OpponentSearch(_client, _connection, _scenes, new FakeTimeProvider(), _lifetime);
+            _texts = new FakeTexts();
             _log = new RecordingLogHandler();
             _logger = new Logger(_log);
         }
@@ -58,10 +62,10 @@ namespace Durak.Client.Tests.EditMode
         {
             var view = new FakeHeaderView();
 
-            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
+            new HeaderPresenter(view, _profile, _windows, _texts, _logger, _lifetime).Initialize();
 
             Assert.That(view.PlayerView.Name, Is.EqualTo("Alice"));
-            Assert.That(view.PlayerView.Level, Is.EqualTo(7));
+            Assert.That(view.PlayerView.Level, Is.EqualTo(Text(TextId.PlayerLevel, 7)));
             Assert.That(view.PlayerView.Progress, Is.EqualTo(0.25f));
         }
 
@@ -69,12 +73,12 @@ namespace Durak.Client.Tests.EditMode
         public void Header_FollowsProfileChanges()
         {
             var view = new FakeHeaderView();
-            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
+            new HeaderPresenter(view, _profile, _windows, _texts, _logger, _lifetime).Initialize();
 
             _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);
 
             Assert.That(view.PlayerView.Name, Is.EqualTo("Bob"));
-            Assert.That(view.PlayerView.Level, Is.EqualTo(8));
+            Assert.That(view.PlayerView.Level, Is.EqualTo(Text(TextId.PlayerLevel, 8)));
             Assert.That(view.PlayerView.Progress, Is.EqualTo(0.5f));
         }
 
@@ -82,7 +86,7 @@ namespace Durak.Client.Tests.EditMode
         public void Header_ChatTapIsLoggedAndSettingsTapOpensTheSettingsWindow()
         {
             var view = new FakeHeaderView();
-            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
+            new HeaderPresenter(view, _profile, _windows, _texts, _logger, _lifetime).Initialize();
 
             view.Chat.OnNext(Unit.Default);
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
@@ -98,7 +102,7 @@ namespace Durak.Client.Tests.EditMode
         {
             var view = new FakeHeaderView();
             _windows.Failure = new InvalidOperationException("Window_Settings is missing");
-            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
+            new HeaderPresenter(view, _profile, _windows, _texts, _logger, _lifetime).Initialize();
 
             view.Settings.OnNext(Unit.Default);
 
@@ -171,7 +175,7 @@ namespace Durak.Client.Tests.EditMode
         {
             var view = new FakeHomeView();
 
-            new HomePresenter(view, _connection, _search, _logger, _lifetime).Initialize();
+            new HomePresenter(view, _connection, _search, _texts, _logger, _lifetime).Initialize();
             _connection.Value.Value = ConnectionStatus.Connecting;
 
             Assert.That(view.Openings, Is.EqualTo(1));
@@ -181,7 +185,7 @@ namespace Durak.Client.Tests.EditMode
         public void Home_QuickMatchLooksForAnOpponentAndChangeRulesIsLogged()
         {
             var view = new FakeHomeView();
-            new HomePresenter(view, _connection, _search, _logger, _lifetime).Initialize();
+            new HomePresenter(view, _connection, _search, _texts, _logger, _lifetime).Initialize();
 
             view.QuickMatch.OnNext(Unit.Default);
             Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
@@ -196,7 +200,7 @@ namespace Durak.Client.Tests.EditMode
         public void Home_QuickMatchIsAvailableOnlyWhileConnected()
         {
             var view = new FakeHomeView();
-            new HomePresenter(view, _connection, _search, _logger, _lifetime).Initialize();
+            new HomePresenter(view, _connection, _search, _texts, _logger, _lifetime).Initialize();
             var rules = view.Caption;
             Assert.That(view.QuickMatchAvailable, Is.True);
 
@@ -210,6 +214,20 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void HeaderAndHome_FollowALanguageSwitch()
+        {
+            var header = new FakeHeaderView();
+            var home = new FakeHomeView();
+            new HeaderPresenter(header, _profile, _windows, _texts, _logger, _lifetime).Initialize();
+            new HomePresenter(home, _connection, _search, _texts, _logger, _lifetime).Initialize();
+
+            _texts.SelectNext();
+
+            Assert.That(header.PlayerView.Level, Is.EqualTo(In(NextLanguage, TextId.PlayerLevel, 7)));
+            Assert.That(home.Caption, Is.EqualTo(In(NextLanguage, TextId.QuickMatchRules)));
+        }
+
+        [Test]
         public void Presenters_StopListeningWhenTheScopeEnds()
         {
             var header = new FakeHeaderView();
@@ -217,11 +235,11 @@ namespace Durak.Client.Tests.EditMode
             var tabBar = new FakeTabBarView();
             var content = new FakeContentView();
             var home = new FakeHomeView();
-            new HeaderPresenter(header, _profile, _windows, _logger, _lifetime).Initialize();
+            new HeaderPresenter(header, _profile, _windows, _texts, _logger, _lifetime).Initialize();
             new WalletPresenter(wallet, _profile, _wallet, _navigation, _lifetime).Initialize();
             new TabBarPresenter(tabBar, _navigation, _lifetime).Initialize();
             new ContentPresenter(content, _navigation, _lifetime).Initialize();
-            new HomePresenter(home, _connection, _search, _logger, _lifetime).Initialize();
+            new HomePresenter(home, _connection, _search, _texts, _logger, _lifetime).Initialize();
 
             _lifetime.Dispose();
             _profile.Value.Value = new PlayerProfile("Bob", 8, 0.5f, 1500);

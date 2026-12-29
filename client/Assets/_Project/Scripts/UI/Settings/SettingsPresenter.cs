@@ -1,3 +1,4 @@
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
@@ -10,12 +11,21 @@ namespace Durak.Client.UI.Settings
         private readonly ISettingsView _view;
         private readonly ISettingsModel _model;
         private readonly ISettingsService _settings;
+        private readonly ITexts _texts;
+        private readonly ILanguageService _languages;
 
-        public SettingsPresenter(ISettingsView view, ISettingsModel model, ISettingsService settings)
+        public SettingsPresenter(
+            ISettingsView view,
+            ISettingsModel model,
+            ISettingsService settings,
+            ITexts texts,
+            ILanguageService languages)
         {
             _view = view;
             _model = model;
             _settings = settings;
+            _texts = texts;
+            _languages = languages;
         }
 
         public void Open(CompositeDisposable untilClosed)
@@ -32,6 +42,9 @@ namespace Durak.Client.UI.Settings
             _model.PerformanceMode
                 .Subscribe((Switch: _view.PerformanceMode, Model: _model), static (on, state) => Show(state.Switch, on, state.Model))
                 .AddTo(untilClosed);
+            _texts.Language
+                .Subscribe(_view, static (language, view) => view.ShowLanguage(language))
+                .AddTo(untilClosed);
 
             _view.Music.ValueChanged
                 .Subscribe(_settings, static (volume, settings) => settings.SetMusicVolume(volume))
@@ -44,6 +57,9 @@ namespace Durak.Client.UI.Settings
                 .AddTo(untilClosed);
             _view.PerformanceMode.Changed
                 .Subscribe(_settings, static (on, settings) => settings.SetPerformanceMode(on))
+                .AddTo(untilClosed);
+            _view.LanguageClicked
+                .Subscribe(_languages, static (_, languages) => languages.SelectNext())
                 .AddTo(untilClosed);
         }
 

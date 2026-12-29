@@ -3,9 +3,11 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.ActionBar;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Result;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Contracts;
 using NUnit.Framework;
 using R3;
+using static Durak.Client.Tests.EditMode.FakeTexts;
 using static Durak.Client.Tests.EditMode.Matches;
 
 namespace Durak.Client.Tests.EditMode
@@ -19,6 +21,8 @@ namespace Durak.Client.Tests.EditMode
         private FakeTimeProvider _time;
         private MatchPlayback _playback;
         private CardPlay _play;
+        private FakeTexts _texts;
+        private MatchText _matchText;
         private ScopeLifetime _lifetime;
 
         [SetUp]
@@ -34,8 +38,10 @@ namespace Durak.Client.Tests.EditMode
             _playback.Initialize();
             _play = new CardPlay(_match, _playback, _match, _lifetime);
             _play.Initialize();
-            new ActionBarPresenter(_bar, _playback, _match, _match, _play, _navigation, _time, _lifetime).Initialize();
-            new ResultPresenter(_result, _match, _playback, _match, _navigation, _lifetime).Initialize();
+            _texts = new FakeTexts();
+            _matchText = new MatchText(_texts);
+            new ActionBarPresenter(_bar, _playback, _match, _match, _play, _matchText, _texts, _navigation, _time, _lifetime).Initialize();
+            new ResultPresenter(_result, _match, _playback, _match, _matchText, _texts, _navigation, _lifetime).Initialize();
         }
 
         [TearDown]
@@ -50,12 +56,12 @@ namespace Durak.Client.Tests.EditMode
         public void ActionButton_PlaysTheActionTheServerOffers()
         {
             _match.Value.Value = State(actions: new[] { Defend(TenOfClubs, SixOfClubs), Take() }, table: Table(SixOfClubs), defending: true);
-            Assert.That(_bar.Action, Is.EqualTo("Take"));
+            Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Take)));
             Wait(1);
             _bar.Clicks.OnNext(Unit.Default);
 
             _match.Value.Value = State(actions: new[] { Attack(TenOfClubs), Done() }, table: Table(SixOfClubs));
-            Assert.That(_bar.Action, Is.EqualTo("Done"));
+            Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Done)));
             Wait(1);
             _bar.Clicks.OnNext(Unit.Default);
 
@@ -80,7 +86,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_bar.Action, Is.Null);
             _time.Advance(MatchFrames.Flight);
 
-            Assert.That(_bar.Action, Is.EqualTo("Take"));
+            Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Take)));
         }
 
         [Test]
@@ -90,11 +96,11 @@ namespace Durak.Client.Tests.EditMode
             Wait(1);
             _match.Value.Value = State(table: Table(SixOfClubs, EightOfHearts), actions: new[] { Done() }, events: Attacked(1, EightOfHearts));
             _match.Value.Value = State(table: Table(SixOfClubs, EightOfHearts, NineOfSpades), actions: new[] { Done() }, events: Attacked(1, NineOfSpades));
-            Assert.That(_bar.Status, Is.EqualTo("Opponent is defending"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.OpponentDefends)));
 
             _time.Advance(MatchFrames.Flight);
 
-            Assert.That(_bar.Status, Is.EqualTo("Throw in or finish"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.ThrowInOrFinish)));
         }
 
         [Test]
@@ -120,7 +126,7 @@ namespace Durak.Client.Tests.EditMode
         public void TakeBackButton_ShowsThePriceOfTheServersOfferAndPlaysIt()
         {
             _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { Attack(SixOfDiamonds), TakeBack(1200) });
-            Assert.That(_bar.TakeBack, Is.EqualTo("Take back · 1 200"));
+            Assert.That(_bar.TakeBack, Is.EqualTo(Text(TextId.TakeBackForPrice, "1 200")));
             Assert.That(_bar.Action, Is.Null);
             Wait(1);
             _bar.TakeBackClicks.OnNext(Unit.Default);
@@ -154,21 +160,21 @@ namespace Durak.Client.Tests.EditMode
         public void RefusedTakeBack_SaysWhyUntilTheMatchMovesOn()
         {
             _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { TakeBack(25) });
-            Assert.That(_bar.Status, Is.EqualTo("Opponent is defending"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.OpponentDefends)));
 
             _match.Refusals.OnNext(Unit.Default);
 
-            Assert.That(_bar.Status, Is.EqualTo("Not enough coins"));
-            Assert.That(_bar.TakeBack, Is.EqualTo("Take back · 25"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.NotEnoughCoins)));
+            Assert.That(_bar.TakeBack, Is.EqualTo(Text(TextId.TakeBackForPrice, 25)));
 
             _match.Value.Value = State(table: Table(SixOfClubs), phase: MatchPhase.Taking);
-            Assert.That(_bar.Status, Is.EqualTo("Opponent takes the cards"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.OpponentTakesCards)));
         }
 
         [Test]
         public void Cancel_StopsTheSearchAndOpensTheMainMenu()
         {
-            Assert.That(_bar.Action, Is.EqualTo("Cancel"));
+            Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Cancel)));
             _bar.Clicks.OnNext(Unit.Default);
             Assert.That(_navigation.Opened, Is.Empty, "The second tap on \"Play again\" must not cancel the search");
             Assert.That(_match.LeavesBeforeTheDeal, Is.Zero);
@@ -184,7 +190,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void SearchForTheNextMatch_HasItsOwnPanel_SoTheActionBarStaysEmpty()
         {
-            Assert.That(_bar.Action, Is.EqualTo("Cancel"));
+            Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Cancel)));
 
             _match.Search.Value = NextMatchStage.Looking;
 
@@ -193,8 +199,8 @@ namespace Durak.Client.Tests.EditMode
 
             _match.Search.Value = NextMatchStage.NotSearching;
 
-            Assert.That(_bar.Action, Is.EqualTo("Cancel"));
-            Assert.That(_bar.Status, Is.EqualTo("Looking for an opponent..."));
+            Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Cancel)));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.LookingForOpponent)));
         }
 
         [Test]
@@ -202,13 +208,13 @@ namespace Durak.Client.Tests.EditMode
         {
             var answers = new[] { Take() };
 
-            AssertStatus("Bot is attacking", State(defending: true, againstBot: true));
-            AssertStatus("Beat the card or take", State(table: Table(SixOfClubs), actions: answers, defending: true));
-            AssertStatus("Beat the cards or take", State(table: Table(SixOfClubs, EightOfHearts), actions: answers, defending: true));
+            AssertStatus(Text(TextId.BotAttacks), State(defending: true, againstBot: true));
+            AssertStatus(Text(TextId.BeatOrTake, 1), State(table: Table(SixOfClubs), actions: answers, defending: true));
+            AssertStatus(Text(TextId.BeatOrTake, 2), State(table: Table(SixOfClubs, EightOfHearts), actions: answers, defending: true));
             AssertStatus(
-                "Beat the card or take",
+                Text(TextId.BeatOrTake, 1),
                 State(table: new[] { new TableSlot(SixOfClubs, TenOfClubs), new TableSlot(EightOfHearts, null) }, actions: answers, defending: true));
-            AssertStatus("You take the cards", State(table: Table(SixOfClubs), defending: true, phase: MatchPhase.Taking));
+            AssertStatus(Text(TextId.YouTakeCards), State(table: Table(SixOfClubs), defending: true, phase: MatchPhase.Taking));
         }
 
         [Test]
@@ -217,19 +223,19 @@ namespace Durak.Client.Tests.EditMode
             var table = Table(EightOfHearts, EightOfDiamonds);
             var transfer = Transferred(0, EightOfDiamonds);
 
-            AssertStatus("Transferred!\nBeat or take", State(table: table, actions: new[] { Take() }, defending: true, events: transfer));
+            AssertStatus(Text(TextId.TransferredBeatOrTake), State(table: table, actions: new[] { Take() }, defending: true, events: transfer));
             Wait(1);
             AssertStatus(
-                "Transferred!\nBeat or transfer",
+                Text(TextId.TransferredBeatOrTransfer),
                 State(table: table, actions: new[] { Transfer(EightOfClubs), Take() }, defending: true, events: transfer));
             Wait(1);
-            AssertStatus("Opponent is defending", State(table: table, events: Transferred(1, EightOfDiamonds)));
+            AssertStatus(Text(TextId.OpponentDefends), State(table: table, events: Transferred(1, EightOfDiamonds)));
         }
 
         [Test]
         public void Status_TellsWhatASelectedCardCanDo()
         {
-            AssertStatus("Beat, transfer or take", State(
+            AssertStatus(Text(TextId.BeatTransferOrTake), State(
                 hand: new[] { TenOfDiamonds, EightOfClubs, EightOfDiamonds },
                 table: Table(EightOfHearts),
                 actions: new[]
@@ -243,11 +249,11 @@ namespace Durak.Client.Tests.EditMode
                 defending: true));
 
             _play.Tap(TenOfDiamonds);
-            Assert.That(_bar.Status, Is.EqualTo("Beat, transfer or take"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.BeatTransferOrTake)));
             _play.Tap(EightOfClubs);
-            Assert.That(_bar.Status, Is.EqualTo("Swipe up to transfer"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.SwipeUpToTransfer)));
             _play.Tap(EightOfDiamonds);
-            Assert.That(_bar.Status, Is.EqualTo("On a card: beat\nBeside: transfer"));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.BeatOnCardTransferBeside)));
         }
 
         [Test]
@@ -255,12 +261,12 @@ namespace Durak.Client.Tests.EditMode
         {
             var answers = new[] { Done() };
 
-            AssertStatus("Your attack: play any card", State(actions: new[] { Attack(SixOfClubs) }));
-            AssertStatus("Opponent is defending", State(table: Table(SixOfClubs)));
-            AssertStatus("Throw in or finish", State(table: Table(SixOfClubs), actions: answers));
-            AssertStatus("Throw in or wait", State(table: Table(SixOfClubs), actions: new[] { Attack(EightOfClubs) }));
-            AssertStatus("Throw in more?", State(table: Table(SixOfClubs), actions: answers, phase: MatchPhase.Taking));
-            AssertStatus("Bot takes the cards", State(table: Table(SixOfClubs), phase: MatchPhase.Taking, againstBot: true));
+            AssertStatus(Text(TextId.YourAttack), State(actions: new[] { Attack(SixOfClubs) }));
+            AssertStatus(Text(TextId.OpponentDefends), State(table: Table(SixOfClubs)));
+            AssertStatus(Text(TextId.ThrowInOrFinish), State(table: Table(SixOfClubs), actions: answers));
+            AssertStatus(Text(TextId.ThrowInOrWait), State(table: Table(SixOfClubs), actions: new[] { Attack(EightOfClubs) }));
+            AssertStatus(Text(TextId.ThrowInMore), State(table: Table(SixOfClubs), actions: answers, phase: MatchPhase.Taking));
+            AssertStatus(Text(TextId.BotTakesCards), State(table: Table(SixOfClubs), phase: MatchPhase.Taking, againstBot: true));
         }
 
         [Test]
@@ -268,37 +274,37 @@ namespace Durak.Client.Tests.EditMode
         {
             var actions = new[] { TakeBack(25) };
 
-            AssertStatus("Opponent is defending", State(table: Table(SixOfClubs), actions: actions));
-            AssertStatus("Opponent is attacking", State(table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, actions: actions, defending: true));
+            AssertStatus(Text(TextId.OpponentDefends), State(table: Table(SixOfClubs), actions: actions));
+            AssertStatus(Text(TextId.OpponentAttacks), State(table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, actions: actions, defending: true));
         }
 
         [Test]
         public void Status_WithoutARunningMatch()
         {
-            Assert.That(_bar.Status, Is.EqualTo("Looking for an opponent..."));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.LookingForOpponent)));
             _match.Found.Value = true;
-            Assert.That(_bar.Status, Is.EqualTo("Waiting for the opponent..."));
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.WaitingForOpponent)));
             AssertStatus("", State(phase: MatchPhase.Finished));
         }
 
-        [TestCase(false, SeatStatus.Connected, "Opponent")]
-        [TestCase(false, SeatStatus.Disconnected, "Offline")]
-        [TestCase(false, SeatStatus.PlayedByBot, "Bot")]
-        [TestCase(true, SeatStatus.Connected, "Bot")]
-        public void OpponentName_TellsWhoIsAtTheSeat(bool againstBot, SeatStatus status, string expected) =>
-            Assert.That(MatchText.OpponentName(State(againstBot: againstBot), status), Is.EqualTo(expected));
+        [TestCase(false, SeatStatus.Connected, TextId.Opponent)]
+        [TestCase(false, SeatStatus.Disconnected, TextId.Offline)]
+        [TestCase(false, SeatStatus.PlayedByBot, TextId.Bot)]
+        [TestCase(true, SeatStatus.Connected, TextId.Bot)]
+        public void OpponentName_TellsWhoIsAtTheSeat(bool againstBot, SeatStatus status, TextId expected) =>
+            Assert.That(_matchText.OpponentName(State(againstBot: againstBot), status), Is.EqualTo(Text(expected)));
 
-        [TestCase(0, true, "You win!: Bot is the durak")]
-        [TestCase(0, false, "You win!: Opponent is the durak")]
-        [TestCase(1, false, "You lose: You are the durak")]
-        [TestCase(null, false, "Draw: Nobody is the durak")]
-        public void Result_NamesTheDurak(int? loser, bool againstBot, string expected)
+        [TestCase(0, true, TextId.YouWin, TextId.BotIsDurak)]
+        [TestCase(0, false, TextId.YouWin, TextId.OpponentIsDurak)]
+        [TestCase(1, false, TextId.YouLose, TextId.YouAreDurak)]
+        [TestCase(null, false, TextId.Draw, TextId.NobodyIsDurak)]
+        public void Result_NamesTheDurak(int? loser, bool againstBot, TextId title, TextId details)
         {
             _match.Value.Value = State();
             Assert.That(_result.Shown, Is.Null);
 
             _match.Value.Value = State(phase: MatchPhase.Finished, loser: loser, againstBot: againstBot);
-            Assert.That(_result.Shown, Is.EqualTo(expected));
+            Assert.That(_result.Shown, Is.EqualTo($"{Text(title)}: {Text(details)}"));
 
             _match.Value.Value = null;
             Assert.That(_result.Shown, Is.Null);
@@ -312,13 +318,18 @@ namespace Durak.Client.Tests.EditMode
             _match.Value.Value = State(phase: MatchPhase.Finished, loser: 0, events: new[] { Conceded(0) });
             _time.Advance(MatchFrames.Flight);
 
-            Assert.That(_result.Shown, Is.EqualTo("You win!: Opponent left the match"));
+            Assert.That(_result.Shown, Is.EqualTo($"{Text(TextId.YouWin)}: {Text(TextId.OpponentLeft)}"));
         }
 
-        [TestCase(16, 50, "+50 coins    +16 rating")]
-        [TestCase(0, 1200, "+1 200 coins")]
-        [TestCase(-16, 0, "-16 rating")]
-        [TestCase(0, 0, "Rating unchanged")]
+        private static readonly TestCaseData[] Rewards =
+        {
+            new(16, 50L, $"{Text(TextId.CoinsWon, 50, "50")}    {Text(TextId.RatingChange, "+16")}"),
+            new(0, 1200L, Text(TextId.CoinsWon, 1200, "1 200")),
+            new(-16, 0L, Text(TextId.RatingChange, "-16")),
+            new(0, 0L, Text(TextId.RatingUnchanged))
+        };
+
+        [TestCaseSource(nameof(Rewards))]
         public void Reward_IsShownOnceTheServerHasStoredTheResult(int ratingDelta, long prize, string expected)
         {
             _match.Value.Value = State(phase: MatchPhase.Finished, loser: 0);
@@ -329,6 +340,30 @@ namespace Durak.Client.Tests.EditMode
 
             _match.Ended.Value = null;
             Assert.That(_result.Reward, Is.Empty);
+        }
+
+        [Test]
+        public void ActionBar_FollowsALanguageSwitch()
+        {
+            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { Done(), TakeBack(25) });
+
+            _texts.SelectNext();
+
+            Assert.That(_bar.Status, Is.EqualTo(In(NextLanguage, TextId.ThrowInOrFinish)));
+            Assert.That(_bar.Action, Is.EqualTo(In(NextLanguage, TextId.Done)));
+            Assert.That(_bar.TakeBack, Is.EqualTo(In(NextLanguage, TextId.TakeBackForPrice, 25)));
+        }
+
+        [Test]
+        public void Result_FollowsALanguageSwitch()
+        {
+            _match.Value.Value = State(phase: MatchPhase.Finished);
+            _match.Ended.Value = new MatchEnded(Guid.NewGuid(), 0, 0);
+
+            _texts.SelectNext();
+
+            Assert.That(_result.Shown, Is.EqualTo($"{In(NextLanguage, TextId.Draw)}: {In(NextLanguage, TextId.NobodyIsDurak)}"));
+            Assert.That(_result.Reward, Is.EqualTo(In(NextLanguage, TextId.RatingUnchanged)));
         }
 
         [Test]

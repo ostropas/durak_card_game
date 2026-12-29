@@ -75,11 +75,16 @@ namespace Durak.Client.Tests.EditMode
         public readonly FakeSliderView EffectsView = new();
         public readonly FakeSwitchView VibrationView = new();
         public readonly FakeSwitchView PerformanceView = new();
+        public readonly Subject<Unit> LanguageTaps = new();
+        public string Language;
 
         public ISliderView Music => MusicView;
         public ISliderView Effects => EffectsView;
         public ISwitchView Vibration => VibrationView;
         public ISwitchView PerformanceMode => PerformanceView;
+        public Observable<Unit> LanguageClicked => LanguageTaps;
+
+        public void ShowLanguage(string language) => Language = language;
     }
 
     internal sealed class FakeBackButton : IBackButton

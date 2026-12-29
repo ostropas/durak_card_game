@@ -1,11 +1,13 @@
 using System;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Search;
 using Durak.Contracts;
 using NUnit.Framework;
 using R3;
+using static Durak.Client.Tests.EditMode.FakeTexts;
 
 namespace Durak.Client.Tests.EditMode
 {
@@ -34,7 +36,7 @@ namespace Durak.Client.Tests.EditMode
             _lifetime = new ScopeLifetime();
             _search = new OpponentSearch(_client, _connection, _scenes, _time, _lifetime);
             _search.Initialize();
-            new SearchPresenter(_view, _search, _lifetime).Initialize();
+            new SearchPresenter(_view, _search, new FakeTexts(), _lifetime).Initialize();
         }
 
         [TearDown]
@@ -57,15 +59,15 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Shown.Last(), Is.EqualTo("looking"));
         }
 
-        [TestCase(true, "Bot")]
-        [TestCase(false, "Opponent")]
-        public void FoundOpponent_IsShownBeforeTheTableOpens(bool againstBot, string expected)
+        [TestCase(true, TextId.Bot)]
+        [TestCase(false, TextId.Opponent)]
+        public void FoundOpponent_IsShownBeforeTheTableOpens(bool againstBot, TextId expected)
         {
             _search.Start();
 
             Found(againstBot);
 
-            Assert.That(_view.Shown.Last(), Is.EqualTo(expected));
+            Assert.That(_view.Shown.Last(), Is.EqualTo(Text(expected)));
             _time.Advance(OpponentSearch.OpponentShownFor - Moment);
             Assert.That(_scenes.Opened, Is.Empty);
             _time.Advance(Moment);
@@ -83,7 +85,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }));
             _time.Advance(OpponentSearch.OpponentShownFor);
             Assert.That(_scenes.Opened, Is.EqualTo(new[] { "Gameplay" }), "The table is opened once");
-            Assert.That(_view.Shown.Last(), Is.EqualTo("Bot"), "The panel stays under the darkening screen");
+            Assert.That(_view.Shown.Last(), Is.EqualTo(Text(TextId.Bot)), "The panel stays under the darkening screen");
         }
 
         [Test]

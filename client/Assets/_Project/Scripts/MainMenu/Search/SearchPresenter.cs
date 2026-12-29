@@ -1,5 +1,6 @@
 using System;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.UI.Search;
 using R3;
 using VContainer.Unity;
@@ -10,19 +11,21 @@ namespace Durak.Client.MainMenu.Search
     {
         private readonly ISearchView _view;
         private readonly OpponentSearch _search;
+        private readonly ITexts _texts;
         private readonly IScopeLifetime _lifetime;
 
-        public SearchPresenter(ISearchView view, OpponentSearch search, IScopeLifetime lifetime)
+        public SearchPresenter(ISearchView view, OpponentSearch search, ITexts texts, IScopeLifetime lifetime)
         {
             _view = view;
             _search = search;
+            _texts = texts;
             _lifetime = lifetime;
         }
 
         public void Initialize()
         {
             _search.Stage
-                .Subscribe(_view, static (stage, view) => Show(stage, view))
+                .Subscribe(this, static (stage, presenter) => presenter.Show(stage))
                 .AddTo(_lifetime);
 
             _view.CancelClicked
@@ -30,21 +33,21 @@ namespace Durak.Client.MainMenu.Search
                 .AddTo(_lifetime);
         }
 
-        private static void Show(SearchStage stage, ISearchView view)
+        private void Show(SearchStage stage)
         {
             switch (stage)
             {
                 case SearchStage.Idle:
-                    view.Hide();
+                    _view.Hide();
                     break;
                 case SearchStage.Looking:
-                    view.ShowLooking();
+                    _view.ShowLooking();
                     break;
                 case SearchStage.FoundPlayer:
-                    view.ShowOpponent("Opponent");
+                    _view.ShowOpponent(_texts.Get(TextId.Opponent));
                     break;
                 case SearchStage.FoundBot:
-                    view.ShowOpponent("Bot");
+                    _view.ShowOpponent(_texts.Get(TextId.Bot));
                     break;
                 case SearchStage.FoundWhileOffline:
                     break;

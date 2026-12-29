@@ -1,29 +1,32 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Durak.Client.Infrastructure.Localization;
 using Durak.Client.UI.Widgets;
 using Durak.Contracts;
 
 namespace Durak.Client.Gameplay.Match
 {
-    public static class MatchText
+    public sealed class MatchText
     {
-        public const string NotEnoughCoins = "Not enough coins";
+        private readonly ITexts _texts;
 
-        public static string Opponent(MatchState state) => state.IsOpponentBot ? "Bot" : "Opponent";
+        public MatchText(ITexts texts) => _texts = texts;
 
-        public static string OpponentName(MatchState state, SeatStatus status) => status switch
+        public string NotEnoughCoins => _texts.Get(TextId.NotEnoughCoins);
+
+        public string OpponentName(MatchState state, SeatStatus status) => _texts.Get(status switch
         {
-            SeatStatus.Disconnected => "Offline",
-            SeatStatus.PlayedByBot => "Bot",
-            _ => Opponent(state)
-        };
+            SeatStatus.Disconnected => TextId.Offline,
+            SeatStatus.PlayedByBot => TextId.Bot,
+            _ => AboutOpponent(state, TextId.Opponent, TextId.Bot)
+        });
 
-        public static string Status(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound)
+        public string Status(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound)
         {
             if (state == null)
             {
-                return isMatchFound ? "Waiting for the opponent..." : "Looking for an opponent...";
+                return _texts.Get(isMatchFound ? TextId.WaitingForOpponent : TextId.LookingForOpponent);
             }
 
             if (state.IsFinished)
@@ -32,76 +35,91 @@ namespace Durak.Client.Gameplay.Match
             }
 
             var moves = actions.Where(static action => action.Kind != MatchActionKind.TakeBack).ToArray();
-            return state.IsDefending ? Defending(state, moves, selected) : Attacking(state, moves);
+            return state.IsDefending ? Defending(state, moves, selected) : _texts.Get(Attacking(state, moves));
         }
 
-        public static string TakeBack(MatchAction offer) => $"Take back · {AmountFormat.Grouped(offer.Price)}";
+        public string TakeBack(MatchAction offer) => _texts.Get(TextId.TakeBackForPrice, AmountFormat.Grouped(offer.Price));
 
-        public static string Reward(MatchEnded ended)
+        public (string Title, string Details) Result(MatchState state)
         {
-            var coins = ended.Prize == 0 ? "" : $"+{AmountFormat.Grouped(ended.Prize)} coins";
-            var rating = ended.RatingDelta == 0 ? "" : ended.RatingDelta.ToString("+0;-0", CultureInfo.InvariantCulture) + " rating";
+            var (title, details) = state.View.Loser switch
+            {
+                null => (TextId.Draw, TextId.NobodyIsDurak),
+                { } loser when loser == state.View.Seat => (TextId.YouLose, TextId.YouAreDurak),
+                _ when state.IsConceded => (TextId.YouWin, TextId.OpponentLeft),
+                _ => (TextId.YouWin, AboutOpponent(state, TextId.OpponentIsDurak, TextId.BotIsDurak))
+            };
+            return (_texts.Get(title), _texts.Get(details));
+        }
+
+        public string Reward(MatchEnded ended)
+        {
+            var coins = ended.Prize == 0 ? "" : _texts.Get(TextId.CoinsWon, ended.Prize, AmountFormat.Grouped(ended.Prize));
+            var rating = ended.RatingDelta == 0
+                ? ""
+                : _texts.Get(TextId.RatingChange, ended.RatingDelta.ToString("+0;-0", CultureInfo.InvariantCulture));
             return (coins, rating) switch
             {
-                ("", "") => "Rating unchanged",
+                ("", "") => _texts.Get(TextId.RatingUnchanged),
                 ("", _) => rating,
                 (_, "") => coins,
                 _ => $"{coins}    {rating}"
             };
         }
 
-        private static string Defending(MatchState state, IReadOnlyList<MatchAction> actions, Card selected)
+        private string Defending(MatchState state, IReadOnlyList<MatchAction> actions, Card selected)
         {
             if (state.View.Phase == MatchPhase.Taking)
             {
-                return "You take the cards";
+                return _texts.Get(TextId.YouTakeCards);
             }
 
             if (actions.Count == 0)
             {
-                return $"{Opponent(state)} is attacking";
+                return _texts.Get(AboutOpponent(state, TextId.OpponentAttacks, TextId.BotAttacks));
             }
 
             if (actions.Any(action => action.Kind == MatchActionKind.Transfer && action.Card == selected))
             {
-                return actions.Any(action => action.Kind == MatchActionKind.Defend && action.Card == selected)
-                    ? "On a card: beat\nBeside: transfer"
-                    : "Swipe up to transfer";
+                return _texts.Get(actions.Any(action => action.Kind == MatchActionKind.Defend && action.Card == selected)
+                    ? TextId.BeatOnCardTransferBeside
+                    : TextId.SwipeUpToTransfer);
             }
 
             var canTransfer = actions.Any(static action => action.Kind == MatchActionKind.Transfer);
             if (state.IsTransferred)
             {
-                return canTransfer ? "Transferred!\nBeat or transfer" : "Transferred!\nBeat or take";
+                return _texts.Get(canTransfer ? TextId.TransferredBeatOrTransfer : TextId.TransferredBeatOrTake);
             }
 
-            if (canTransfer)
-            {
-                return "Beat, transfer or take";
-            }
-
-            return state.View.Table.Count(slot => slot.Defense == null) == 1 ? "Beat the card or take" : "Beat the cards or take";
+            return canTransfer
+                ? _texts.Get(TextId.BeatTransferOrTake)
+                : _texts.Get(TextId.BeatOrTake, state.View.Table.Count(static slot => slot.Defense == null));
         }
 
-        private static string Attacking(MatchState state, IReadOnlyList<MatchAction> actions)
+        private static TextId Attacking(MatchState state, IReadOnlyList<MatchAction> actions)
         {
             var taking = state.View.Phase == MatchPhase.Taking;
             if (actions.Count == 0)
             {
-                return taking ? $"{Opponent(state)} takes the cards" : $"{Opponent(state)} is defending";
+                return taking
+                    ? AboutOpponent(state, TextId.OpponentTakesCards, TextId.BotTakesCards)
+                    : AboutOpponent(state, TextId.OpponentDefends, TextId.BotDefends);
             }
 
             if (state.View.Table.Length == 0)
             {
-                return "Your attack: play any card";
+                return TextId.YourAttack;
             }
 
             if (taking)
             {
-                return "Throw in more?";
+                return TextId.ThrowInMore;
             }
 
-            return actions.Any(static action => action.Kind == MatchActionKind.Done) ? "Throw in or finish" : "Throw in or wait";
+            return actions.Any(static action => action.Kind == MatchActionKind.Done) ? TextId.ThrowInOrFinish : TextId.ThrowInOrWait;
         }
+
+        private static TextId AboutOpponent(MatchState state, TextId player, TextId bot) => state.IsOpponentBot ? bot : player;
     }
 }
