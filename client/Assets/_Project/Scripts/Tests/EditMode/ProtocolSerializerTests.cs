@@ -78,6 +78,19 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(ProtocolSerializer.Serialize(new TakeBack(7)), Is.EqualTo(new byte[] { 0x91, 0x07 }));
 
         [Test]
+        public void QueueJoin_WritesTheAgreedBytes()
+        {
+            Assert.That(ProtocolSerializer.Serialize(new QueueJoin(5)), Is.EqualTo(new byte[] { 0x91, 0x05 }));
+            Assert.That(ProtocolSerializer.Serialize(new QueueJoin()), Is.EqualTo(new byte[] { 0x91, 0xC0 }));
+        }
+
+        [Test]
+        public void QueueRefused_ReadsTheAgreedBytes() =>
+            Assert.That(
+                ProtocolSerializer.Deserialize<QueueRefused>(new byte[] { 0x91, 0x02 }),
+                Is.EqualTo(new QueueRefused(QueueRefusalReason.NotEnoughCoins)));
+
+        [Test]
         public void Serialize_WritesTheAgreedBytes()
         {
             var hello = ProtocolSerializer.Serialize(new Hello(3, "token"));

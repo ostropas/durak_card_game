@@ -25,6 +25,7 @@ namespace Durak.Contracts
         ProfileChanged = 20,
         MatchEnded = 21,
         Transfer = 22,
-        TakeBack = 23
+        TakeBack = 23,
+        QueueRefused = 24
     }
 }
