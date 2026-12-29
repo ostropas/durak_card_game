@@ -5,7 +5,7 @@ namespace Durak.Client.Gameplay.Cards
 {
     public readonly struct CardPlace
     {
-        public CardPlace(Card card, Vector2 position, float width, bool isDimmed = false, bool isHighlighted = false, float tiltDegrees = 0f, float entersAfterSeconds = 0f)
+        public CardPlace(Card card, Vector2 position, float width, bool isDimmed = false, bool isHighlighted = false, bool isPlayed = false, float tiltDegrees = 0f, float entersAfterSeconds = 0f)
         {
             Card = card;
             Position = position;
@@ -14,6 +14,7 @@ namespace Durak.Client.Gameplay.Cards
             EntersAfterSeconds = entersAfterSeconds;
             IsDimmed = isDimmed;
             IsHighlighted = isHighlighted;
+            IsPlayed = isPlayed;
         }
 
         public Card Card { get; }
@@ -23,5 +24,6 @@ namespace Durak.Client.Gameplay.Cards
         public float EntersAfterSeconds { get; }
         public bool IsDimmed { get; }
         public bool IsHighlighted { get; }
+        public bool IsPlayed { get; }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Hand;
@@ -5,7 +6,6 @@ using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Table;
 using Durak.Contracts;
 using NUnit.Framework;
-using R3;
 using static Durak.Client.Tests.EditMode.Matches;
 
 namespace Durak.Client.Tests.EditMode
@@ -92,19 +92,45 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void TappedCard_WithOnePlay_IsPlayedAtOnce()
+        public void DroppedCard_WithOnePlay_IsPlayedWhereverItLands([Values] bool ontoAnotherCard)
         {
-            _match.Value.Value = State(hand: new[] { SixOfClubs, TenOfClubs }, actions: new[] { Attack(TenOfClubs) });
+            _match.Value.Value = State(
+                hand: new[] { SixOfClubs, TenOfClubs },
+                table: Table(SixOfDiamonds, SevenOfDiamonds),
+                actions: new[] { Defend(TenOfClubs, SixOfDiamonds) },
+                defending: true);
 
-            _hand.Taps.OnNext(SixOfClubs);
+            _hand.Drop(SixOfClubs, SixOfDiamonds);
             Assert.That(_match.Played, Is.Empty);
-            _hand.Taps.OnNext(TenOfClubs);
+            _hand.Drop(TenOfClubs, ontoAnotherCard ? SevenOfDiamonds : null);
 
-            Assert.That(_match.Played, Is.EqualTo(new[] { Attack(TenOfClubs) }));
+            Assert.That(_match.Played, Is.EqualTo(new[] { Defend(TenOfClubs, SixOfDiamonds) }));
         }
 
         [Test]
-        public void TappedCard_WithSeveralTargets_WaitsForATapOnTheTable()
+        public void DroppedCard_WithSeveralTargets_BeatsTheOneItLandsOn()
+        {
+            ShowTwoTargets();
+
+            _hand.Drop(SixOfDiamonds, EightOfHearts);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { Defend(SixOfDiamonds, EightOfHearts) }));
+        }
+
+        [Test]
+        public void DroppedCard_WithSeveralTargets_MissingThemAll_GoesBackAndShowsThem([Values] bool ontoAnotherCard)
+        {
+            ShowTwoTargets();
+
+            _hand.Drop(SixOfDiamonds, ontoAnotherCard ? SevenOfDiamonds : null);
+
+            Assert.That(_match.Played, Is.Empty);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Resting, HandCardPose.Selected, HandCardPose.Resting }));
+            Assert.That(Targets(), Is.EqualTo(new[] { true, true, false }));
+        }
+
+        [Test]
+        public void TappedCard_ShowsItsTargetsAndPlaysNothing()
         {
             ShowTwoTargets();
 
@@ -112,13 +138,7 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_match.Played, Is.Empty);
             Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Resting, HandCardPose.Selected, HandCardPose.Resting }));
-            Assert.That(_table.Shown.Select(card => card.IsTarget), Is.EqualTo(new[] { true, true, false }));
-
-            _table.Taps.OnNext(SevenOfDiamonds);
-            Assert.That(_match.Played, Is.Empty);
-            _table.Taps.OnNext(EightOfHearts);
-
-            Assert.That(_match.Played, Is.EqualTo(new[] { Defend(SixOfDiamonds, EightOfHearts) }));
+            Assert.That(Targets(), Is.EqualTo(new[] { true, true, false }));
         }
 
         [Test]
@@ -130,28 +150,61 @@ namespace Durak.Client.Tests.EditMode
             _hand.Taps.OnNext(SixOfDiamonds);
 
             Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Resting, HandCardPose.Resting, HandCardPose.Resting }));
-            Assert.That(_table.Shown.Any(card => card.IsTarget), Is.False);
+            Assert.That(Targets(), Has.None.True);
         }
 
         [Test]
-        public void TableTap_WithoutASelectedCard_PlaysNothing()
+        public void CardInFingers_ShowsItsTargetsUntilItIsPutBack()
         {
             ShowTwoTargets();
 
-            _table.Taps.OnNext(EightOfHearts);
+            _hand.PickUps.OnNext(SixOfDiamonds);
+            Assert.That(Targets(), Is.EqualTo(new[] { true, true, false }));
+            _hand.PutBacks.OnNext(SixOfDiamonds);
 
+            Assert.That(Targets(), Has.None.True);
             Assert.That(_match.Played, Is.Empty);
         }
 
         [Test]
-        public void PlayedCard_StaysRaisedUntilItLandsOnTheTable()
+        public void CardInFingers_FollowsWhatTheOpponentPlaysMeanwhile()
+        {
+            _match.Value.Value = State(
+                hand: new[] { TenOfClubs, SixOfDiamonds },
+                table: Table(SixOfClubs),
+                actions: new[] { Defend(TenOfClubs, SixOfClubs), Defend(SixOfDiamonds, SixOfClubs) },
+                defending: true);
+            _hand.PickUps.OnNext(SixOfDiamonds);
+
+            ShowTwoTargets();
+            Assert.That(Targets(), Is.EqualTo(new[] { true, true, false }));
+            _hand.Drop(SixOfDiamonds, EightOfHearts);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { Defend(SixOfDiamonds, EightOfHearts) }));
+        }
+
+        [Test]
+        public void CardInFingers_NoLongerInTheHand_IsForgotten()
+        {
+            ShowTwoTargets();
+            _hand.PickUps.OnNext(SixOfDiamonds);
+            _match.Value.Value = State(hand: new[] { TenOfClubs });
+
+            ShowTwoTargets();
+
+            Assert.That(Targets(), Has.None.True);
+        }
+
+        [Test]
+        public void PlayedCard_StaysWhereItWasDroppedUntilItLandsOnTheTable()
         {
             _match.Value.Value = State(hand: new[] { SixOfClubs, EightOfHearts }, actions: new[] { Attack(SixOfClubs), Attack(EightOfHearts) });
-            _hand.Taps.OnNext(SixOfClubs);
-            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Selected, HandCardPose.Resting }));
+            _match.BeingPlayed.Value = new[] { SixOfClubs };
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Played, HandCardPose.Resting }));
 
             _match.Value.Value = State(hand: new[] { EightOfHearts }, table: Table(SixOfClubs), events: Attacked(1, SixOfClubs));
-            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Selected, HandCardPose.Dimmed }));
+            _match.BeingPlayed.Value = Array.Empty<Card>();
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Played, HandCardPose.Dimmed }));
             Assert.That(_table.Shown, Is.Empty);
 
             _time.Advance(MatchFrames.Flight);
@@ -171,25 +224,47 @@ namespace Durak.Client.Tests.EditMode
                 events: Attacked(0, SixOfDiamonds));
             Assert.That(_table.Shown, Is.Empty);
             Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Dimmed, HandCardPose.Dimmed }));
-            _hand.Taps.OnNext(TenOfClubs);
+            _hand.Drop(TenOfClubs);
             Assert.That(_match.Played, Is.Empty);
 
             _time.Advance(MatchFrames.Flight);
             Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Dimmed, HandCardPose.Raised }));
-            _hand.Taps.OnNext(TenOfClubs);
+            _hand.Drop(TenOfClubs);
 
             Assert.That(_match.Played, Is.EqualTo(new[] { Defend(TenOfClubs, SixOfDiamonds) }));
         }
 
         [Test]
-        public void RejectedCard_GoesBackToTheHand()
+        public void PlayedCard_StaysWhereItWasDropped_WhenTheOpponentMovesFirst()
+        {
+            ShowTwoTargets();
+            _match.BeingPlayed.Value = new[] { SixOfDiamonds };
+
+            ShowTwoTargets();
+
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Resting, HandCardPose.Played, HandCardPose.Resting }));
+        }
+
+        [Test]
+        public void PlayedCards_AreShownApartFromTheOneInFingers()
+        {
+            ShowTwoTargets();
+            _match.BeingPlayed.Value = new[] { TenOfClubs, TenOfDiamonds };
+
+            _hand.PickUps.OnNext(SixOfDiamonds);
+
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Played, HandCardPose.Selected, HandCardPose.Played }));
+        }
+
+        [Test]
+        public void RefusedCard_GoesBackToTheHand()
         {
             _match.Value.Value = State(hand: new[] { SixOfClubs, EightOfHearts }, actions: new[] { Attack(SixOfClubs), Attack(EightOfHearts) });
-            _hand.Taps.OnNext(SixOfClubs);
+            _match.BeingPlayed.Value = new[] { SixOfClubs, EightOfHearts };
 
-            _match.Rejections.OnNext(Unit.Default);
+            _match.BeingPlayed.Value = new[] { EightOfHearts };
 
-            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Resting, HandCardPose.Resting }));
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Resting, HandCardPose.Played }));
         }
 
         [Test]
@@ -233,5 +308,7 @@ namespace Durak.Client.Tests.EditMode
                 defending: true);
 
         private HandCardPose[] Poses() => _hand.Shown.Select(card => card.Pose).ToArray();
+
+        private bool[] Targets() => _table.Shown.Select(card => card.IsTarget).ToArray();
     }
 }

@@ -14,6 +14,7 @@ namespace Durak.Client.Gameplay.Match
         private readonly MatchPlayback _playback;
         private readonly IMatchService _match;
         private readonly IScopeLifetime _lifetime;
+        private Card _inFingers;
 
         public CardPlay(IMatchModel model, MatchPlayback playback, IMatchService match, IScopeLifetime lifetime)
         {
@@ -26,39 +27,57 @@ namespace Durak.Client.Gameplay.Match
         public ReadOnlyReactiveProperty<Card> Selected => _selected;
 
         public void Initialize() =>
-            _model.State.AsUnitObservable()
-                .Merge(_match.PlayRejected)
-                .Subscribe(_selected, static (_, selected) => selected.Value = null)
+            _model.State
+                .Subscribe(this, static (state, play) => play.StartOver(state))
                 .AddTo(_lifetime);
 
         public void Dispose() => _selected.Dispose();
 
-        public void TapHandCard(Card card)
+        public void Tap(Card card)
         {
-            var plays = _playback.ActionsOnceShown.CurrentValue.Where(action => action.Card == card).ToArray();
-            switch (plays.Length)
+            if (PlaysOf(card).Length > 0)
             {
-                case 0:
-                    return;
-                case 1:
-                    _selected.Value = card;
-                    _match.Play(plays[0]);
-                    return;
-                default:
-                    _selected.Value = _selected.Value == card ? null : card;
-                    return;
+                _selected.Value = _selected.Value == card ? null : card;
             }
         }
 
-        public void TapTableCard(Card attackCard)
+        public void PickUp(Card card)
         {
-            var play = _playback.ActionsOnceShown.CurrentValue.FirstOrDefault(action => IsPlayOfSelected(action) && action.AttackCard == attackCard);
-            if (play != null)
-            {
-                _match.Play(play);
-            }
+            _inFingers = card;
+            _selected.Value = card;
         }
 
-        private bool IsPlayOfSelected(MatchAction action) => _selected.Value != null && action.Card == _selected.Value;
+        public void PutBack()
+        {
+            _inFingers = null;
+            _selected.Value = null;
+        }
+
+        public void Drop(Card card, Card onto)
+        {
+            _inFingers = null;
+            var plays = PlaysOf(card);
+            var play = plays.Length == 1 ? plays[0] : plays.FirstOrDefault(action => action.AttackCard == onto);
+            if (play == null)
+            {
+                _selected.Value = plays.Length > 0 ? card : null;
+                return;
+            }
+
+            _selected.Value = null;
+            _match.Play(play);
+        }
+
+        private MatchAction[] PlaysOf(Card card) => _playback.ActionsOnceShown.CurrentValue.Where(action => action.Card == card).ToArray();
+
+        private void StartOver(MatchState state)
+        {
+            if (state?.View.Hand.Contains(_inFingers) != true)
+            {
+                _inFingers = null;
+            }
+
+            _selected.Value = _inFingers;
+        }
     }
 }

@@ -28,7 +28,10 @@ namespace Durak.Client.Gameplay.Hand
         private IReadOnlyList<HandCard> _shown = Array.Empty<HandCard>();
         private MatchMotion _motion;
 
-        public Observable<Card> CardTapped => _cards.TappedIn(CardArea.Hand);
+        public Observable<Card> CardTapped => _cards.Tapped;
+        public Observable<Card> CardPickedUp => _cards.PickedUp;
+        public Observable<Card> CardPutBack => _cards.PutBack;
+        public Observable<CardDrop> CardDropped => _cards.Dropped;
 
         public void Show(IReadOnlyList<HandCard> cards, MatchMotion motion)
         {
@@ -62,14 +65,20 @@ namespace Durak.Client.Gameplay.Hand
                 var card = _shown[i];
                 var position = new Vector2(left + (i - from) * step, y + Offset(card.Pose) - cardWidth * CardView.Aspect / 2f);
                 var entersAfter = _motion == MatchMotion.Deal ? (float)MatchFrames.DealTurnOfOwnCard(i).TotalSeconds : 0f;
-                places.Add(new CardPlace(card.Card, position, cardWidth, isDimmed: card.Pose == HandCardPose.Dimmed, entersAfterSeconds: entersAfter));
+                places.Add(new CardPlace(
+                    card.Card,
+                    position,
+                    cardWidth,
+                    isDimmed: card.Pose == HandCardPose.Dimmed,
+                    isPlayed: card.Pose == HandCardPose.Played,
+                    entersAfterSeconds: entersAfter));
             }
         }
 
         private static float Offset(HandCardPose pose) => pose switch
         {
             HandCardPose.Raised => RaisedOffset,
-            HandCardPose.Selected => SelectedOffset,
+            HandCardPose.Selected or HandCardPose.Played => SelectedOffset,
             _ => 0f
         };
     }

@@ -217,7 +217,7 @@ Each assembly also references everything below it directly. `Durak.Client.Editor
 
 - `MainMenu` and `Gameplay` don't reference each other. If match code tries to use a lobby service, it's a compile error, not a review comment.
 - Anything both scopes need lives in `Root` or below. Shared UI (widgets, the window service, safe area, theme) lives in `UI`. `UI`, `MainMenu` and `Gameplay` reference uGUI and TextMeshPro (`Infrastructure` references TextMeshPro only to load its settings and fonts): a feature view holds its own `Image` and `TMP_Text` fields next to shared widgets.
-- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System (the back button); `Infrastructure`, `UI`, `MainMenu`, `Gameplay` and `Root` reference `LitMotion` (`UI` and `MainMenu` also `LitMotion.Extensions` for its uGUI bindings).
+- Third-party references: every client assembly references `UniTask` and `R3.Unity`; the R3 core DLL is auto-referenced. `VContainer` starts at `Infrastructure`, so `Core` stays free of the container. `Infrastructure` references the Input System for the back button, and `Gameplay` to tell a touch Android took away from one the player ended; `Infrastructure`, `UI`, `MainMenu`, `Gameplay` and `Root` reference `LitMotion` (`UI` and `MainMenu` also `LitMotion.Extensions` for its uGUI bindings).
 - Addressables (`Unity.Addressables`, `Unity.ResourceManager`, `UniTask.Addressables`) are referenced only by `Infrastructure`, which implements `IAssetProvider`. Scope assemblies load assets through that interface, so a raw `Addressables.LoadAssetAsync` outside `Infrastructure` doesn't compile.
 
 ### 4.2 DI Scopes (VContainer)
@@ -553,14 +553,16 @@ public sealed class HandPresenter : IInitializable
     public void Initialize()
     {
         _playback.Shown
-            .CombineLatest(_model.State, _playback.ActionsOnceShown, _play.Selected, static (shown, latest, actions, selected) =>
-                (Cards: Arrange(shown, latest, actions, selected), shown?.Motion))
+            .CombineLatest(_model.State, _playback.ActionsOnceShown, _play.Selected, _model.CardsBeingPlayed, static (shown, latest, actions, selected, played) =>
+                (Cards: Arrange(shown, latest, actions, selected, played), shown?.Motion))
             .Subscribe(_view, static (hand, view) => view.Show(hand.Cards, hand.Motion ?? MatchMotion.Appear))
             .AddTo(_lifetime);
 
-        _view.CardTapped
-            .Subscribe(_play, static (card, play) => play.TapHandCard(card))
+        _view.CardDropped
+            .Subscribe(_play, static (drop, play) => play.Drop(drop.Card, drop.OntoOrNull))
             .AddTo(_lifetime);
+
+        // the same for a card tapped, picked up and put back
     }
 }
 ```
@@ -588,10 +590,12 @@ A key detail of a thin client: server events arrive faster than animations play.
 3. `MatchPlayback` shows the frames one after another. A frame says how long the one before it stays on screen, so after a quiet moment a move is shown at once. A playback that falls far behind drops its frames and goes to the latest state.
 4. The hand, the table, the opponent, the deck, the result and the action bar follow `MatchPlayback.Shown`. The turn timer and the connection panel follow the model, because the server's clock doesn't wait for the table.
 5. What the player may do is `MatchPlayback.ActionsOnceShown`: the server's `AvailableActions`, offered once the table shows the state they belong to, so nobody answers a card that isn't there yet. It doesn't depend on whose turn it is, because in Durak a player throws in outside their own turn.
-6. A tapped card is raised at once. It flies to the table when the server confirms the move, and goes back when the server declines it.
+6. A card dropped on the table stays where the finger left it. It flies to its place when the server confirms the move, and goes back to the hand when the server declines it.
 7. A `MatchSnapshot`, after a reconnect too, replaces whatever was still to be shown. Cards new to the screen appear in their places, and cards already on it slide to theirs. Only the first snapshot of a new match is dealt from the deck.
 
 **Card flights.** `CardPool` has one view per face-up card for the hand and the table together. The hand and the table only say where their cards lie; the pool compares that with what is on screen once per frame, so a card that changes areas flies there and nobody has to describe the flight. A card new to the pool comes from the deck or the opponent, and one that no area holds any more goes to the discard pile or the opponent.
+
+**Playing a card.** A swipe plays a card, a tap only shows which cards it can beat: a slip of the finger must not make a move that can't be undone. `CardFingers` turns touches into what the player did with a card, and `CardPool` adds which table card it was dropped on. `CardPlay` turns that into one of the server's actions. `MatchService` knows which cards are being played (`IMatchModel.CardsBeingPlayed`), because it is the one that sends a stale play again (§5.5).
 
 ### 4.6 Client Networking
 

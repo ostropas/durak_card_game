@@ -30,10 +30,6 @@ namespace Durak.Client.Gameplay.Table
                 .CombineLatest(_playback.ActionsOnceShown, _play.Selected, static (shown, actions, selected) => (Cards: Arrange(shown, actions, selected), shown?.Motion))
                 .Subscribe(_view, static (table, view) => view.Show(table.Cards, table.Motion ?? MatchMotion.Appear))
                 .AddTo(_lifetime);
-
-            _view.CardTapped
-                .Subscribe(_play, static (card, play) => play.TapTableCard(card))
-                .AddTo(_lifetime);
         }
 
         private static IReadOnlyList<TableCard> Arrange(MatchFrame shown, IReadOnlyList<MatchAction> actions, Card selected)
