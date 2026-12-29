@@ -33,7 +33,7 @@ namespace Durak.Client.Tests.EditMode
             _fingers.Tapped.Subscribe(card => _done.Add(("tapped", card)));
             _fingers.PickedUp.Subscribe(card => _done.Add(("picked up", card)));
             _fingers.PutBack.Subscribe(card => _done.Add(("put back", card)));
-            _fingers.Dropped.Subscribe(view => _done.Add(("dropped", view.Card)));
+            _fingers.Dropped.Subscribe(drop => _done.Add((drop.Reach == SwipeReach.Table ? "dropped" : "flicked", drop.View.Card)));
             _six = Spawn(SixOfClubs, Vector2.zero);
             _ten = Spawn(TenOfClubs, Vector2.zero);
         }
@@ -70,6 +70,16 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_done, Is.EqualTo(new[] { ("picked up", SixOfClubs), ("dropped", SixOfClubs) }));
             Assert.That(_fingers.Carried, Is.Null);
+        }
+
+        [Test]
+        public void CardFlickedShortOfTheTable_IsNotTakenForOneDroppedOnIt()
+        {
+            _fingers.Press(Finger, _six, Vector2.zero);
+            _fingers.Move(Finger, new Vector2(0f, 60f), 1f);
+            _fingers.Release(Finger, new Vector2(0f, 120f), 1.1f);
+
+            Assert.That(_done, Is.EqualTo(new[] { ("picked up", SixOfClubs), ("flicked", SixOfClubs) }));
         }
 
         [Test]

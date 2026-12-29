@@ -105,6 +105,17 @@ public sealed class SignInTests
     }
 
     [Fact]
+    public async Task ClientFromBeforeTheTransfer_StillSignsIn()
+    {
+        using var server = new TestServer();
+        using var client = await server.ConnectAsync();
+
+        await client.SendHelloAsync(server.Tokens.Issue("alice"), protocolVersion: 1);
+
+        Assert.Equal(MessageType.Welcome, (await client.ReceiveAsync()).Type);
+    }
+
+    [Fact]
     public async Task AnythingBeforeTheHello_ClosesTheConnection()
     {
         using var server = new TestServer();

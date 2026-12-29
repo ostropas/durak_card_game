@@ -23,14 +23,19 @@ namespace Durak.Client.Gameplay.Cards
         public CardView Card { get; }
         public int FingerId { get; }
 
-        public static bool ReachesTable(Vector2 travel, float seconds, float cardHeight)
+        public static SwipeReach Reach(Vector2 travel, float seconds, float cardHeight)
         {
+            if (travel.y >= cardHeight / 2f)
+            {
+                return SwipeReach.Table;
+            }
+
             var isFlick = seconds <= LongestFlickSeconds && travel.y >= ShortestFlick && travel.y > Mathf.Abs(travel.x);
-            return isFlick || travel.y >= cardHeight / 2f;
+            return isFlick ? SwipeReach.FlickedUp : SwipeReach.Hand;
         }
 
         public void Follow(Vector2 finger) => Card.Carry(_cardFrom + finger - _fingerFrom);
 
-        public bool ReachesTable(Vector2 finger, float now) => ReachesTable(finger - _fingerFrom, now - _startedAt, Card.Width * CardView.Aspect);
+        public SwipeReach Reach(Vector2 finger, float now) => Reach(finger - _fingerFrom, now - _startedAt, Card.Width * CardView.Aspect);
     }
 }

@@ -32,6 +32,7 @@ namespace Durak.Client.Gameplay.Match
 
         public bool IsFinished => View.Phase == MatchPhase.Finished;
         public bool IsConceded => EventsSincePrevious.Any(static played => played.Kind == MatchEventKind.Conceded);
+        public bool IsTransferred => EventsSincePrevious.Any(static played => played.Kind == MatchEventKind.CardTransferred);
         public bool IsDefending => View.Defender == View.Seat;
         public int OpponentSeat => 1 - View.Seat;
 

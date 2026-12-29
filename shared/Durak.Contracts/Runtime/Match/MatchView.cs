@@ -10,7 +10,7 @@ namespace Durak.Contracts
     /// <param name="Trump">The trump card, which lies under the deck and is drawn last.</param>
     /// <param name="DeckCount">Cards left to draw, the trump card included.</param>
     /// <param name="DiscardCount">Cards out of the game.</param>
-    /// <param name="Attacker">The seat that opens the bout.</param>
+    /// <param name="Attacker">The seat that opens the bout, or the one that transferred it last.</param>
     /// <param name="Defender">The seat that defends.</param>
     /// <param name="Phase">The stage of the bout.</param>
     /// <param name="Loser">The losing seat; null while the match runs and after a draw.</param>

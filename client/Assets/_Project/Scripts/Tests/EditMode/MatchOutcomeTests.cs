@@ -18,6 +18,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeSceneNavigation _navigation;
         private FakeTimeProvider _time;
         private MatchPlayback _playback;
+        private CardPlay _play;
         private ScopeLifetime _lifetime;
 
         [SetUp]
@@ -31,7 +32,9 @@ namespace Durak.Client.Tests.EditMode
             _lifetime = new ScopeLifetime();
             _playback = new MatchPlayback(_match, new FakeSettings(), _time, _lifetime);
             _playback.Initialize();
-            new ActionBarPresenter(_bar, _playback, _match, _match, _navigation, _time, _lifetime).Initialize();
+            _play = new CardPlay(_match, _playback, _match, _lifetime);
+            _play.Initialize();
+            new ActionBarPresenter(_bar, _playback, _match, _match, _play, _navigation, _time, _lifetime).Initialize();
             new ResultPresenter(_result, _match, _playback, _match, _navigation, _lifetime).Initialize();
         }
 
@@ -39,6 +42,7 @@ namespace Durak.Client.Tests.EditMode
         public void TearDown()
         {
             _lifetime.Dispose();
+            _play.Dispose();
             _playback.Dispose();
         }
 
@@ -156,6 +160,45 @@ namespace Durak.Client.Tests.EditMode
                 "Beat the card or take",
                 State(table: new[] { new TableSlot(SixOfClubs, TenOfClubs), new TableSlot(EightOfHearts, null) }, actions: answers, defending: true));
             AssertStatus("You take the cards", State(table: Table(SixOfClubs), defending: true, phase: MatchPhase.Taking));
+        }
+
+        [Test]
+        public void Status_SaysThatTheOpponentTransferredTheAttack()
+        {
+            var table = Table(EightOfHearts, EightOfDiamonds);
+            var transfer = Transferred(0, EightOfDiamonds);
+
+            AssertStatus("Transferred!\nBeat or take", State(table: table, actions: new[] { Take() }, defending: true, events: transfer));
+            Wait(1);
+            AssertStatus(
+                "Transferred!\nBeat or transfer",
+                State(table: table, actions: new[] { Transfer(EightOfClubs), Take() }, defending: true, events: transfer));
+            Wait(1);
+            AssertStatus("Opponent is defending", State(table: table, events: Transferred(1, EightOfDiamonds)));
+        }
+
+        [Test]
+        public void Status_TellsWhatASelectedCardCanDo()
+        {
+            AssertStatus("Beat, transfer or take", State(
+                hand: new[] { TenOfDiamonds, EightOfClubs, EightOfDiamonds },
+                table: Table(EightOfHearts),
+                actions: new[]
+                {
+                    Defend(TenOfDiamonds, EightOfHearts),
+                    Transfer(EightOfClubs),
+                    Defend(EightOfDiamonds, EightOfHearts),
+                    Transfer(EightOfDiamonds),
+                    Take()
+                },
+                defending: true));
+
+            _play.Tap(TenOfDiamonds);
+            Assert.That(_bar.Status, Is.EqualTo("Beat, transfer or take"));
+            _play.Tap(EightOfClubs);
+            Assert.That(_bar.Status, Is.EqualTo("Swipe up to transfer"));
+            _play.Tap(EightOfDiamonds);
+            Assert.That(_bar.Status, Is.EqualTo("On a card: beat\nBeside: transfer"));
         }
 
         [Test]

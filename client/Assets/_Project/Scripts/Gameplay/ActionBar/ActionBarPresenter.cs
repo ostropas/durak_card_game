@@ -19,6 +19,7 @@ namespace Durak.Client.Gameplay.ActionBar
         private readonly MatchPlayback _playback;
         private readonly IMatchModel _model;
         private readonly IMatchService _match;
+        private readonly CardPlay _play;
         private readonly ISceneNavigation _navigation;
         private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
@@ -30,6 +31,7 @@ namespace Durak.Client.Gameplay.ActionBar
             MatchPlayback playback,
             IMatchModel model,
             IMatchService match,
+            CardPlay play,
             ISceneNavigation navigation,
             TimeProvider time,
             IScopeLifetime lifetime)
@@ -38,6 +40,7 @@ namespace Durak.Client.Gameplay.ActionBar
             _playback = playback;
             _model = model;
             _match = match;
+            _play = play;
             _navigation = navigation;
             _time = time;
             _lifetime = lifetime;
@@ -48,10 +51,11 @@ namespace Durak.Client.Gameplay.ActionBar
             _playback.Shown
                 .CombineLatest(
                     _playback.ActionsOnceShown,
+                    _play.Selected,
                     _model.IsMatchFound,
                     _model.NextMatchSearch,
-                    static (shown, actions, found, search) => (shown?.State, actions, found, search))
-                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.found, match.search))
+                    static (shown, actions, selected, found, search) => (shown?.State, actions, selected, found, search))
+                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.selected, match.found, match.search))
                 .AddTo(_lifetime);
 
             _view.ActionClicked
@@ -79,10 +83,10 @@ namespace Durak.Client.Gameplay.ActionBar
             }
         }
 
-        private void Show(MatchState state, IReadOnlyList<MatchAction> actions, bool isMatchFound, NextMatchStage search)
+        private void Show(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound, NextMatchStage search)
         {
             var isSearchOnItsOwnPanel = search != NextMatchStage.NotSearching;
-            _view.ShowStatus(isSearchOnItsOwnPanel ? "" : MatchText.Status(state, actions, isMatchFound));
+            _view.ShowStatus(isSearchOnItsOwnPanel ? "" : MatchText.Status(state, actions, selected, isMatchFound));
             var label = isSearchOnItsOwnPanel ? null : ButtonLabel(state, actions);
             if (label != _shown)
             {

@@ -216,6 +216,7 @@ namespace Durak.Client.Tests.EditMode
 
             _service.Play(Attack(SixOfClubs));
             _service.Play(Defend(TenOfClubs, SixOfClubs));
+            _service.Play(Transfer(EightOfHearts));
             _service.Play(Take());
             _service.Play(Done());
 
@@ -223,6 +224,7 @@ namespace Durak.Client.Tests.EditMode
             {
                 (MessageType.Attack, new Attack(9, SixOfClubs)),
                 (MessageType.Defend, new Defend(9, SixOfClubs, TenOfClubs)),
+                (MessageType.Transfer, new Transfer(9, EightOfHearts)),
                 (MessageType.Take, new Take(9)),
                 (MessageType.Done, new Done(9))
             }));
@@ -259,6 +261,20 @@ namespace Durak.Client.Tests.EditMode
             _client.Sent.Clear();
 
             Update(4, TenOfClubs);
+            Reply(_client.LastRequestId, CommandOutcome.Stale);
+
+            Assert.That(_client.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void StaleThrowIn_IsDroppedOnceTheOpponentTransferredTheAttack()
+        {
+            Found(Match);
+            Update(3, new[] { Attack(EightOfClubs) });
+            _service.Play(Attack(EightOfClubs));
+            _client.Sent.Clear();
+
+            Update(4, new[] { Transfer(EightOfClubs), Take() }, Transferred(0, EightOfHearts));
             Reply(_client.LastRequestId, CommandOutcome.Stale);
 
             Assert.That(_client.Sent, Is.Empty);

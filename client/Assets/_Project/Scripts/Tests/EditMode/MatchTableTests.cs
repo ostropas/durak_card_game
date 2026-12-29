@@ -130,6 +130,61 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CardThatCanAlsoTransfer_DoesWhatItsPlaceSays([Values] bool beside)
+        {
+            _match.Value.Value = State(
+                hand: new[] { EightOfDiamonds },
+                table: Table(EightOfHearts, EightOfClubs),
+                actions: new[] { Defend(EightOfDiamonds, EightOfHearts), Defend(EightOfDiamonds, EightOfClubs), Transfer(EightOfDiamonds), Take() },
+                defending: true);
+
+            _hand.Drop(EightOfDiamonds, beside ? null : EightOfClubs);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { beside ? Transfer(EightOfDiamonds) : Defend(EightOfDiamonds, EightOfClubs) }));
+        }
+
+        [Test]
+        public void CardThatCanAlsoTransfer_FlickedShortOfTheTable_GoesBackAndShowsItsTargets()
+        {
+            _match.Value.Value = State(
+                hand: new[] { EightOfDiamonds, TenOfClubs },
+                table: Table(EightOfHearts),
+                actions: new[] { Defend(EightOfDiamonds, EightOfHearts), Transfer(EightOfDiamonds), Take() },
+                defending: true);
+
+            _hand.Flick(EightOfDiamonds);
+
+            Assert.That(_match.Played, Is.Empty);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Dimmed, HandCardPose.Selected }));
+            Assert.That(Targets(), Is.EqualTo(new[] { true }));
+        }
+
+        [Test]
+        public void CardThatCanOnlyTransfer_TransfersWhereverItLands([Values] bool ontoACard)
+        {
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, TenOfClubs },
+                table: Table(EightOfHearts),
+                actions: new[] { Transfer(EightOfClubs), Take() },
+                defending: true);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Raised, HandCardPose.Dimmed }));
+
+            _hand.Drop(EightOfClubs, ontoACard ? EightOfHearts : null);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { Transfer(EightOfClubs) }));
+        }
+
+        [Test]
+        public void FlickedCard_WithOnePlay_IsPlayed()
+        {
+            _match.Value.Value = State(hand: new[] { SixOfClubs, TenOfClubs }, actions: new[] { Attack(SixOfClubs), Attack(TenOfClubs) });
+
+            _hand.Flick(TenOfClubs);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { Attack(TenOfClubs) }));
+        }
+
+        [Test]
         public void TappedCard_ShowsItsTargetsAndPlaysNothing()
         {
             ShowTwoTargets();
@@ -158,9 +213,9 @@ namespace Durak.Client.Tests.EditMode
         {
             ShowTwoTargets();
 
-            _hand.PickUps.OnNext(SixOfDiamonds);
+            _hand.PickUp(SixOfDiamonds);
             Assert.That(Targets(), Is.EqualTo(new[] { true, true, false }));
-            _hand.PutBacks.OnNext(SixOfDiamonds);
+            _hand.PutBack();
 
             Assert.That(Targets(), Has.None.True);
             Assert.That(_match.Played, Is.Empty);
@@ -174,7 +229,7 @@ namespace Durak.Client.Tests.EditMode
                 table: Table(SixOfClubs),
                 actions: new[] { Defend(TenOfClubs, SixOfClubs), Defend(SixOfDiamonds, SixOfClubs) },
                 defending: true);
-            _hand.PickUps.OnNext(SixOfDiamonds);
+            _hand.PickUp(SixOfDiamonds);
 
             ShowTwoTargets();
             Assert.That(Targets(), Is.EqualTo(new[] { true, true, false }));
@@ -184,10 +239,34 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CardLiftedToThrowIn_DoesNotTransferWhatTheOpponentTransferredMeanwhile()
+        {
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, TenOfClubs },
+                table: Table(EightOfHearts),
+                actions: new[] { Attack(EightOfClubs) });
+            _hand.PickUp(EightOfClubs);
+
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, TenOfClubs },
+                table: Table(EightOfHearts, EightOfDiamonds),
+                actions: new[] { Transfer(EightOfClubs), Take() },
+                defending: true,
+                events: Transferred(0, EightOfDiamonds));
+            _time.Advance(MatchFrames.Flight);
+            _hand.Drop(EightOfClubs);
+            Assert.That(_match.Played, Is.Empty);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Selected, HandCardPose.Dimmed }));
+
+            _hand.Drop(EightOfClubs);
+            Assert.That(_match.Played, Is.EqualTo(new[] { Transfer(EightOfClubs) }));
+        }
+
+        [Test]
         public void CardInFingers_NoLongerInTheHand_IsForgotten()
         {
             ShowTwoTargets();
-            _hand.PickUps.OnNext(SixOfDiamonds);
+            _hand.PickUp(SixOfDiamonds);
             _match.Value.Value = State(hand: new[] { TenOfClubs });
 
             ShowTwoTargets();
@@ -251,7 +330,7 @@ namespace Durak.Client.Tests.EditMode
             ShowTwoTargets();
             _match.BeingPlayed.Value = new[] { TenOfClubs, TenOfDiamonds };
 
-            _hand.PickUps.OnNext(SixOfDiamonds);
+            _hand.PickUp(SixOfDiamonds);
 
             Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Played, HandCardPose.Selected, HandCardPose.Played }));
         }

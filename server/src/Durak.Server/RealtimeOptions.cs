@@ -1,10 +1,8 @@
-using Durak.Contracts;
-
 namespace Durak.Server;
 
 internal sealed class RealtimeOptions
 {
-    public int MinProtocolVersion { get; init; } = ProtocolVersion.Current;
+    public int MinProtocolVersion { get; init; } = 1;
 
     public TimeSpan HelloDeadline { get; init; } = TimeSpan.FromSeconds(10);
 

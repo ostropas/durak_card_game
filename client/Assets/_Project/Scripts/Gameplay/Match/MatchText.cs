@@ -17,7 +17,7 @@ namespace Durak.Client.Gameplay.Match
             _ => Opponent(state)
         };
 
-        public static string Status(MatchState state, IReadOnlyList<MatchAction> actions, bool isMatchFound)
+        public static string Status(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound)
         {
             if (state == null)
             {
@@ -29,7 +29,7 @@ namespace Durak.Client.Gameplay.Match
                 return "";
             }
 
-            return state.IsDefending ? Defending(state, actions) : Attacking(state, actions);
+            return state.IsDefending ? Defending(state, actions, selected) : Attacking(state, actions);
         }
 
         public static string Reward(MatchEnded ended)
@@ -45,16 +45,37 @@ namespace Durak.Client.Gameplay.Match
             };
         }
 
-        private static string Defending(MatchState state, IReadOnlyList<MatchAction> actions)
+        private static string Defending(MatchState state, IReadOnlyList<MatchAction> actions, Card selected)
         {
             if (state.View.Phase == MatchPhase.Taking)
             {
                 return "You take the cards";
             }
 
-            return actions.Count == 0
-                ? $"{Opponent(state)} is attacking"
-                : state.View.Table.Count(slot => slot.Defense == null) == 1 ? "Beat the card or take" : "Beat the cards or take";
+            if (actions.Count == 0)
+            {
+                return $"{Opponent(state)} is attacking";
+            }
+
+            if (actions.Any(action => action.Kind == MatchActionKind.Transfer && action.Card == selected))
+            {
+                return actions.Any(action => action.Kind == MatchActionKind.Defend && action.Card == selected)
+                    ? "On a card: beat\nBeside: transfer"
+                    : "Swipe up to transfer";
+            }
+
+            var canTransfer = actions.Any(static action => action.Kind == MatchActionKind.Transfer);
+            if (state.IsTransferred)
+            {
+                return canTransfer ? "Transferred!\nBeat or transfer" : "Transferred!\nBeat or take";
+            }
+
+            if (canTransfer)
+            {
+                return "Beat, transfer or take";
+            }
+
+            return state.View.Table.Count(slot => slot.Defense == null) == 1 ? "Beat the card or take" : "Beat the cards or take";
         }
 
         private static string Attacking(MatchState state, IReadOnlyList<MatchAction> actions)

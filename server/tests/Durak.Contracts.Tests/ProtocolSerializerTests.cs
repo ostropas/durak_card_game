@@ -174,6 +174,12 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
+    public void Transfer_MatchesTheAgreedBytes()
+    {
+        AssertBytes("92" + "07" + "920C03", new Transfer(7, new Card(Rank.Queen, Suit.Spades)));
+    }
+
+    [Fact]
     public void Serialize_WritesTheAgreedBytes()
     {
         var hello = ProtocolSerializer.Serialize(new Hello(3, "token"));

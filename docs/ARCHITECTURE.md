@@ -8,8 +8,8 @@
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with the server's profile and its copy on the device, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state on the Quick match button, the opponent search in the main menu, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping` and seats two players who send `QueueJoin` at one table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `Durak.Domain` holds the rules engine for the throw-in mode and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with one waiting place, without tables and ratings. `Durak.Persistence` holds the players with their wallet and rating in PostgreSQL, and records the result of a match once: the Elo rating and the coins of a win (§7.3). It also holds the command log: the header of every dealt match and each accepted command, written before it is applied. A player who signs in returns to their unfinished match, rebuilt from the log (ADR 0005).
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
-- **Not started:** the tables and their catalog (§7.4), the transfer mode, `HardBot`, the other protocol messages, REST, stakes and refunds in the grant path (§7.3).
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin` without fields, `QueueLeave`, `Concede`, `MatchFound` without `TableId` and `Rules`, `TableReady`, the match commands (`Transfer` included) with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, and `SeatStatusChanged`.
+- **Not started:** the tables and their catalog (§7.4), the transfer in the rules engine and in `EasyBot` (the protocol and the client already have it, so no match offers one yet), `HardBot`, the other protocol messages, REST, stakes and refunds in the grant path (§7.3).
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -559,7 +559,7 @@ public sealed class HandPresenter : IInitializable
             .AddTo(_lifetime);
 
         _view.CardDropped
-            .Subscribe(_play, static (drop, play) => play.Drop(drop.Card, drop.OntoOrNull))
+            .Subscribe(_play, static (drop, play) => play.Drop(drop.Card, drop.OntoOrNull, drop.IsOverTable))
             .AddTo(_lifetime);
 
         // the same for a card tapped, picked up and put back
@@ -595,7 +595,7 @@ A key detail of a thin client: server events arrive faster than animations play.
 
 **Card flights.** `CardPool` has one view per face-up card for the hand and the table together. The hand and the table only say where their cards lie; the pool compares that with what is on screen once per frame, so a card that changes areas flies there and nobody has to describe the flight. A card new to the pool comes from the deck or the opponent, and one that no area holds any more goes to the discard pile or the opponent.
 
-**Playing a card.** A swipe plays a card, a tap only shows which cards it can beat: a slip of the finger must not make a move that can't be undone. `CardFingers` turns touches into what the player did with a card, and `CardPool` adds which table card it was dropped on. `CardPlay` turns that into one of the server's actions. `MatchService` knows which cards are being played (`IMatchModel.CardsBeingPlayed`), because it is the one that sends a stale play again (§5.5).
+**Playing a card.** A swipe plays a card, a tap only shows what it can do: a slip of the finger must not make a move that can't be undone. A card with several plays needs a place that chooses between them: dropped onto a card it beats that card, dropped beside the cards it transfers the attack, and a flick that ends short of the table chooses nothing. `CardFingers` turns touches into what the player did with a card, and `CardPool` adds which table card it was dropped on. `CardPlay` turns that into one of the server's actions. `MatchService` knows which cards are being played (`IMatchModel.CardsBeingPlayed`), because it is the one that sends a stale play again (§5.5).
 
 ### 4.6 Client Networking
 
@@ -779,7 +779,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `Concede` | `MatchId`: the player gives this match up and loses it |
 | `Attack` | `StateVersion`, `Card` (the first card of a bout or a card thrown in) |
 | `Defend` | `StateVersion`, `AttackCard`, `Card` |
-| `Transfer` | `StateVersion`, `Card` (transfer variant) |
+| `Transfer` | `StateVersion`, `Card`: the defender adds a card of the attack's rank and becomes the attacker |
 | `Take` | `StateVersion` |
 | `Done` | `StateVersion` ("beaten" / pass) |
 | `Ping` | — |
@@ -803,13 +803,14 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `Pong` | — |
 
 - `View` is the match as this player may see it: own hand, opponents' card counts, table, trump, deck and discard sizes, attacker, defender, phase. The server builds it with `DurakGame.GetViewFor`.
-- `Events` say what happened, for animation: `CardAttacked`, `CardDefended`, `TakeDeclared`, `PlayerDone`, `TrickBeaten`, `CardsTaken`, `CardsDrawn`, `TurnChanged`, `Conceded`, `GameEnded`. They carry only what every player may know; a drawn card is a count. An event is one flat record with a `Kind`, not a MessagePack union: a client skips a kind it does not know, while an unknown union key would make the whole message unreadable.
+- `Events` say what happened, for animation: `CardAttacked`, `CardDefended`, `CardTransferred`, `TakeDeclared`, `PlayerDone`, `TrickBeaten`, `CardsTaken`, `CardsDrawn`, `TurnChanged`, `Conceded`, `GameEnded`. They carry only what every player may know; a drawn card is a count. An event is one flat record with a `Kind`, not a MessagePack union: a client skips a kind it does not know, while an unknown union key would make the whole message unreadable.
 - A player inside a match is a seat: an index into the players in playing order. `MatchFound` says who sits where.
 - `QueueJoin` has no reply when the player may sit at the table: `MatchFound` comes with `RequestId` 0 when there is a match. A join the server refuses (§7.4) is answered with `QueueRefused`. `MatchFound` names the table, so "Play again" joins the same one without anything handed over from the menu. A `QueueJoin` without a `TableId` is how the table returns to its match (§4.2): it finds the player's running match and never starts a search, and when no match is running, because it ended while the table was opening, it is answered with `QueueRefused`. The tables bump `ProtocolVersion`, and the minimum version moves with it: a client from before them cannot name a table and is told to update (§5.6). A player whose match is still running returns to it and gets the same `MatchFound`, with the current snapshot once the match is dealt.
 - A new connection may receive messages of the player's running match before `MatchFound`. The client ignores them.
 - **A match is dealt when its players are at the table.** `MatchFound` only seats them. The cards, the first snapshot, the turn clock and a bot's first move come when every human seat has sent `TableReady`, or after a seating time for those who have not. A client from before `TableReady` is therefore dealt in late instead of being locked out, which is why the message did not bump `ProtocolVersion`. A command sent before the deal is stale.
 - `QueueLeave` has no reply either. It ends the search; in a running match a bot takes the seat at once, and `QueueJoin` returns the player to it. A closed connection ends its search too, but holds the seat of a running match (§5.6).
 - `Concede` has no reply. It ends the named match at once with the sender as the durak, and the last `MatchUpdate` carries `Conceded` before `GameEnded`. It names a player, not a connection, so a player in the menu can give up a match without returning to its table. A match that is not dealt yet is dealt first, because a client shows the end of a match only after its snapshot. The server ignores it for any match but the sender's running one.
+- `Transfer` bumped `ProtocolVersion` to 2, because a client from before it cannot send the action. The minimum version follows once the rules offer a transfer (§5.6); until then the older client plays on.
 - `Clocks` lists every seat the game is waiting for with the time it has left and the time of a whole turn (§5.5). A bot has no clock.
 - **State comes from `View`, never from applying `Events`.** The client replaces its model from the view in every message and uses the events only to animate the change (§4.5). It cannot drift from the server, and it handles a snapshot and an update with the same code.
 
@@ -897,7 +898,7 @@ public sealed class DurakGame
 }
 ```
 
-- Modes: throw-in (podkidnoy) and transfer (perevodnoy), 2–6 players, 36-card deck, throw-in limit (6, or the defender's card count). `Create` takes a `GameRules` argument once the transfer mode gives it something to choose.
+- One mode: throw-in (podkidnoy) with the transfer (perevodnoy) in it, 2–6 players, 36-card deck, throw-in limit (6, or the defender's card count). The transfer is not in the engine yet. `Create` takes a `GameRules` argument once there is something to choose.
 - An available action is the command itself: `GetAvailableActions` returns `GameCommand` values.
 - Events carry only what every player may know; a drawn card appears as a count. A player's own cards come from `GetViewFor`.
 - The second `Create` deals a given deck. Rule tests use it to set up a position; the server always deals a shuffled standard deck.
@@ -1187,8 +1188,8 @@ The order is risk first. M2 proves the whole path from a commit to a device and 
 | **M5. Tables** | Planned | 1v1 throw-in at tables with stakes (§7.4): the catalog in the database with a free table, a queue per table, the entry charged at the deal and the prize at the end, the rating threshold checked by the server; the tables screen in the menu in place of Quick match, "Play again" at the same stake | Server-side economy, **live operations**, UI/UX |
 | **M6. Showcase** | Planned | The README of §15 with a 60–90 s video, the APK in GitHub Releases, the built / not built table, "How I used AI" | Presentation |
 | **M7. Events & daily reward** | Later | A timed table, a happy hour and a blitz table as windows on the catalog's rows, with a countdown in the menu (§8.2); the daily reward (§7.5) | **Live operations** |
-| **M8. Transfer mode** | Later | `Transfer` in the rules engine with its tests and properties, in the protocol and in `EasyBot`; the transfer gesture and the change of roles on the table; the tables screen gets a tab per mode | Rules depth, **server-side game logic** |
-| **M9. Stronger bot** | Later | `HardBot` on sampled deals in both modes, with its win rate against `EasyBot` measured and published | Game AI |
+| **M8. Transfer** | In progress | The transfer as part of the main mode, not a mode of its own. Done: `Transfer` in the protocol, its gesture and the change of roles on the table. Next: the rules engine with its tests and properties, and `EasyBot` | Rules depth, **server-side game logic** |
+| **M9. Stronger bot** | Later | `HardBot` on sampled deals, with its win rate against `EasyBot` measured and published | Game AI |
 | **M10. Localization** | Later | English, German, French, Spanish and Italian on Unity's built-in localization: every player-facing text by key with plural forms, a language switch in the settings, the glyphs the font atlases lack (`œ`, `Œ`, `„`), layouts checked with the longest translations | Localization, UI/UX |
 | **M11. Remote Config & theme** | Later | Remote Config flags with the minimum client version in them, a themed event (Addressables content in the APK, switched on by Remote Config) | **Live operations** |
 | **M12. Full table** | Later | 2–6 players, finishing order, OpenSkill rating | Rules depth |
