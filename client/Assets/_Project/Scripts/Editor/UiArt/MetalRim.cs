@@ -10,16 +10,15 @@ namespace Durak.Client.Editor.UiArt
 
         public float Width { get; }
 
-        // Profile positions are canvas units from the shape's edge inwards.
-        public MetalRim(float width, params (float Depth, string Hex)[] profile)
+        public MetalRim(float width, params (float DepthFromEdge, string Hex)[] profile)
         {
             Width = width;
             _profile = ColorRamp.Of(profile);
         }
 
-        public Color Sample(float depth, float v)
+        public Color Sample(float depthFromEdge, float v)
         {
-            var color = _profile.Sample(depth);
+            var color = _profile.Sample(depthFromEdge);
             var light = 1f - BottomShade * v;
             return new Color(color.r * light, color.g * light, color.b * light, color.a);
         }
