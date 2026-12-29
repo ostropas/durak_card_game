@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Durak.Client.Gameplay.Cards;
 using Durak.Contracts;
+using LitMotion;
 using NUnit.Framework;
 using R3;
 using UnityEditor;
@@ -123,6 +124,18 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void SameFinger_PressingTheCardItLost_TapsItAndPlaysNothing()
+        {
+            _fingers.Press(Finger, _six, Vector2.zero);
+            _fingers.Move(Finger, OnTheTable, 1f);
+
+            _fingers.Press(Finger, _six, OnTheTable);
+            _fingers.Release(Finger, OnTheTable, 2f);
+
+            Assert.That(_done, Is.EqualTo(new[] { ("picked up", SixOfClubs), ("put back", SixOfClubs), ("tapped", SixOfClubs) }));
+        }
+
+        [Test]
         public void FingerWhoseCardWasPutBackForAnother_CarriesNothingMore()
         {
             _fingers.Press(Finger, _six, Vector2.zero);
@@ -188,6 +201,27 @@ namespace Durak.Client.Tests.EditMode
             var right = Spawn(NineOfSpades, new Vector2((CardWidth + gap) / 2f, 0f));
 
             Assert.That(_six.LiesOn(left) || _six.LiesOn(right), Is.True);
+        }
+
+        [Test]
+        public void DroppedCard_LiesOnTheNeighboursWhereTheyAreSeen()
+        {
+            const float seconds = 0.3f;
+            var motion = new ManualMotionDispatcher();
+            var left = Spawn(EightOfHearts, new Vector2(-CardWidth, 0f));
+            var right = Spawn(NineOfSpades, new Vector2(CardWidth, 0f));
+            _six.Place(new Vector2(-CardWidth, 0f), CardWidth, 0f);
+
+            left.SlideTo(new Vector2(-CardWidth * 3f, 0f), CardWidth, 0f, seconds, motion.Scheduler);
+            right.SlideTo(new Vector2(-CardWidth, 0f), CardWidth, 0f, seconds, motion.Scheduler);
+            Assert.That(_six.LiesOn(left), Is.True);
+            Assert.That(_six.LiesOn(right), Is.False);
+            Assert.That(_six.DistanceTo(left), Is.LessThan(_six.DistanceTo(right)));
+            motion.Update(seconds);
+
+            Assert.That(_six.LiesOn(left), Is.False);
+            Assert.That(_six.LiesOn(right), Is.True);
+            Assert.That(_six.DistanceTo(right), Is.LessThan(_six.DistanceTo(left)));
         }
 
         private CardView Spawn(Card card, Vector2 position)

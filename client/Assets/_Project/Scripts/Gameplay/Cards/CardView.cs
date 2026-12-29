@@ -114,11 +114,11 @@ namespace Durak.Client.Gameplay.Cards
         public bool LiesOn(CardView other)
         {
             var reach = (Width + other.Width) / 2f;
-            var distance = _to - other._to;
+            var distance = transform.localPosition - other.transform.localPosition;
             return Mathf.Abs(distance.x) < reach && Mathf.Abs(distance.y) < reach * Aspect * CoveringShareOfHeight;
         }
 
-        public float DistanceTo(CardView other) => Vector2.Distance(_to, other._to);
+        public float DistanceTo(CardView other) => Vector2.Distance(transform.localPosition, other.transform.localPosition);
 
         private void MoveAtOnce(Vector2 position, float width, float tilt)
         {

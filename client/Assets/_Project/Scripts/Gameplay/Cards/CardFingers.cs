@@ -24,7 +24,11 @@ namespace Durak.Client.Gameplay.Cards
 
         public CardView Carried => _swipe?.Card;
 
-        public void Press(int finger, CardView view, Vector2 at) => _pressed[finger] = new PressedCard(view, view.Card, at);
+        public void Press(int finger, CardView view, Vector2 at)
+        {
+            TakeAway(finger);
+            _pressed[finger] = new PressedCard(view, view.Card, at);
+        }
 
         public void Move(int finger, Vector2 to, float now)
         {
