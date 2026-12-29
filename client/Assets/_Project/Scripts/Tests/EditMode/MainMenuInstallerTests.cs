@@ -54,7 +54,7 @@ namespace Durak.Client.Tests.EditMode
             var errors = new List<Exception>();
             var builder = new ContainerBuilder();
             builder.RegisterEntryPointExceptionHandler(errors.Add);
-            builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", 3, 0.5f, 900)));
+            builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", 900)));
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Retrying));
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
@@ -93,6 +93,14 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(presenters, Has.Exactly(1).InstanceOf<WindowService>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<ReturnToMatchOpener>());
             Assert.That(container.Resolve<IWindowService>(), Is.SameAs(presenters.OfType<WindowService>().Single()));
+        }
+
+        [Test]
+        public void MainMenuScene_HasAPageForEveryTable()
+        {
+            var pages = CopyMainMenuCanvas().GetComponentsInChildren<TablePage>(true);
+
+            Assert.That(pages, Has.Length.EqualTo(TableCatalog.Sample.Tables.Count));
         }
 
         [Test]

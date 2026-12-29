@@ -1,7 +1,6 @@
 using Durak.Client.Core.Lifetime;
 using System;
 using Cysharp.Threading.Tasks;
-using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Widgets;
@@ -17,7 +16,6 @@ namespace Durak.Client.MainMenu.Header
         private readonly IHeaderView _view;
         private readonly IProfileModel _profile;
         private readonly IWindowService _windows;
-        private readonly ITexts _texts;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
@@ -25,14 +23,12 @@ namespace Durak.Client.MainMenu.Header
             IHeaderView view,
             IProfileModel profile,
             IWindowService windows,
-            ITexts texts,
             ILogger logger,
             IScopeLifetime lifetime)
         {
             _view = view;
             _profile = profile;
             _windows = windows;
-            _texts = texts;
             _logger = logger;
             _lifetime = lifetime;
         }
@@ -40,12 +36,11 @@ namespace Durak.Client.MainMenu.Header
         public void Initialize()
         {
             _profile.Profile
-                .CombineLatest(_texts.Language, static (profile, _) => profile)
-                .Subscribe(this, static (profile, presenter) => presenter.Show(profile))
-                .AddTo(_lifetime);
-
-            _view.ChatClicked
-                .Subscribe(_logger, static (_, logger) => logger.Log(nameof(HeaderPresenter), "Chat is not implemented yet"))
+                .Subscribe(_view.Player, static (profile, player) =>
+                {
+                    player.SetName(profile.Name);
+                    player.SetRating(profile.Rating);
+                })
                 .AddTo(_lifetime);
 
             _view.SettingsClicked
@@ -66,12 +61,6 @@ namespace Durak.Client.MainMenu.Header
             {
                 _logger.LogException(exception);
             }
-        }
-
-        private void Show(PlayerProfile profile)
-        {
-            _view.Player.SetName(profile.Name);
-            _view.Player.SetLevel(_texts.Get(TextId.PlayerLevel, profile.Level), profile.LevelProgress);
         }
     }
 }

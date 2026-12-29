@@ -40,12 +40,16 @@ namespace Durak.Client.Infrastructure.Localization
         CoinsWon,
         RatingChange,
         RatingUnchanged,
-        QuickMatchRules,
+        EntryGold,
+        FreeEntry,
+        OpensAtRating,
+        RatingToGo,
+        NotEnoughGold,
+        WinMoreGold,
         Connecting,
         NoConnectionRetrying,
         SignInFailed,
         UpdateRequired,
         SignedInElsewhere,
-        PlayerLevel,
     }
 }

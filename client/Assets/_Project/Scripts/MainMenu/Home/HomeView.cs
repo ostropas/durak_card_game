@@ -11,16 +11,19 @@ namespace Durak.Client.MainMenu.Home
     [DisallowMultipleComponent]
     public sealed class HomeView : MonoBehaviour, IHomeView
     {
-        [SerializeField] private UiButton _quickMatch;
-        [SerializeField] private TMP_Text _quickMatchCaption;
-        [SerializeField] private UiButton _changeRules;
-        [SerializeField] private CardFanWave _fan;
+        [SerializeField] private TableCarousel _carousel;
+        [SerializeField] private TablePage[] _tables;
+        [SerializeField] private UiButton _play;
+        [SerializeField] private TMP_Text _entry;
+        [SerializeField] private GameObject _unavailable;
+        [SerializeField] private TMP_Text _reason;
+        [SerializeField] private TMP_Text _detail;
 
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
 
-        public Observable<Unit> QuickMatchClicked => _quickMatch.Clicked;
-        public Observable<Unit> ChangeRulesClicked => _changeRules.Clicked;
+        public Observable<int> TableRequested => _carousel.Requested;
+        public Observable<Unit> PlayClicked => _play.Clicked;
 
         [Inject]
         public void Construct(ISettingsModel settings, IMotionScheduler scheduler)
@@ -29,18 +32,46 @@ namespace Durak.Client.MainMenu.Home
             _scheduler = scheduler;
         }
 
-        public void PlayOpening()
+        public void ShowTable(int index, int prize, bool locked) => _tables[index].Show(prize, locked);
+
+        public void OpenAt(int index)
         {
+            _carousel.Place(index);
             if (!_settings.PerformanceMode.CurrentValue)
             {
-                _fan.Play(_scheduler);
+                _tables[index].PlayOpening(_scheduler);
             }
         }
 
-        public void ShowQuickMatch(string caption, bool available)
+        public void TurnTo(int index)
         {
-            _quickMatchCaption.text = caption;
-            _quickMatch.SetInteractable(available);
+            if (_settings.PerformanceMode.CurrentValue)
+            {
+                _carousel.Place(index);
+                return;
+            }
+
+            _carousel.Glide(index, _scheduler);
+        }
+
+        public void ShowPlay(string entry)
+        {
+            _entry.text = entry;
+            SetAvailable(true);
+        }
+
+        public void ShowUnavailable(string reason, string detail)
+        {
+            _reason.text = reason;
+            _detail.text = detail;
+            _detail.gameObject.SetActive(detail.Length > 0);
+            SetAvailable(false);
+        }
+
+        private void SetAvailable(bool available)
+        {
+            _play.gameObject.SetActive(available);
+            _unavailable.SetActive(!available);
         }
     }
 }

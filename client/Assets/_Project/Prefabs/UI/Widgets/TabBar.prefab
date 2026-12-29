@@ -33,9 +33,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4117162480926511610}
   - {fileID: 1345550641950896663}
-  - {fileID: 4981357515004994227}
+  - {fileID: 4117162480926511610}
   - {fileID: 7042811232425499522}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -121,9 +120,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.TabBar
   _tabs:
-  - {fileID: 8418102023332737621}
   - {fileID: 6871465434961826232}
-  - {fileID: 635381391690170652}
+  - {fileID: 8418102023332737621}
   - {fileID: 3192231653058820141}
 --- !u!1001 &1431281104798680790
 PrefabInstance:
@@ -216,14 +214,14 @@ PrefabInstance:
     - target: {fileID: 1341558293037725765, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 979ce303649594c7ca356e94709b7fae, type: 3}
+      objectReference: {fileID: 21300000, guid: a5de84f430bdb4f64adb652c4dd96639, type: 3}
     - target: {fileID: 6557702140718879976, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
       propertyPath: m_Name
-      value: Tab_Tournaments
+      value: Tab_Events
       objectReference: {fileID: 0}
     - target: {fileID: 7240880120476161901, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
       propertyPath: m_text
-      value: Tournaments
+      value: Events
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -258,7 +256,7 @@ MonoBehaviour:
       m_Code: 
     m_EnableFallback: 1
     m_TableEntryReference:
-      m_KeyId: 1204456308785
+      m_KeyId: 57751714709504
       m_Key: 
     m_LocalVariables:
       m_Variables: []
@@ -481,188 +479,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4371b4335228d49c78d0c442b181c38e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.TabButton
---- !u!1001 &4922966550246413938
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 4939148406196765141}
-    m_Modifications:
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_Pivot.x
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_Pivot.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_AnchorMax.x
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_AnchorMax.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_AnchorMin.x
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_AnchorMin.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 200
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 183
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1341558293037725765, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_Sprite
-      value: 
-      objectReference: {fileID: 21300000, guid: d026159508fe948548d49dd10055c1e0, type: 3}
-    - target: {fileID: 6557702140718879976, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_Name
-      value: Tab_Leaderboard
-      objectReference: {fileID: 0}
-    - target: {fileID: 7240880120476161901, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      propertyPath: m_text
-      value: Leaderboard
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 1436591730370536121, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 825688469036258118}
-  m_SourcePrefab: {fileID: 100100000, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
---- !u!114 &635381391690170652 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5512608240888141678, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-  m_PrefabInstance: {fileID: 4922966550246413938}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4371b4335228d49c78d0c442b181c38e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.TabButton
---- !u!114 &2318551050903748895 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7240880120476161901, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-  m_PrefabInstance: {fileID: 4922966550246413938}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6322543083538789579}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
---- !u!224 &4981357515004994227 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 103782605816149185, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-  m_PrefabInstance: {fileID: 4922966550246413938}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &6322543083538789579 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 1436591730370536121, guid: f04cf754129184bbe98760d17ccdd48d, type: 3}
-  m_PrefabInstance: {fileID: 4922966550246413938}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &825688469036258118
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6322543083538789579}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19404, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::Unity.Localization.Components.LocalizeStringEvent
-  m_String:
-    m_TableReference:
-      m_TableCollectionName: 
-      m_TableCollectionNameGuid: 094091b5b67ad4be486a8cf3ba9d88e8
-    m_LocaleOverride:
-      m_Code: 
-    m_EnableFallback: 1
-    m_TableEntryReference:
-      m_KeyId: 1204456308786
-      m_Key: 
-    m_LocalVariables:
-      m_Variables: []
-  m_OnUpdateString:
-    m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 2318551050903748895}
-        m_TargetAssemblyTypeName: TMPro.TMP_Text, Unity.TextMeshPro
-        m_MethodName: set_text
-        m_Mode: 0
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-  references:
-    version: 2
-    RefIds: []
 --- !u!1001 &6975409770162515779
 PrefabInstance:
   m_ObjectHideFlags: 0

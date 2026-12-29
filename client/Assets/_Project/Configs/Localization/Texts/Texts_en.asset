@@ -61,17 +61,12 @@ MonoBehaviour:
   - rid: 2655961146844774570
   - rid: 2655961146844774571
   - rid: 2655961146844774572
-  - rid: 2655961146844774573
   - rid: 2655961146844774574
-  - rid: 2655961146844774575
   - rid: 2655961146844774576
   - rid: 2655961146844774577
   - rid: 2655961146844774578
-  - rid: 2655961146844774579
-  - rid: 2655961146844774580
   - rid: 2655961146844774581
   - rid: 2655961146844774582
-  - rid: 2655961146844774583
   - rid: 2655961146844774584
   - rid: 2655961146844774585
   - rid: 2655961146844774586
@@ -95,6 +90,17 @@ MonoBehaviour:
   - rid: 2655961146844774604
   - rid: 2655961146844774605
   - rid: 2655961146844774606
+  - rid: 2655961172587577453
+  - rid: 2655961172587577454
+  - rid: 2655961172587577455
+  - rid: 2655961172587577456
+  - rid: 2655961172587577457
+  - rid: 2655961172587577458
+  - rid: 2655961172587577459
+  - rid: 2655961172587577460
+  - rid: 2655961172587577461
+  - rid: 2655961172587577462
+  - rid: 2655961172587577463
   references:
     version: 2
     RefIds:
@@ -412,13 +418,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Signed in on another device
-    - rid: 2655961146844774573
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308779
-        m_Metadata:
-          m_Items: []
-        m_Value: LVL {0}
     - rid: 2655961146844774574
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -426,13 +425,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Quick match
-    - rid: 2655961146844774575
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308781
-        m_Metadata:
-          m_Items: []
-        m_Value: Change rules
     - rid: 2655961146844774576
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -454,20 +446,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Home
-    - rid: 2655961146844774579
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308785
-        m_Metadata:
-          m_Items: []
-        m_Value: Tournaments
-    - rid: 2655961146844774580
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308786
-        m_Metadata:
-          m_Items: []
-        m_Value: Leaderboard
     - rid: 2655961146844774581
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -482,13 +460,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Coming soon
-    - rid: 2655961146844774583
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308789
-        m_Metadata:
-          m_Items: []
-        m_Value: Points
     - rid: 2655961146844774584
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -650,3 +621,80 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Reconnecting...
+    - rid: 2655961172587577453
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709504
+        m_Metadata:
+          m_Items: []
+        m_Value: Events
+    - rid: 2655961172587577454
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709505
+        m_Metadata:
+          m_Items: []
+        m_Value: Crystals
+    - rid: 2655961172587577455
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709506
+        m_Metadata:
+          m_Items: []
+        m_Value: Rating
+    - rid: 2655961172587577456
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709507
+        m_Metadata:
+          m_Items: []
+        m_Value: Win
+    - rid: 2655961172587577457
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709508
+        m_Metadata:
+          m_Items: []
+        m_Value: Play
+    - rid: 2655961172587577458
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709509
+        m_Metadata:
+          m_Items: []
+        m_Value: Entry {0} gold
+    - rid: 2655961172587577459
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709510
+        m_Metadata:
+          m_Items: []
+        m_Value: Free entry
+    - rid: 2655961172587577460
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709511
+        m_Metadata:
+          m_Items: []
+        m_Value: Opens at rating {0}
+    - rid: 2655961172587577461
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709512
+        m_Metadata:
+          m_Items: []
+        m_Value: "{0} more to go \xB7 Entry {1} gold"
+    - rid: 2655961172587577462
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709513
+        m_Metadata:
+          m_Items: []
+        m_Value: Not enough gold
+    - rid: 2655961172587577463
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 57751714709514
+        m_Metadata:
+          m_Items: []
+        m_Value: Entry {0}. Win more at the free table
