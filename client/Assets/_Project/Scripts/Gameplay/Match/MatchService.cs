@@ -136,6 +136,9 @@ namespace Durak.Client.Gameplay.Match
                 case MatchActionKind.Done:
                     _client.SendIfConnected(MessageType.Done, new Done(version), requestId);
                     break;
+                case MatchActionKind.TakeBack:
+                    _client.SendIfConnected(MessageType.TakeBack, new TakeBack(version), requestId);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null);
             }

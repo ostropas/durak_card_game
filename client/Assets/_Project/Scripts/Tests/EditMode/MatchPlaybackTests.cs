@@ -118,6 +118,18 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CardTakenBack_LeavesTheTableLikeTakenCards()
+        {
+            StartWith(State(table: Table(SixOfClubs, SixOfDiamonds), defending: true));
+
+            var next = State(table: Table(SixOfClubs), actions: new[] { Take() }, defending: true, events: TakenBack(0, SixOfDiamonds));
+            _match.Value.Value = next;
+
+            Assert.That(_frames.Single().State, Is.SameAs(next));
+            Assert.That(_frames.Single().Motion, Is.EqualTo(MatchMotion.Taken));
+        }
+
+        [Test]
         public void LastCardThrownIn_IsSeenBeforeItIsTaken()
         {
             StartWith(State(table: Table(SixOfClubs), defending: true, phase: MatchPhase.Taking));

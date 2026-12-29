@@ -219,6 +219,7 @@ namespace Durak.Client.Tests.EditMode
             _service.Play(Transfer(EightOfHearts));
             _service.Play(Take());
             _service.Play(Done());
+            _service.Play(TakeBack(25));
 
             Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[]
             {
@@ -226,7 +227,8 @@ namespace Durak.Client.Tests.EditMode
                 (MessageType.Defend, new Defend(9, SixOfClubs, TenOfClubs)),
                 (MessageType.Transfer, new Transfer(9, EightOfHearts)),
                 (MessageType.Take, new Take(9)),
-                (MessageType.Done, new Done(9))
+                (MessageType.Done, new Done(9)),
+                (MessageType.TakeBack, new TakeBack(9))
             }));
         }
 
@@ -296,7 +298,8 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void StaleEndOfBout_IsLeftToThePlayer([Values(MatchActionKind.Take, MatchActionKind.Done)] MatchActionKind kind)
+        public void StaleCommandWithoutACard_IsLeftToThePlayer(
+            [Values(MatchActionKind.Take, MatchActionKind.Done, MatchActionKind.TakeBack)] MatchActionKind kind)
         {
             var action = new MatchAction(kind, null, null);
             Found(Match);

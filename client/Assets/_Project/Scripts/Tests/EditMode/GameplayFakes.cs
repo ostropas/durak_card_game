@@ -135,14 +135,21 @@ namespace Durak.Client.Tests.EditMode
         public readonly Subject<Unit> Clicks = new();
         public string Status;
         public string Action;
+        public readonly Subject<Unit> TakeBackClicks = new();
+        public string TakeBack;
 
         public Observable<Unit> ActionClicked => Clicks;
+        public Observable<Unit> TakeBackClicked => TakeBackClicks;
 
         public void ShowStatus(string status) => Status = status;
 
         public void ShowAction(string label) => Action = label;
 
         public void HideAction() => Action = null;
+
+        public void ShowTakeBack(string label) => TakeBack = label;
+
+        public void HideTakeBack() => TakeBack = null;
     }
 
     internal sealed class FakeTurnTimerView : ITurnTimerView
@@ -245,6 +252,8 @@ namespace Durak.Client.Tests.EditMode
 
         public static MatchEvent Transferred(int seat, Card card) => new(MatchEventKind.CardTransferred, seat, card, null, 0);
 
+        public static MatchEvent TakenBack(int seat, Card card) => new(MatchEventKind.CardTakenBack, seat, card, null, 0);
+
         public static MatchEvent Defended(int seat, Card card, Card attack) => new(MatchEventKind.CardDefended, seat, card, attack, 0);
 
         public static MatchEvent Beaten(int count) => new(MatchEventKind.TrickBeaten, null, null, null, count);
@@ -262,5 +271,7 @@ namespace Durak.Client.Tests.EditMode
         public static MatchAction Take() => new(MatchActionKind.Take, null, null);
 
         public static MatchAction Done() => new(MatchActionKind.Done, null, null);
+
+        public static MatchAction TakeBack(long price) => new(MatchActionKind.TakeBack, null, null, price);
     }
 }

@@ -17,7 +17,7 @@ namespace Durak.Client.Tests.EditMode
             0x95, 0x05,
             0x91, 0x95, 0x01, 0x03, 0x92, 0x0C, 0x00, 0x92, 0x09, 0x00, 0x09,
             0x9B, 0x02, 0x91, 0x92, 0x0C, 0x02, 0x94, 0x01, 0x06, 0x05, 0x04, 0x91, 0x92, 0x92, 0x09, 0x00, 0xC0, 0x92, 0x0E, 0x01, 0x07, 0x08, 0x03, 0x00, 0x01, 0xC0,
-            0x91, 0x93, 0x01, 0x92, 0x0C, 0x03, 0x92, 0x09, 0x00,
+            0x92, 0x94, 0x01, 0x92, 0x0C, 0x03, 0x92, 0x09, 0x00, 0x00, 0x94, 0x05, 0xC0, 0xC0, 0x19,
             0x91, 0x93, 0x01, 0xCD, 0x46, 0x50, 0xCD, 0x75, 0x30
         };
 
@@ -30,7 +30,11 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(update.StateVersion, Is.EqualTo(5));
             Assert.That(update.Events, Is.EqualTo(new[] { new MatchEvent(MatchEventKind.CardDefended, 3, new Card(Rank.Queen, Suit.Clubs), nineOfClubs, 9) }));
-            Assert.That(update.AvailableActions, Is.EqualTo(new[] { new MatchAction(MatchActionKind.Defend, new Card(Rank.Queen, Suit.Spades), nineOfClubs) }));
+            Assert.That(update.AvailableActions, Is.EqualTo(new[]
+            {
+                new MatchAction(MatchActionKind.Defend, new Card(Rank.Queen, Suit.Spades), nineOfClubs),
+                new MatchAction(MatchActionKind.TakeBack, null, null, 25)
+            }));
             Assert.That(update.Clocks, Is.EqualTo(new[] { new SeatClock(1, 18_000, 30_000) }));
 
             var view = update.View;
@@ -68,6 +72,10 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(
                 ProtocolSerializer.Serialize(new Transfer(7, new Card(Rank.Queen, Suit.Spades))),
                 Is.EqualTo(new byte[] { 0x92, 0x07, 0x92, 0x0C, 0x03 }));
+
+        [Test]
+        public void TakeBack_WritesTheAgreedBytes() =>
+            Assert.That(ProtocolSerializer.Serialize(new TakeBack(7)), Is.EqualTo(new byte[] { 0x91, 0x07 }));
 
         [Test]
         public void Serialize_WritesTheAgreedBytes()

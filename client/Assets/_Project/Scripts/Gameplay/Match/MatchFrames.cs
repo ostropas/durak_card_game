@@ -22,6 +22,7 @@ namespace Durak.Client.Gameplay.Match
             var frames = new List<MatchFrame>();
             var view = previous.View;
             var played = false;
+            var lastMotion = MatchMotion.Move;
             foreach (var step in next.EventsSincePrevious)
             {
                 switch (step.Kind)
@@ -44,10 +45,13 @@ namespace Durak.Client.Gameplay.Match
                         view = Take(view, step);
                         frames.Add(new MatchFrame(next.UnplayableStep(view), MatchMotion.Taken, LastLook));
                         break;
+                    case MatchEventKind.CardTakenBack:
+                        lastMotion = MatchMotion.Taken;
+                        break;
                 }
             }
 
-            frames.Add(new MatchFrame(next, MatchMotion.Move, Flight));
+            frames.Add(new MatchFrame(next, lastMotion, Flight));
             return frames;
 
             void AddPlayedCard()

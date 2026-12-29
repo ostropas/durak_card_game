@@ -263,6 +263,78 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CardLiftedToDefend_IsNotThrownInOnceTheOpponentTakesTheTransferBack()
+        {
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, TenOfClubs },
+                table: Table(EightOfHearts, EightOfDiamonds),
+                actions: new[] { Transfer(EightOfClubs), Take() },
+                defending: true);
+            _hand.PickUp(EightOfClubs);
+
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, TenOfClubs },
+                table: Table(EightOfHearts),
+                actions: new[] { Attack(EightOfClubs) },
+                events: TakenBack(0, EightOfDiamonds));
+            _time.Advance(MatchFrames.Flight);
+            _hand.Drop(EightOfClubs);
+            Assert.That(_match.Played, Is.Empty);
+            Assert.That(Poses(), Is.EqualTo(new[] { HandCardPose.Selected, HandCardPose.Dimmed }));
+
+            _hand.Drop(EightOfClubs);
+            Assert.That(_match.Played, Is.EqualTo(new[] { Attack(EightOfClubs) }));
+        }
+
+        [Test]
+        public void CardLiftedRightAfterTheOwnTransfer_IsThrownIn()
+        {
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, EightOfDiamonds },
+                table: Table(EightOfHearts),
+                actions: new[] { Transfer(EightOfClubs), Transfer(EightOfDiamonds), Take() },
+                defending: true);
+            _hand.Drop(EightOfClubs);
+            _hand.PickUp(EightOfDiamonds);
+
+            _match.Value.Value = State(
+                hand: new[] { EightOfDiamonds },
+                table: Table(EightOfHearts, EightOfClubs),
+                actions: new[] { Attack(EightOfDiamonds) },
+                events: Transferred(1, EightOfClubs));
+            _time.Advance(MatchFrames.Flight);
+            _hand.Drop(EightOfDiamonds);
+
+            Assert.That(_match.Played, Is.EqualTo(new[] { Transfer(EightOfClubs), Attack(EightOfDiamonds) }));
+        }
+
+        [Test]
+        public void CardLiftedToBeatACard_DoesNothingElseOnceTheOpponentTakesThatCardBack([Values] bool canTransfer)
+        {
+            var beat = Defend(EightOfDiamonds, EightOfHearts);
+            _match.Value.Value = State(
+                hand: new[] { EightOfDiamonds, TenOfClubs },
+                table: Table(EightOfHearts, EightOfClubs),
+                actions: new[] { beat, Defend(EightOfDiamonds, EightOfClubs), Take() },
+                defending: true);
+            _hand.PickUp(EightOfDiamonds);
+
+            _match.Value.Value = State(
+                hand: new[] { EightOfDiamonds, TenOfClubs },
+                table: Table(EightOfHearts),
+                actions: canTransfer ? new[] { beat, Transfer(EightOfDiamonds), Take() } : new[] { beat, Take() },
+                defending: true,
+                events: TakenBack(0, EightOfClubs));
+            _time.Advance(MatchFrames.Flight);
+            _hand.Drop(EightOfDiamonds);
+            Assert.That(_match.Played, Is.Empty);
+            Assert.That(Targets(), Is.EqualTo(new[] { true }));
+
+            _hand.Drop(EightOfDiamonds, EightOfHearts);
+            Assert.That(_match.Played, Is.EqualTo(new[] { beat }));
+        }
+
+        [Test]
         public void CardLiftedWhileTheTableIsCleared_OpensTheNextBout()
         {
             _match.Value.Value = State(hand: new[] { EightOfClubs, NineOfSpades }, table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, defending: true);

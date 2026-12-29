@@ -11,7 +11,8 @@ public sealed class ProtocolSerializerTests
     private const string ViewBytes =
         "9B" + "02" + "91" + "920C02" + "94" + "01060504" + "91" + "92" + "920900" + "C0" + "920E01" + "07" + "08" + "03" + "00" + "01" + "C0";
 
-    private const string ActionsBytes = "91" + "93" + "01" + "920C03" + "920900";
+    private const string ActionsBytes = "92" + "94" + "01" + "920C03" + "920900" + "00" + "94" + "05" + "C0" + "C0" + "19";
+    private const string ActionsBytesWithoutPrices = "91" + "93" + "01" + "920C03" + "920900";
     private const string ClocksBytes = "91" + "93" + "01" + "CD4650" + "CD7530";
     private const string UpdateBytes = "95" + "05" + "91" + "95" + "01" + "03" + "920C00" + "920900" + "09" + ViewBytes + ActionsBytes + ClocksBytes;
     private const string SnapshotBytes = "95" + "06" + ViewBytes + ActionsBytes + ClocksBytes + "94" + "00010200";
@@ -30,7 +31,10 @@ public sealed class ProtocolSerializerTests
         Loser: null);
 
     private static readonly MatchAction[] Actions =
-        [new(MatchActionKind.Defend, Card: new Card(Rank.Queen, Suit.Spades), AttackCard: new Card(Rank.Nine, Suit.Clubs))];
+    [
+        new(MatchActionKind.Defend, Card: new Card(Rank.Queen, Suit.Spades), AttackCard: new Card(Rank.Nine, Suit.Clubs)),
+        new(MatchActionKind.TakeBack, Card: null, AttackCard: null, Price: 25),
+    ];
 
     private static readonly SeatClock[] Clocks = [new(Seat: 1, RemainingMilliseconds: 18_000, TurnMilliseconds: 30_000)];
 
@@ -89,13 +93,14 @@ public sealed class ProtocolSerializerTests
     }
 
     [Fact]
-    public void MatchMessages_ReadAnOlderServersBytesWithoutClocksAndStatuses()
+    public void MatchMessages_ReadAnOlderServersBytesWithoutClocksStatusesAndPrices()
     {
-        var update = ProtocolSerializer.Deserialize<MatchUpdate>(Convert.FromHexString("94" + "05" + "90" + ViewBytes + ActionsBytes));
-        var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(Convert.FromHexString("93" + "06" + ViewBytes + ActionsBytes));
+        var update = ProtocolSerializer.Deserialize<MatchUpdate>(Convert.FromHexString("94" + "05" + "90" + ViewBytes + ActionsBytesWithoutPrices));
+        var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(Convert.FromHexString("93" + "06" + ViewBytes + ActionsBytesWithoutPrices));
 
         Assert.Equal(5, update.StateVersion);
         Assert.Null(update.Clocks);
+        Assert.Equal(Actions[..1], update.AvailableActions);
         Assert.Equal(6, snapshot.StateVersion);
         Assert.Null(snapshot.Clocks);
         Assert.Null(snapshot.Statuses);
@@ -177,6 +182,12 @@ public sealed class ProtocolSerializerTests
     public void Transfer_MatchesTheAgreedBytes()
     {
         AssertBytes("92" + "07" + "920C03", new Transfer(7, new Card(Rank.Queen, Suit.Spades)));
+    }
+
+    [Fact]
+    public void TakeBack_MatchesTheAgreedBytes()
+    {
+        AssertBytes("91" + "07", new TakeBack(7));
     }
 
     [Fact]

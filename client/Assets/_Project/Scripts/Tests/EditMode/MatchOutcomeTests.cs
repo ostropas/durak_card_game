@@ -117,6 +117,37 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void TakeBackButton_ShowsThePriceOfTheServersOfferAndPlaysIt()
+        {
+            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { Attack(SixOfDiamonds), TakeBack(1200) });
+            Assert.That(_bar.TakeBack, Is.EqualTo("Take back · 1 200"));
+            Assert.That(_bar.Action, Is.Null);
+            _bar.TakeBackClicks.OnNext(Unit.Default);
+            Assert.That(_match.Played, Is.EqualTo(new[] { TakeBack(1200) }));
+
+            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { Attack(SixOfDiamonds) });
+            Assert.That(_bar.TakeBack, Is.Null);
+            _bar.TakeBackClicks.OnNext(Unit.Default);
+            Assert.That(_match.Played, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void DoubleTap_OnTakeBack_DoesNotPayForTheCardBefore()
+        {
+            _match.Value.Value = State(table: Table(SixOfClubs, SixOfDiamonds), actions: new[] { TakeBack(25) });
+            _bar.TakeBackClicks.OnNext(Unit.Default);
+
+            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { TakeBack(30) }, events: TakenBack(1, SixOfDiamonds));
+            Wait(0.39);
+            _bar.TakeBackClicks.OnNext(Unit.Default);
+            Assert.That(_match.Played, Is.EqualTo(new[] { TakeBack(25) }));
+
+            Wait(0.01);
+            _bar.TakeBackClicks.OnNext(Unit.Default);
+            Assert.That(_match.Played, Is.EqualTo(new[] { TakeBack(25), TakeBack(30) }));
+        }
+
+        [Test]
         public void Cancel_StopsTheSearchAndOpensTheMainMenu()
         {
             Assert.That(_bar.Action, Is.EqualTo("Cancel"));
@@ -212,6 +243,15 @@ namespace Durak.Client.Tests.EditMode
             AssertStatus("Throw in or wait", State(table: Table(SixOfClubs), actions: new[] { Attack(EightOfClubs) }));
             AssertStatus("Throw in more?", State(table: Table(SixOfClubs), actions: answers, phase: MatchPhase.Taking));
             AssertStatus("Bot takes the cards", State(table: Table(SixOfClubs), phase: MatchPhase.Taking, againstBot: true));
+        }
+
+        [Test]
+        public void Status_DoesNotAskForAMoveWhenACardCanOnlyBeTakenBack()
+        {
+            var actions = new[] { TakeBack(25) };
+
+            AssertStatus("Opponent is defending", State(table: Table(SixOfClubs), actions: actions));
+            AssertStatus("Opponent is attacking", State(table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, actions: actions, defending: true));
         }
 
         [Test]

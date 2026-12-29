@@ -7,6 +7,7 @@ namespace Durak.Contracts
         Defend = 1,
         Take = 2,
         Done = 3,
-        Transfer = 4
+        Transfer = 4,
+        TakeBack = 5
     }
 }
