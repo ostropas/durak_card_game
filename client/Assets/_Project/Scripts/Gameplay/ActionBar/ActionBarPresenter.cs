@@ -25,6 +25,7 @@ namespace Durak.Client.Gameplay.ActionBar
         private readonly IScopeLifetime _lifetime;
         private string _shown;
         private long _shownAt;
+        private long _takeBackOfferedAt;
 
         public ActionBarPresenter(
             IActionBarView view,
@@ -67,7 +68,6 @@ namespace Durak.Client.Gameplay.ActionBar
                 .AddTo(_lifetime);
 
             _view.TakeBackClicked
-                .ThrottleFirst(DoubleTapGuard, _time)
                 .Subscribe(this, static (_, presenter) => presenter.PlayTakeBack())
                 .AddTo(_lifetime);
         }
@@ -94,6 +94,11 @@ namespace Durak.Client.Gameplay.ActionBar
 
         private void PlayTakeBack()
         {
+            if (_time.GetElapsedTime(_takeBackOfferedAt) < DoubleTapGuard)
+            {
+                return;
+            }
+
             if (TakeBack(_playback.ActionsOnceShown.CurrentValue) is { } offer)
             {
                 _match.Play(offer);
@@ -108,6 +113,7 @@ namespace Durak.Client.Gameplay.ActionBar
                 return;
             }
 
+            _takeBackOfferedAt = _time.GetTimestamp();
             _view.ShowTakeBack(MatchText.TakeBack(offerOrNull));
         }
 

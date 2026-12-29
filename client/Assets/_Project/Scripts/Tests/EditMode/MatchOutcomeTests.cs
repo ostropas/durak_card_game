@@ -122,6 +122,7 @@ namespace Durak.Client.Tests.EditMode
             _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { Attack(SixOfDiamonds), TakeBack(1200) });
             Assert.That(_bar.TakeBack, Is.EqualTo("Take back · 1 200"));
             Assert.That(_bar.Action, Is.Null);
+            Wait(1);
             _bar.TakeBackClicks.OnNext(Unit.Default);
             Assert.That(_match.Played, Is.EqualTo(new[] { TakeBack(1200) }));
 
@@ -132,19 +133,21 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void DoubleTap_OnTakeBack_DoesNotPayForTheCardBefore()
+        public void DoubleTap_OnTakeBack_DoesNotPayForTheCardBefore([Values(0.1, 0.6)] double secondsUntilTheUpdate)
         {
             _match.Value.Value = State(table: Table(SixOfClubs, SixOfDiamonds), actions: new[] { TakeBack(25) });
+            Wait(1);
             _bar.TakeBackClicks.OnNext(Unit.Default);
 
-            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { TakeBack(30) }, events: TakenBack(1, SixOfDiamonds));
+            Wait(secondsUntilTheUpdate);
+            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { TakeBack(25) }, events: TakenBack(1, SixOfDiamonds));
             Wait(0.39);
             _bar.TakeBackClicks.OnNext(Unit.Default);
             Assert.That(_match.Played, Is.EqualTo(new[] { TakeBack(25) }));
 
             Wait(0.01);
             _bar.TakeBackClicks.OnNext(Unit.Default);
-            Assert.That(_match.Played, Is.EqualTo(new[] { TakeBack(25), TakeBack(30) }));
+            Assert.That(_match.Played, Is.EqualTo(new[] { TakeBack(25), TakeBack(25) }));
         }
 
         [Test]
