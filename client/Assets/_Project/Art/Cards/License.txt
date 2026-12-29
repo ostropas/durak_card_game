@@ -1,0 +1,7 @@
+card_*.png
+The figures, ace emblems, suit pips, index glyphs, paper and the card back were generated with FLUX 3 Klein by Black Forest Labs and assembled into cards by a script.
+
+License of the model: flux-3-image-klein-license
+https://huggingface.co/black-forest-labs/flux-3-image-klein
+
+The license limits commercial use by company revenue. Read it again before any commercial release.
