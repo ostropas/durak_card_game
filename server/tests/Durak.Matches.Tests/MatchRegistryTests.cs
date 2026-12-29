@@ -19,7 +19,7 @@ public sealed class MatchRegistryTests : IDisposable
 
     public MatchRegistryTests()
     {
-        var options = new MatchOptions { MinBotThinkTime = TimeSpan.Zero, MaxBotThinkTime = TimeSpan.Zero };
+        var options = new MatchOptions { MinBotThinkTime = TimeSpan.Zero, MaxBotThinkTime = TimeSpan.Zero, TakeBackTime = TimeSpan.Zero };
         _matches = new MatchRegistry(_inboxes, _logs, _results, _time, options, NullLogger<MatchRegistry>.Instance);
     }
 

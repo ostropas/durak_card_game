@@ -8,9 +8,18 @@ internal sealed class RandomClient(Func<Task<Envelope>> receive, Action<Envelope
 
     private readonly Random _choices = new(seed);
 
+    public int TakeBacks { get; private set; }
+
     public async Task<(MatchFound Match, MatchView End)> PlayAsync()
     {
-        var match = Read<MatchFound>(MessageType.MatchFound, await receive());
+        var first = await receive();
+        while (first.Type == MessageType.CommandReply)
+        {
+            // The answer to a command that crossed the end of the last match.
+            first = await receive();
+        }
+
+        var match = Read<MatchFound>(MessageType.MatchFound, first);
         send(Write(MessageType.TableReady, new TableReady(match.MatchId)));
         var snapshot = Read<MatchSnapshot>(MessageType.MatchSnapshot, await receive());
         Assert.Equal(0, snapshot.StateVersion);
@@ -24,7 +33,14 @@ internal sealed class RandomClient(Func<Task<Envelope>> receive, Action<Envelope
             var envelope = await receive();
             if (envelope.Type == MessageType.CommandReply)
             {
-                Assert.NotEqual(CommandOutcome.Rejected, ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload).Outcome);
+                // Finished: the opponent's last move can end the match while a take-back is on its way.
+                Assert.Contains(ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload).Reason, new RejectionReason?[] { null, RejectionReason.GameFinished });
+                continue;
+            }
+
+            if (envelope.Type == MessageType.ProfileChanged)
+            {
+                TakeBacks++;
                 continue;
             }
 
@@ -67,6 +83,7 @@ internal sealed class RandomClient(Func<Task<Envelope>> receive, Action<Envelope
             MatchActionKind.Transfer => Write(MessageType.Transfer, new Transfer(version, action.Card)),
             MatchActionKind.Take => Write(MessageType.Take, new Take(version)),
             MatchActionKind.Done => Write(MessageType.Done, new Done(version)),
+            MatchActionKind.TakeBack => Write(MessageType.TakeBack, new TakeBack(version)),
             _ => throw new InvalidOperationException($"Unknown action {action.Kind}."),
         });
     }

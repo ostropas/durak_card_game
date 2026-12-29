@@ -70,6 +70,10 @@ namespace Durak.Client.Gameplay.ActionBar
             _view.TakeBackClicked
                 .Subscribe(this, static (_, presenter) => presenter.PlayTakeBack())
                 .AddTo(_lifetime);
+
+            _model.TakeBackRefused
+                .Subscribe(_view, static (_, view) => view.ShowStatus(MatchText.NotEnoughCoins))
+                .AddTo(_lifetime);
         }
 
         private void Act()

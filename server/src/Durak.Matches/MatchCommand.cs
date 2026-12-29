@@ -32,6 +32,10 @@ public sealed record MatchCommand(uint RequestId, int StateVersion, GameCommand 
                 var done = ProtocolSerializer.Deserialize<Done>(envelope.Payload);
                 return new MatchCommand(envelope.RequestId, done.StateVersion, new GameCommand.Done());
 
+            case MessageType.TakeBack:
+                var takeBack = ProtocolSerializer.Deserialize<TakeBack>(envelope.Payload);
+                return new MatchCommand(envelope.RequestId, takeBack.StateVersion, new GameCommand.TakeBack());
+
             default:
                 throw new MessagePackSerializationException($"{envelope.Type} is not a match command.");
         }

@@ -14,5 +14,6 @@ namespace Durak.Client.Gameplay.Match
         ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch { get; }
         // Null until the server has stored the result of the match.
         ReadOnlyReactiveProperty<MatchEnded> Reward { get; }
+        Observable<Unit> TakeBackRefused { get; }
     }
 }

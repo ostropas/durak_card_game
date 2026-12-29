@@ -21,6 +21,8 @@ internal sealed class HostedDuel
 
     public static readonly TimeSpan BotThinkTime = TimeSpan.FromSeconds(1.25);
 
+    public static readonly TimeSpan TakeBackTime = TimeSpan.FromSeconds(3);
+
     public static readonly TimeSpan SeatingTime = TimeSpan.FromSeconds(8);
 
     public static readonly MatchOptions Options = new()
@@ -29,6 +31,7 @@ internal sealed class HostedDuel
         ReturnTime = ReturnTime,
         MinBotThinkTime = TimeSpan.FromSeconds(1),
         MaxBotThinkTime = TimeSpan.FromSeconds(2),
+        TakeBackTime = TakeBackTime,
         SeatingTime = SeatingTime,
         LogTimeout = LogTimeout,
     };

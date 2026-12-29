@@ -8,6 +8,8 @@ namespace Durak.Client.Gameplay.Match
 {
     public static class MatchText
     {
+        public const string NotEnoughCoins = "Not enough coins";
+
         public static string Opponent(MatchState state) => state.IsOpponentBot ? "Bot" : "Opponent";
 
         public static string OpponentName(MatchState state, SeatStatus status) => status switch

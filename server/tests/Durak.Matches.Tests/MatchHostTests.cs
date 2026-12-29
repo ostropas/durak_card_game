@@ -170,7 +170,7 @@ public sealed class MatchHostTests
         var attack = await duel.UpdateAsync(Alice);
         Assert.Equal(1, attack.StateVersion);
         Assert.Empty(attack.Clocks);
-        duel.Time.Advance(BotThinkTime);
+        duel.Time.Advance(TakeBackTime);
         var answer = await duel.UpdateAsync(Alice);
         Assert.Equal(2, answer.StateVersion);
         Assert.Equal([new MatchEvent(MatchEventKind.CardDefended, 1, Card("Q♣"), Card("9♣"), 0)], answer.Events);
@@ -214,12 +214,12 @@ public sealed class MatchHostTests
         await duel.ReplyAsync(Alice);
         await duel.UpdateAsync(Alice);
 
-        duel.Time.Advance(BotThinkTime - TimeSpan.FromMilliseconds(1));
+        duel.Time.Advance(TakeBackTime - TimeSpan.FromMilliseconds(1));
         duel.Send(Alice, MessageType.Attack, new Attack(1, Card("9♠")));
         await duel.ReplyAsync(Alice);
         Assert.Equal(2, (await duel.UpdateAsync(Alice)).StateVersion);
 
-        duel.Time.Advance(BotThinkTime - TimeSpan.FromMilliseconds(1));
+        duel.Time.Advance(TakeBackTime - TimeSpan.FromMilliseconds(1));
         duel.Rejoin(Alice);
         Assert.Equal(2, (await duel.SnapshotAsync(Alice)).StateVersion);
         duel.Time.Advance(TimeSpan.FromMilliseconds(1));

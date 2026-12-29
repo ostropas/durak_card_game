@@ -6,6 +6,7 @@ using Durak.Client.Gameplay.Match;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using NUnit.Framework;
+using R3;
 using UnityEngine;
 using static Durak.Client.Tests.EditMode.Matches;
 
@@ -621,6 +622,21 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
             Assert.That(_log.Messages[0], Does.Contain(nameof(RejectionReason.CardNotInHand)));
+        }
+
+        [Test]
+        public void RefusedTakeBack_IsToldApartFromOtherReplies()
+        {
+            var refusals = 0;
+            _service.TakeBackRefused.Subscribe(_ => refusals++).AddTo(_lifetime);
+
+            _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Accepted, null));
+            _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Stale, null));
+            _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Rejected, RejectionReason.CardNotInHand));
+            Assert.That(refusals, Is.Zero);
+
+            _client.Receive(MessageType.CommandReply, new CommandReply(CommandOutcome.Rejected, RejectionReason.TakeBackUnavailable));
+            Assert.That(refusals, Is.EqualTo(1));
         }
 
         private MatchState State => _service.State.CurrentValue;

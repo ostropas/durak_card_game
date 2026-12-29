@@ -16,5 +16,7 @@ public abstract record GameCommand
 
     public sealed record Done : GameCommand;
 
+    public sealed record TakeBack : GameCommand;
+
     public sealed record Concede : GameCommand;
 }

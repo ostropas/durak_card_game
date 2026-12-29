@@ -185,6 +185,103 @@ public sealed class MatchRewardTests
         Assert.False(await database.RewardGrants.AnyAsync());
     }
 
+    [Fact]
+    public async Task TakeBack_IsPaidForAndLoggedTogether()
+    {
+        using var server = new TestServer();
+        var alice = await SignUpAsync(server, "alice");
+        var match = (await DealAsync(server, null, SeatOutcome.Won, alice, SeatOutcome.Lost)).MatchId;
+
+        var profile = await server.Log.TryAppendTakeBackAsync(match, 1, 1, alice, 30, CancellationToken.None);
+
+        Assert.Equal((970, 1000, 1), (profile?.Coins, profile?.Rating, profile?.Version));
+        Assert.Equal((970, 1000, 1), await StandingAsync(server, alice));
+        Assert.Equal([new StoredMove(1, new GameCommand.TakeBack())], await MovesAsync(server, alice));
+        await using var database = server.OpenDatabase();
+        var grant = await database.RewardGrants.SingleAsync();
+        Assert.Equal((GrantSource.TakeBack, alice.Value, -30), (grant.SourceType, grant.PlayerId, grant.Coins));
+    }
+
+    [Fact]
+    public async Task SeveralTakeBacksOfOneMatch_AreEachPaidFor()
+    {
+        using var server = new TestServer();
+        var alice = await SignUpAsync(server, "alice");
+        var match = (await DealAsync(server, alice, SeatOutcome.Won, null, SeatOutcome.Lost)).MatchId;
+
+        await server.Log.TryAppendTakeBackAsync(match, 1, 0, alice, 30, CancellationToken.None);
+        await server.Log.TryAppendTakeBackAsync(match, 2, 0, alice, 30, CancellationToken.None);
+
+        Assert.Equal((940, 1000, 2), await StandingAsync(server, alice));
+    }
+
+    [Fact]
+    public async Task TakeBackThePlayerCannotPay_IsNeitherLoggedNorPaidFor()
+    {
+        using var server = new TestServer();
+        var alice = await SignUpAsync(server, "alice");
+        var match = (await DealAsync(server, alice, SeatOutcome.Won, null, SeatOutcome.Lost)).MatchId;
+
+        Assert.Null(await server.Log.TryAppendTakeBackAsync(match, 1, 0, alice, 1001, CancellationToken.None));
+
+        Assert.Equal((1000, 1000, 0), await StandingAsync(server, alice));
+        Assert.Empty(await MovesAsync(server, alice));
+        Assert.Equal(0, (await server.Log.TryAppendTakeBackAsync(match, 1, 0, alice, 1000, CancellationToken.None))?.Coins);
+    }
+
+    [Fact]
+    public async Task TakeBackOfAProcessThatLostTheMatch_CostsNothing()
+    {
+        using var server = new TestServer();
+        var alice = await SignUpAsync(server, "alice");
+        var match = (await DealAsync(server, alice, SeatOutcome.Won, null, SeatOutcome.Lost)).MatchId;
+        Assert.True(await server.Log.TryTakeOverAsync(match, 1, CancellationToken.None));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => server.Log.TryAppendTakeBackAsync(match, 1, 0, alice, 30, CancellationToken.None));
+
+        Assert.Equal((1000, 1000, 0), await StandingAsync(server, alice));
+        Assert.Empty(await MovesAsync(server, alice));
+    }
+
+    [Fact]
+    public async Task TakeBackThatFailsHalfway_ChangesNothing()
+    {
+        using var server = new TestServer();
+        var alice = await SignUpAsync(server, "alice");
+        var match = (await DealAsync(server, alice, SeatOutcome.Won, null, SeatOutcome.Lost)).MatchId;
+        await using var database = server.OpenDatabase();
+        await FailTheFirstGrantAsync(database);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => server.Log.TryAppendTakeBackAsync(match, 1, 0, alice, 30, CancellationToken.None));
+
+        Assert.Equal((1000, 1000, 0), await StandingAsync(server, alice));
+        Assert.Empty(await MovesAsync(server, alice));
+        Assert.Equal(970, (await server.Log.TryAppendTakeBackAsync(match, 1, 0, alice, 30, CancellationToken.None))?.Coins);
+    }
+
+    [Fact]
+    public async Task TakeBacksAtTheSameTime_NeverSpendMoreThanThePlayerHas()
+    {
+        using var server = new TestServer();
+        var alice = await SignUpAsync(server, "alice");
+
+        var profiles = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
+        {
+            var match = (await DealAsync(server, alice, SeatOutcome.Won, null, SeatOutcome.Lost)).MatchId;
+            return await server.Log.TryAppendTakeBackAsync(match, 1, 0, alice, 300, CancellationToken.None);
+        }));
+
+        Assert.Equal([100, 400, 700], profiles.OfType<PlayerProfile>().Select(profile => profile.Coins).Order());
+        Assert.Equal((100, 1000, 3), await StandingAsync(server, alice));
+    }
+
+    private static async Task<IReadOnlyList<StoredMove>> MovesAsync(TestServer server, PlayerId player)
+    {
+        var match = await server.Log.FindUnfinishedAsync(player, CancellationToken.None);
+        Assert.NotNull(match);
+        return match.Moves;
+    }
+
     private static async Task<(TestClient Alice, TestClient Bob, Guid Match)> StartMatchAsync(TestServer server)
     {
         var (alice, _) = await server.SignInAsync("alice");

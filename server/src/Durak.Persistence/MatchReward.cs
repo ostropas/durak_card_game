@@ -1,4 +1,5 @@
 using Durak.Domain;
+using Durak.Matches;
 
 namespace Durak.Persistence;
 

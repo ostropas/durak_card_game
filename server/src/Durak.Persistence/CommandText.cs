@@ -13,6 +13,7 @@ internal static class CommandText
             GameCommand.Transfer transfer => $"Transfer {Write(transfer.Card)}",
             GameCommand.Take => "Take",
             GameCommand.Done => "Done",
+            GameCommand.TakeBack => "TakeBack",
             GameCommand.Concede => "Concede",
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
         };
@@ -27,6 +28,7 @@ internal static class CommandText
             ["Transfer", var first] when TryReadCard(first) is { } card => new GameCommand.Transfer(card),
             ["Take"] => new GameCommand.Take(),
             ["Done"] => new GameCommand.Done(),
+            ["TakeBack"] => new GameCommand.TakeBack(),
             ["Concede"] => new GameCommand.Concede(),
             _ => null,
         };

@@ -6,6 +6,7 @@ internal sealed class MemoryMatchLog : IMatchLog
 {
     private readonly List<MatchHeader> _headers = [];
     private readonly List<(int Seq, int Seat, GameCommand Command)> _commands = [];
+    private readonly List<(int Seq, PlayerId Player, long Price)> _charges = [];
     private readonly List<int> _takeovers = [];
 
     public Func<CancellationToken, Task> BeforeWrite { get; set; } = _ => Task.CompletedTask;
@@ -24,6 +25,10 @@ internal sealed class MemoryMatchLog : IMatchLog
 
     public bool IsVoid { get; private set; }
 
+    public PlayerProfile Payer { get; set; } = new("Payer", long.MaxValue, 1000, 1);
+
+    public IReadOnlyList<(int Seq, PlayerId Player, long Price)> Charges => _charges;
+
     private int StateVersion => _commands.Count + _takeovers.Count;
 
     public async Task OpenAsync(MatchHeader header, CancellationToken cancellationToken)
@@ -38,6 +43,18 @@ internal sealed class MemoryMatchLog : IMatchLog
         Assert.Equal(Header.MatchId, matchId);
         Assert.Equal(StateVersion + 1, sequence);
         _commands.Add((sequence, seat, command));
+    }
+
+    public async Task<PlayerProfile?> TryAppendTakeBackAsync(Guid matchId, int sequence, int seat, PlayerId payer, long price, CancellationToken cancellationToken)
+    {
+        if (Payer.Coins < price)
+        {
+            return null;
+        }
+
+        await AppendAsync(matchId, sequence, seat, new GameCommand.TakeBack(), cancellationToken);
+        _charges.Add((sequence, payer, price));
+        return Payer = Payer with { Coins = Payer.Coins - price, Version = Payer.Version + 1 };
     }
 
     public Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken)

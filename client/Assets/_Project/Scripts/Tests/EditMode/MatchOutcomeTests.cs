@@ -151,6 +151,21 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void RefusedTakeBack_SaysWhyUntilTheMatchMovesOn()
+        {
+            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { TakeBack(25) });
+            Assert.That(_bar.Status, Is.EqualTo("Opponent is defending"));
+
+            _match.Refusals.OnNext(Unit.Default);
+
+            Assert.That(_bar.Status, Is.EqualTo("Not enough coins"));
+            Assert.That(_bar.TakeBack, Is.EqualTo("Take back · 25"));
+
+            _match.Value.Value = State(table: Table(SixOfClubs), phase: MatchPhase.Taking);
+            Assert.That(_bar.Status, Is.EqualTo("Opponent takes the cards"));
+        }
+
+        [Test]
         public void Cancel_StopsTheSearchAndOpensTheMainMenu()
         {
             Assert.That(_bar.Action, Is.EqualTo("Cancel"));

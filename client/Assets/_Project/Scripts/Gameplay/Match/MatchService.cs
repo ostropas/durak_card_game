@@ -21,6 +21,7 @@ namespace Durak.Client.Gameplay.Match
         private readonly ReactiveProperty<bool> _isMatchFound = new();
         private readonly ReactiveProperty<NextMatchStage> _nextMatchSearch = new(NextMatchStage.NotSearching);
         private readonly ReactiveProperty<MatchEnded> _reward = new();
+        private readonly Subject<Unit> _takeBackRefused = new();
         private readonly SerialDisposable _takingTheSeat = new();
         private readonly IRealtimeClient _client;
         private readonly IConnectionStatusModel _connection;
@@ -54,6 +55,7 @@ namespace Durak.Client.Gameplay.Match
         public ReadOnlyReactiveProperty<bool> IsMatchFound => _isMatchFound;
         public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => _nextMatchSearch;
         public ReadOnlyReactiveProperty<MatchEnded> Reward => _reward;
+        public Observable<Unit> TakeBackRefused => _takeBackRefused;
 
         public void Initialize()
         {
@@ -78,6 +80,7 @@ namespace Durak.Client.Gameplay.Match
             _takingTheSeat.Dispose();
             _nextMatchSearch.Dispose();
             _reward.Dispose();
+            _takeBackRefused.Dispose();
         }
 
         public void PlayAgain()
@@ -188,6 +191,11 @@ namespace Durak.Client.Gameplay.Match
                     var reply = ProtocolSerializer.Deserialize<CommandReply>(envelope.Payload);
                     Settle(envelope.RequestId, reply);
                     LogRejection(reply);
+                    if (reply is { Outcome: CommandOutcome.Rejected, Reason: RejectionReason.TakeBackUnavailable })
+                    {
+                        _takeBackRefused.OnNext(Unit.Default);
+                    }
+
                     break;
             }
         }

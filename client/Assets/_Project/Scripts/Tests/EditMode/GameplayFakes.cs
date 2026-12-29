@@ -44,6 +44,7 @@ namespace Durak.Client.Tests.EditMode
         public readonly ReactiveProperty<SeatStatus> Status = new();
         public readonly ReactiveProperty<bool> Found = new();
         public readonly ReactiveProperty<MatchEnded> Ended = new();
+        public readonly Subject<Unit> Refusals = new();
         public readonly List<MatchAction> Played = new();
         public readonly ReactiveProperty<IReadOnlyList<Card>> BeingPlayed = new(Array.Empty<Card>());
         public readonly ReactiveProperty<NextMatchStage> Search = new(NextMatchStage.NotSearching);
@@ -57,6 +58,7 @@ namespace Durak.Client.Tests.EditMode
         public ReadOnlyReactiveProperty<bool> IsMatchFound => Found;
         public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => Search;
         public ReadOnlyReactiveProperty<MatchEnded> Reward => Ended;
+        public Observable<Unit> TakeBackRefused => Refusals;
 
         public void PlayAgain() => SearchesForTheNextMatch++;
 

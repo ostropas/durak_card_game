@@ -10,6 +10,8 @@ public sealed class MatchOptions
 
     public TimeSpan MaxBotThinkTime { get; init; } = TimeSpan.FromSeconds(1.5);
 
+    public TimeSpan TakeBackTime { get; init; } = TimeSpan.FromSeconds(2);
+
     public TimeSpan BotDelay { get; init; } = TimeSpan.FromSeconds(10);
 
     public TimeSpan SeatingTime { get; init; } = TimeSpan.FromSeconds(10);

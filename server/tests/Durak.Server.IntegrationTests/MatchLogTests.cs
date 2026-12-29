@@ -21,6 +21,7 @@ public sealed class MatchLogTests
             ("Matches:BotDelay", "00:00:00"),
             ("Matches:MinBotThinkTime", "00:00:00"),
             ("Matches:MaxBotThinkTime", "00:00:00"),
+            ("Matches:TakeBackTime", "00:00:00"),
             ("Realtime:MaxMessagesPerSecond", "10000"));
         var (client, player) = await server.SignInAsync("alice");
         using var _1 = client;
@@ -60,6 +61,7 @@ public sealed class MatchLogTests
             new GameCommand.Transfer(new(Domain.Rank.Ten, Domain.Suit.Clubs)),
             new GameCommand.Take(),
             new GameCommand.Done(),
+            new GameCommand.TakeBack(),
             new GameCommand.Concede(),
         ];
 

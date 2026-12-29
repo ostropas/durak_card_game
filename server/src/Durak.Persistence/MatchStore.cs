@@ -15,7 +15,7 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
 
         await using var database = await databases.CreateDbContextAsync();
         await using var transaction = await database.Database.BeginTransactionAsync();
-        var players = await LockPlayersAsync(database, result);
+        var players = await database.LockPlayersAsync([.. result.Seats.Select(seat => seat.Player).OfType<PlayerId>().Select(player => player.Value)], CancellationToken.None);
         var match = await database.Matches.Include(row => row.Participants).SingleAsync(row => row.Id == result.MatchId);
         if (match.EndedAt is null)
         {
@@ -25,20 +25,6 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
 
         await transaction.CommitAsync();
         return await ReadRewardsAsync(database, result.MatchId);
-    }
-
-    private static async Task<Dictionary<Guid, Player>> LockPlayersAsync(DurakDbContext database, MatchResult result)
-    {
-        Guid[] ids = [.. result.Seats.Select(seat => seat.Player).OfType<PlayerId>().Select(player => player.Value)];
-
-        // A statement of its own: one that waits for a lock still reads the joined rows as they were before the wait.
-        // Not FOR UPDATE: the foreign key check of the players' next match would wait for it, or deadlock with it.
-        await database.Database.ExecuteSqlAsync($"SELECT 1 FROM players WHERE id = ANY ({ids}) ORDER BY id FOR NO KEY UPDATE");
-        return await database.Players
-            .Include(player => player.Wallet)
-            .Include(player => player.Stats)
-            .Where(player => ids.Contains(player.Id))
-            .ToDictionaryAsync(player => player.Id);
     }
 
     private static void Apply(DurakDbContext database, Match match, MatchResult result, Dictionary<Guid, Player> players)

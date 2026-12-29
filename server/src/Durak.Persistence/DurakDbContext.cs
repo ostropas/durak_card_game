@@ -14,6 +14,18 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
 
     public DbSet<RewardGrant> RewardGrants => Set<RewardGrant>();
 
+    internal async Task<Dictionary<Guid, Player>> LockPlayersAsync(Guid[] ids, CancellationToken cancellationToken)
+    {
+        // A statement of its own: one that waits for a lock still reads the joined rows as they were before the wait.
+        // Not FOR UPDATE: the foreign key check of the players' next match would wait for it, or deadlock with it.
+        await Database.ExecuteSqlAsync($"SELECT 1 FROM players WHERE id = ANY ({ids}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        return await Players
+            .Include(player => player.Wallet)
+            .Include(player => player.Stats)
+            .Where(player => ids.Contains(player.Id))
+            .ToDictionaryAsync(player => player.Id, cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
