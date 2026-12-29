@@ -35,7 +35,9 @@ namespace Durak.Client.Gameplay.Cards
         public Observable<Card> Tapped => _fingers.Tapped;
         public Observable<Card> PickedUp => _fingers.PickedUp;
         public Observable<Card> PutBack => _fingers.PutBack;
-        public Observable<CardDrop> Dropped => _fingers.Dropped.Select(this, static (view, pool) => new CardDrop(view.Card, pool.TableCardUnder(view)));
+        public Observable<CardDrop> Dropped => _fingers.Dropped.Select(
+            this,
+            static (drop, pool) => new CardDrop(drop.View.Card, pool.TableCardUnder(drop.View), drop.Reach == SwipeReach.Table));
 
         private float FlightSeconds => _settings.PerformanceMode.CurrentValue ? 0f : (float)MatchFrames.Flight.TotalSeconds;
 

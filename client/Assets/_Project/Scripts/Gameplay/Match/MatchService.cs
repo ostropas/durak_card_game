@@ -127,6 +127,9 @@ namespace Durak.Client.Gameplay.Match
                 case MatchActionKind.Defend:
                     _client.SendIfConnected(MessageType.Defend, new Defend(version, action.AttackCard, action.Card), requestId);
                     break;
+                case MatchActionKind.Transfer:
+                    _client.SendIfConnected(MessageType.Transfer, new Transfer(version, action.Card), requestId);
+                    break;
                 case MatchActionKind.Take:
                     _client.SendIfConnected(MessageType.Take, new Take(version), requestId);
                     break;

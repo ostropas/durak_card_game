@@ -14,13 +14,13 @@ namespace Durak.Client.Gameplay.Cards
         private readonly Subject<Card> _tapped = new();
         private readonly Subject<Card> _pickedUp = new();
         private readonly Subject<Card> _putBack = new();
-        private readonly Subject<CardView> _dropped = new();
+        private readonly Subject<(CardView View, SwipeReach Reach)> _dropped = new();
         private CardSwipe _swipe;
 
         public Observable<Card> Tapped => _tapped;
         public Observable<Card> PickedUp => _pickedUp;
         public Observable<Card> PutBack => _putBack;
-        public Observable<CardView> Dropped => _dropped;
+        public Observable<(CardView View, SwipeReach Reach)> Dropped => _dropped;
 
         public CardView Carried => _swipe?.Card;
 
@@ -57,7 +57,8 @@ namespace Durak.Client.Gameplay.Cards
                 return;
             }
 
-            if (!_swipe.ReachesTable(at, now))
+            var reach = _swipe.Reach(at, now);
+            if (reach == SwipeReach.Hand)
             {
                 PutCarriedBack();
                 return;
@@ -65,7 +66,7 @@ namespace Durak.Client.Gameplay.Cards
 
             var dropped = _swipe.Card;
             _swipe = null;
-            _dropped.OnNext(dropped);
+            _dropped.OnNext((dropped, reach));
         }
 
         public void TakeAway(int finger)

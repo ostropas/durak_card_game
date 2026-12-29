@@ -6,6 +6,7 @@ namespace Durak.Contracts
         Attack = 0,
         Defend = 1,
         Take = 2,
-        Done = 3
+        Done = 3,
+        Transfer = 4
     }
 }

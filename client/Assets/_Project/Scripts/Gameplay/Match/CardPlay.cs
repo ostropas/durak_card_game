@@ -15,6 +15,7 @@ namespace Durak.Client.Gameplay.Match
         private readonly IMatchService _match;
         private readonly IScopeLifetime _lifetime;
         private Card _inFingers;
+        private bool _wasDefendingAtPickUp;
 
         public CardPlay(IMatchModel model, MatchPlayback playback, IMatchService match, IScopeLifetime lifetime)
         {
@@ -25,6 +26,8 @@ namespace Durak.Client.Gameplay.Match
         }
 
         public ReadOnlyReactiveProperty<Card> Selected => _selected;
+
+        private bool IsDefending => _playback.Shown.CurrentValue?.State.IsDefending == true;
 
         public void Initialize() =>
             _model.State
@@ -44,6 +47,7 @@ namespace Durak.Client.Gameplay.Match
         public void PickUp(Card card)
         {
             _inFingers = card;
+            _wasDefendingAtPickUp = IsDefending;
             _selected.Value = card;
         }
 
@@ -53,11 +57,12 @@ namespace Durak.Client.Gameplay.Match
             _selected.Value = null;
         }
 
-        public void Drop(Card card, Card onto)
+        public void Drop(Card card, Card ontoOrNull, bool isOverTable)
         {
             _inFingers = null;
             var plays = PlaysOf(card);
-            var play = plays.Length == 1 ? plays[0] : plays.FirstOrDefault(action => action.AttackCard == onto);
+            var hasBecomeDefender = IsDefending && !_wasDefendingAtPickUp;
+            var play = hasBecomeDefender ? null : PlayMeantBy(plays, ontoOrNull, isOverTable);
             if (play == null)
             {
                 _selected.Value = plays.Length > 0 ? card : null;
@@ -66,6 +71,17 @@ namespace Durak.Client.Gameplay.Match
 
             _selected.Value = null;
             _match.Play(play);
+        }
+
+        private static MatchAction PlayMeantBy(MatchAction[] plays, Card ontoOrNull, bool isOverTable)
+        {
+            if (plays.Length == 1)
+            {
+                return plays[0];
+            }
+
+            var saysWhichPlay = ontoOrNull != null || isOverTable;
+            return saysWhichPlay ? plays.FirstOrDefault(action => action.AttackCard == ontoOrNull) : null;
         }
 
         private MatchAction[] PlaysOf(Card card) => _playback.ActionsOnceShown.CurrentValue.Where(action => action.Card == card).ToArray();

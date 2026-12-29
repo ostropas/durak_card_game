@@ -51,7 +51,7 @@ namespace Durak.Client.Gameplay.Hand
                 .AddTo(_lifetime);
 
             _view.CardDropped
-                .Subscribe(_play, static (drop, play) => play.Drop(drop.Card, drop.OntoOrNull))
+                .Subscribe(_play, static (drop, play) => play.Drop(drop.Card, drop.OntoOrNull, drop.IsOverTable))
                 .AddTo(_lifetime);
         }
 

@@ -79,20 +79,47 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeHandView : IHandView
     {
         public readonly Subject<Card> Taps = new();
-        public readonly Subject<Card> PickUps = new();
-        public readonly Subject<Card> PutBacks = new();
-        public readonly Subject<CardDrop> Drops = new();
         public IReadOnlyList<HandCard> Shown;
         public MatchMotion Motion;
+        private readonly Subject<Card> _pickUps = new();
+        private readonly Subject<Card> _putBacks = new();
+        private readonly Subject<CardDrop> _drops = new();
+        private Card _held;
 
         public Observable<Card> CardTapped => Taps;
-        public Observable<Card> CardPickedUp => PickUps;
-        public Observable<Card> CardPutBack => PutBacks;
-        public Observable<CardDrop> CardDropped => Drops;
+        public Observable<Card> CardPickedUp => _pickUps;
+        public Observable<Card> CardPutBack => _putBacks;
+        public Observable<CardDrop> CardDropped => _drops;
 
-        public void Drop(Card card, Card ontoOrNull = null) => Drops.OnNext(new CardDrop(card, ontoOrNull));
+        public void PickUp(Card card)
+        {
+            _held = card;
+            _pickUps.OnNext(card);
+        }
+
+        public void PutBack()
+        {
+            var card = _held;
+            _held = null;
+            _putBacks.OnNext(card);
+        }
+
+        public void Drop(Card card, Card ontoOrNull = null) => LetGo(new CardDrop(card, ontoOrNull, isOverTable: true));
+
+        public void Flick(Card card) => LetGo(new CardDrop(card, null, isOverTable: false));
 
         public void Show(IReadOnlyList<HandCard> cards, MatchMotion motion) => (Shown, Motion) = (cards, motion);
+
+        private void LetGo(CardDrop drop)
+        {
+            if (_held != drop.Card)
+            {
+                PickUp(drop.Card);
+            }
+
+            _held = null;
+            _drops.OnNext(drop);
+        }
     }
 
     internal sealed class FakeTableView : ITableView
@@ -170,6 +197,8 @@ namespace Durak.Client.Tests.EditMode
         public static Card SixOfClubs => new(Rank.Six, Suit.Clubs);
         public static Card TenOfClubs => new(Rank.Ten, Suit.Clubs);
         public static Card SevenOfDiamonds => new(Rank.Seven, Suit.Diamonds);
+        public static Card EightOfClubs => new(Rank.Eight, Suit.Clubs);
+        public static Card EightOfDiamonds => new(Rank.Eight, Suit.Diamonds);
         public static Card EightOfHearts => new(Rank.Eight, Suit.Hearts);
         public static Card SixOfDiamonds => new(Rank.Six, Suit.Diamonds);
         public static Card TenOfDiamonds => new(Rank.Ten, Suit.Diamonds);
@@ -214,6 +243,8 @@ namespace Durak.Client.Tests.EditMode
 
         public static MatchEvent Attacked(int seat, Card card) => new(MatchEventKind.CardAttacked, seat, card, null, 0);
 
+        public static MatchEvent Transferred(int seat, Card card) => new(MatchEventKind.CardTransferred, seat, card, null, 0);
+
         public static MatchEvent Defended(int seat, Card card, Card attack) => new(MatchEventKind.CardDefended, seat, card, attack, 0);
 
         public static MatchEvent Beaten(int count) => new(MatchEventKind.TrickBeaten, null, null, null, count);
@@ -225,6 +256,8 @@ namespace Durak.Client.Tests.EditMode
         public static MatchAction Attack(Card card) => new(MatchActionKind.Attack, card, null);
 
         public static MatchAction Defend(Card card, Card attack) => new(MatchActionKind.Defend, card, attack);
+
+        public static MatchAction Transfer(Card card) => new(MatchActionKind.Transfer, card, null);
 
         public static MatchAction Take() => new(MatchActionKind.Take, null, null);
 

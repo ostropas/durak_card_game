@@ -64,6 +64,12 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Transfer_WritesTheAgreedBytes() =>
+            Assert.That(
+                ProtocolSerializer.Serialize(new Transfer(7, new Card(Rank.Queen, Suit.Spades))),
+                Is.EqualTo(new byte[] { 0x92, 0x07, 0x92, 0x0C, 0x03 }));
+
+        [Test]
         public void Serialize_WritesTheAgreedBytes()
         {
             var hello = ProtocolSerializer.Serialize(new Hello(3, "token"));
