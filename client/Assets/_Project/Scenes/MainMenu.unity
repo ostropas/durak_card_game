@@ -1250,7 +1250,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Throw-in \xB7 2 players"
+  m_text: "Throw-in + transfer \xB7 2 players"
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: c913f89f8cd0140baba330e0cd324151, type: 2}
   m_sharedMaterial: {fileID: -462496888978228049, guid: c913f89f8cd0140baba330e0cd324151, type: 2}
