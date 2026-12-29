@@ -12,16 +12,9 @@ internal sealed class RandomClient(Func<Task<Envelope>> receive, Action<Envelope
 
     public async Task<(MatchFound Match, MatchView End)> PlayAsync()
     {
-        var first = await receive();
-        while (first.Type == MessageType.CommandReply)
-        {
-            // The answer to a command that crossed the end of the last match.
-            first = await receive();
-        }
-
-        var match = Read<MatchFound>(MessageType.MatchFound, first);
+        var match = Read<MatchFound>(MessageType.MatchFound, await ReceivePastLateRepliesAsync());
         send(Write(MessageType.TableReady, new TableReady(match.MatchId)));
-        var snapshot = Read<MatchSnapshot>(MessageType.MatchSnapshot, await receive());
+        var snapshot = Read<MatchSnapshot>(MessageType.MatchSnapshot, await ReceivePastLateRepliesAsync());
         Assert.Equal(0, snapshot.StateVersion);
 
         var version = snapshot.StateVersion;
@@ -55,6 +48,18 @@ internal sealed class RandomClient(Func<Task<Envelope>> receive, Action<Envelope
         }
 
         return (match, view);
+    }
+
+    private async Task<Envelope> ReceivePastLateRepliesAsync()
+    {
+        var envelope = await receive();
+        while (envelope.Type == MessageType.CommandReply)
+        {
+            // The answer to a command that crossed the end of the last match can come after the next one is found.
+            envelope = await receive();
+        }
+
+        return envelope;
     }
 
     private static T Read<T>(MessageType type, Envelope envelope)
