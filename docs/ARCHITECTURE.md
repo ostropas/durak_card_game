@@ -182,7 +182,8 @@ durak/
 │     └─ Durak.Server.IntegrationTests/  # WebApplicationFactory and PostgreSQL in Testcontainers; needs Docker
 ├─ tools/
 │  ├─ Durak.BotRunner/              # Console: bots play a game, replayed from its seed
-│  └─ Durak.LoadTest/               # (planned) NBomber: N bot clients over WebSocket
+│  ├─ Durak.LoadTest/               # (planned) NBomber: N bot clients over WebSocket
+│  └─ unity-check.sh                # Compiles the client in the open Editor, prints the errors, runs EditMode tests on request
 ├─ infra/setup-gcp.sh               # gcloud setup script for the cloud resources; Terraform later (§9.2)
 ├─ docs/
 │  ├─ ARCHITECTURE.md
