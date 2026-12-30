@@ -234,6 +234,25 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void AConnectionBackDuringAPurchase_ShowsWhatIsBeingBoughtUntilTheShopLoads()
+        {
+            Open(LookId.WalnutBack);
+            var buy = _view.Shown;
+            _view.Action.OnNext(Unit.Default);
+            _api.AcceptOrder();
+            _connection.Value.Value = ConnectionStatus.Retrying;
+            Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.NoConnection)));
+
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _wallet.Value.Value = 0;
+            Assert.That(_view.Shown, Is.EqualTo(buy));
+            Assert.That(_view.Enabled, Is.False);
+
+            _api.AnswerShop(Shop(LookId.EmeraldBack, LookId.WalnutBack));
+            Assert.That(_view.Shown.Kind, Is.EqualTo(LookActionKind.Use));
+        }
+
+        [Test]
         public void APurchase_OutlivesTheWindowThatMadeIt()
         {
             Open(LookId.WalnutBack);

@@ -103,6 +103,55 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void TheWindow_SaysWhatCameOfARepeat()
+        {
+            _payments.Initialize();
+            Pay();
+            _api.LoseOrder();
+            _api.LoseOrder();
+            Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.PaymentSaved)));
+
+            _time.Advance(PaymentService.RetryDelay);
+            _api.RefuseOrder();
+            Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.PaymentRefused)));
+
+            _connection.Value.Value = ConnectionStatus.Retrying;
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _api.AcceptOrder();
+            Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.CrystalsAdded)));
+        }
+
+        [Test]
+        public void AnotherPayment_DoesNotChangeTheWindow()
+        {
+            Pay();
+            _store.Unfinished.Remove(Paid);
+            _store.Unfinished.Add(PaidEarlier);
+
+            _payments.Initialize();
+            _api.AcceptOrder();
+
+            Assert.That(_store.Finished, Is.EqualTo(new[] { PaidEarlier }));
+            Assert.That(_view.Shown.Message, Is.EqualTo(Text(TextId.CheckingPayment)));
+        }
+
+        [Test]
+        public void AFirstRequestThatRunsOutAfterTheRepeatWasAccepted_ChangesNothing()
+        {
+            _payments.Initialize();
+            Pay();
+            _connection.Value.Value = ConnectionStatus.Retrying;
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _api.AcceptOrder();
+            Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.CrystalsAdded)));
+
+            _api.LoseOrder(0);
+
+            Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.CrystalsAdded)));
+            Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid }));
+        }
+
+        [Test]
         public void ARefusedPayment_IsNotRepeatedWithTheUnansweredOnes()
         {
             _store.Unfinished.AddRange(new[] { Paid, PaidEarlier });

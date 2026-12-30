@@ -77,8 +77,18 @@ namespace Durak.Client.MainMenu.Shop
                     _shop.IsRequesting,
                     isUnanswered,
                     static (_, _, _, _, status, isRequesting, unanswered) =>
-                        (IsWaiting: isRequesting && status == ConnectionStatus.Connected, IsUnanswered: unanswered))
-                .Scan((LookAction)null, (shown, now) => now.IsWaiting && shown != null ? shown : ActionOn(look, now.IsUnanswered))
+                        (IsConnected: status == ConnectionStatus.Connected, IsRequesting: isRequesting, IsUnanswered: unanswered))
+                .Scan((Shown: (LookAction)null, Connected: (LookAction)null), (last, now) =>
+                {
+                    if (now.IsConnected && now.IsRequesting && last.Connected != null)
+                    {
+                        return (last.Connected, last.Connected);
+                    }
+
+                    var current = ActionOn(look, now.IsUnanswered);
+                    return (current, now.IsConnected ? current : last.Connected);
+                })
+                .Select(static state => state.Shown)
                 .ToReadOnlyReactiveProperty()
                 .AddTo(untilClosed);
             action

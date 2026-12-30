@@ -52,7 +52,7 @@ namespace Durak.Client.Tests.EditMode
         private UniTaskCompletionSource<TablesResponse> _pending;
         private UniTaskCompletionSource<ShopResponse> _pendingShop;
         private UniTaskCompletionSource _pendingProfile;
-        private UniTaskCompletionSource _pendingOrder;
+        private readonly List<UniTaskCompletionSource> _pendingOrders = new();
 
         public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation)
         {
@@ -85,11 +85,13 @@ namespace Durak.Client.Tests.EditMode
 
         public void FailShop() => _pendingShop.TrySetException(new InvalidOperationException("no answer"));
 
-        public void AcceptOrder() => _pendingOrder.TrySetResult();
+        public void AcceptOrder() => _pendingOrders[^1].TrySetResult();
 
-        public void RefuseOrder() => _pendingOrder.TrySetException(new ApiRefusalException("409"));
+        public void RefuseOrder() => _pendingOrders[^1].TrySetException(new ApiRefusalException("409"));
 
-        public void LoseOrder() => _pendingOrder.TrySetException(new InvalidOperationException("no answer"));
+        public void LoseOrder() => LoseOrder(_pendingOrders.Count - 1);
+
+        public void LoseOrder(int index) => _pendingOrders[index].TrySetException(new InvalidOperationException("no answer"));
 
         public void AcceptProfile() => _pendingProfile.TrySetResult();
 
@@ -104,8 +106,8 @@ namespace Durak.Client.Tests.EditMode
         private UniTask Order<T>(List<T> orders, T order, CancellationToken cancellation)
         {
             orders.Add(order);
-            _pendingOrder = new UniTaskCompletionSource();
-            return _pendingOrder.Task.AttachExternalCancellation(cancellation);
+            _pendingOrders.Add(new UniTaskCompletionSource());
+            return _pendingOrders[^1].Task.AttachExternalCancellation(cancellation);
         }
     }
 

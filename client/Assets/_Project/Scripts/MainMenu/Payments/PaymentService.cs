@@ -80,12 +80,9 @@ namespace Durak.Client.MainMenu.Payments
                     return;
                 }
 
-                var crystals = pack.Crystals.Value;
-                _stateOrNull.Value = new PaymentState(PaymentStage.Checking, crystals);
+                _stateOrNull.Value = new PaymentState(payment, PaymentStage.Checking, pack.Crystals.Value);
                 var windowOpens = _windows.OpenAsync<PaymentPresenter>(_lifetime.Token);
-                var stage = await SendAsync(payment, _lifetime.Token);
-                _stateOrNull.Value = new PaymentState(stage, crystals);
-                if (stage == PaymentStage.Saved)
+                if (await SendAsync(payment, _lifetime.Token) == PaymentStage.Saved)
                 {
                     _leftUnanswered.OnNext(Unit.Default);
                 }
@@ -123,6 +120,17 @@ namespace Durak.Client.MainMenu.Payments
         }
 
         private async UniTask<PaymentStage> SendAsync(StorePayment payment, CancellationToken cancellation)
+        {
+            var stage = await PostAsync(payment, cancellation);
+            if (_stateOrNull.Value is { } shown && shown.Payment == payment && shown.Stage != PaymentStage.Added)
+            {
+                _stateOrNull.Value = new PaymentState(payment, stage, shown.Crystals);
+            }
+
+            return stage;
+        }
+
+        private async UniTask<PaymentStage> PostAsync(StorePayment payment, CancellationToken cancellation)
         {
             try
             {
