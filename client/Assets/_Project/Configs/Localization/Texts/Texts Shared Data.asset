@@ -492,6 +492,56 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
+  - m_Id: 293701724192768
+    m_Key: SpecialEvent
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192769
+    m_Key: WeekendTable
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192770
+    m_Key: BlitzTable
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192771
+    m_Key: HappyHour
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192772
+    m_Key: UsualPrize
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192773
+    m_Key: TurnSeconds
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192774
+    m_Key: DaysLeft
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192775
+    m_Key: HoursLeft
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192776
+    m_Key: TimeLeft
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 293701724192777
+    m_Key: NoEvents
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   references:

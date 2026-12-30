@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.MainMenu.Content;
+using Durak.Client.MainMenu.Events;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
@@ -114,6 +116,8 @@ namespace Durak.Client.Tests.EditMode
     {
         public readonly List<string> Shown = new();
 
+        public void ShowEvents() => Shown.Add("Events");
+
         public void ShowHome() => Shown.Add("Home");
 
         public void ShowPlaceholder() => Shown.Add("Placeholder");
@@ -131,10 +135,12 @@ namespace Durak.Client.Tests.EditMode
 
         public int TableCount = -1;
         public int OpenedAt = -1;
-        public bool Available;
-        public string Entry;
-        public string Reason;
-        public string Detail;
+        public PlayOffer Offer;
+
+        public bool Available => Offer.IsAvailable;
+        public string Entry => Offer.Entry;
+        public string Reason => Offer.Reason;
+        public string Detail => Offer.Detail;
 
         public void SetTableCount(int count) => TableCount = count;
 
@@ -144,17 +150,43 @@ namespace Durak.Client.Tests.EditMode
 
         public void TurnTo(int index) => TurnedTo.Add(index);
 
-        public void ShowPlay(string entry)
+        public void ShowOffer(PlayOffer offer) => Offer = offer;
+    }
+
+    internal sealed class FakeEventsView : IEventsView
+    {
+        public readonly Subject<int> Play = new();
+        public readonly Dictionary<int, (GameObject Picture, string Title, string Hint, long Prize)> Events = new();
+        public readonly Dictionary<int, PlayOffer> Offers = new();
+        public readonly Dictionary<int, string> TimesLeft = new();
+
+        public int EventCount = -1;
+        public int LabelChanges;
+        public string Message;
+
+        public Observable<int> PlayClicked => Play;
+
+        public void SetEventCount(int count)
         {
-            Available = true;
-            Entry = entry;
+            EventCount = count;
+            Message = null;
         }
 
-        public void ShowUnavailable(string reason, string detail)
+        public void ShowEvent(int index, GameObject picture, string title, string hint, long prize) =>
+            Events[index] = (picture, title, hint, prize);
+
+        public void ShowOffer(int index, PlayOffer offer) => Offers[index] = offer;
+
+        public void ShowTimeLeft(int index, string timeLeft)
         {
-            Available = false;
-            Reason = reason;
-            Detail = detail;
+            LabelChanges++;
+            TimesLeft[index] = timeLeft;
+        }
+
+        public void ShowMessage(string message)
+        {
+            EventCount = 0;
+            Message = message;
         }
     }
 

@@ -1,8 +1,10 @@
 using Durak.Client.Infrastructure.Mvp;
 using Durak.Client.MainMenu.Content;
+using Durak.Client.MainMenu.Events;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
@@ -26,10 +28,14 @@ namespace Durak.Client.MainMenu
             TabBar tabBar,
             ContentView content,
             HomeView home,
+            EventsView events,
+            EventLooks eventLooks,
             SearchView search,
             RectTransform windows)
         {
             builder.Register<MainMenuNavigation>(Lifetime.Singleton);
+            builder.Register<TableAccess>(Lifetime.Singleton);
+            builder.RegisterInstance(eventLooks);
             builder.RegisterEntryPoint<OpponentSearch>().AsSelf();
             builder.RegisterWindowService(windows);
             builder.RegisterSettingsWindow();
@@ -42,6 +48,7 @@ namespace Durak.Client.MainMenu
             builder.RegisterViewPresenter<ITabBarView, TabBar, TabBarPresenter>(tabBar);
             builder.RegisterViewPresenter<IContentView, ContentView, ContentPresenter>(content);
             builder.RegisterViewPresenter<IHomeView, HomeView, HomePresenter>(home);
+            builder.RegisterViewPresenter<IEventsView, EventsView, EventsPresenter>(events);
             builder.RegisterViewPresenter<ISearchView, SearchView, SearchPresenter>(search);
         }
     }

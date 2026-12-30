@@ -112,6 +112,16 @@ MonoBehaviour:
   - rid: 2655961172587577496
   - rid: 2655961172587577497
   - rid: 2655961172587577498
+  - rid: 2655961172587577509
+  - rid: 2655961172587577510
+  - rid: 2655961172587577511
+  - rid: 2655961172587577512
+  - rid: 2655961172587577513
+  - rid: 2655961172587577514
+  - rid: 2655961172587577515
+  - rid: 2655961172587577516
+  - rid: 2655961172587577517
+  - rid: 2655961172587577518
   references:
     version: 2
     RefIds:
@@ -786,3 +796,73 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Save
+    - rid: 2655961172587577509
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192768
+        m_Metadata:
+          m_Items: []
+        m_Value: Special event
+    - rid: 2655961172587577510
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192769
+        m_Metadata:
+          m_Items: []
+        m_Value: Weekend table
+    - rid: 2655961172587577511
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192770
+        m_Metadata:
+          m_Items: []
+        m_Value: Blitz table
+    - rid: 2655961172587577512
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192771
+        m_Metadata:
+          m_Items: []
+        m_Value: Happy hour
+    - rid: 2655961172587577513
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192772
+        m_Metadata:
+          m_Items: []
+        m_Value: Usually {0}
+    - rid: 2655961172587577514
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192773
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} seconds a turn'
+    - rid: 2655961172587577515
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192774
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0}d {1}h left'
+    - rid: 2655961172587577516
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192775
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0}h {1}m left'
+    - rid: 2655961172587577517
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192776
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} left'
+    - rid: 2655961172587577518
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 293701724192777
+        m_Metadata:
+          m_Items: []
+        m_Value: No events right now

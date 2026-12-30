@@ -4,6 +4,7 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
@@ -121,8 +122,8 @@ namespace Durak.Client.Tests.EditMode
             _view.Requests.OnNext(Rated);
 
             Assert.That(_view.Available, Is.False);
-            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1 200")));
-            Assert.That(_view.Detail, Is.EqualTo(Text(TextId.RatingToGo, "60", "1 500")));
+            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1\u00A0200")));
+            Assert.That(_view.Detail, Is.EqualTo(Text(TextId.RatingToGo, "60", "1\u00A0500")));
 
             _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1200);
 
@@ -173,7 +174,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Reason, Is.EqualTo(Text(TextId.NoConnectionRetrying)));
 
             _connection.Value.Value = ConnectionStatus.Connected;
-            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1 200")));
+            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1\u00A0200")));
 
             _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1200);
             Assert.That(_view.Reason, Is.EqualTo(Text(TextId.NotEnoughGold)));
@@ -235,7 +236,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Tables[1], Is.EqualTo((180L, false)));
             Assert.That(_view.Tables[3], Is.EqualTo((2800L, true)));
             Assert.That(_view.OpenedAt, Is.EqualTo(3));
-            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1 200")));
+            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1\u00A0200")));
         }
 
         [Test]
@@ -310,7 +311,10 @@ namespace Durak.Client.Tests.EditMode
             OpenTheMenu();
         }
 
-        private void OpenTheMenu() =>
-            new HomePresenter(_view, _catalog, _profile, _wallet, _connection, _search, _texts, _lifetime).Initialize();
+        private void OpenTheMenu()
+        {
+            var access = new TableAccess(_catalog, _profile, _wallet, _connection, _texts);
+            new HomePresenter(_view, _catalog, access, _search, _lifetime).Initialize();
+        }
     }
 }

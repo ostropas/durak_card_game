@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Root.Tables;
@@ -112,5 +113,87 @@ namespace Durak.Client.Tests.EditMode
             _api.Answer(Second);
             Assert.That(_published, Has.Count.EqualTo(2));
         }
+
+        [Test]
+        public void AnEvent_CountsDownFromTheAnswer()
+        {
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _time.Advance(TimeSpan.FromSeconds(10));
+            var running = Event(id: 12, remainingSeconds: 2520);
+
+            _api.Answer(Both, running);
+
+            var published = _catalog.EventsByEnd.CurrentValue.Single();
+            Assert.That(published.Details, Is.EqualTo(running));
+            Assert.That(published.TimeLeft(_time), Is.EqualTo(TimeSpan.FromSeconds(2520)));
+
+            _time.Advance(TimeSpan.FromSeconds(20.5));
+
+            Assert.That(published.TimeLeft(_time), Is.EqualTo(TimeSpan.FromSeconds(2499.5)));
+        }
+
+        [Test]
+        public void TheEndOfTheFirstEvent_LoadsTheTablesAgain()
+        {
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _api.Answer(Both, Event(id: 12, remainingSeconds: 90), Event(id: 9, remainingSeconds: 3600));
+
+            _time.Advance(TimeSpan.FromSeconds(90) - Moment);
+            Assert.That(_api.Requests, Is.EqualTo(1));
+            _time.Advance(Moment);
+
+            Assert.That(_api.Requests, Is.EqualTo(2));
+            Assert.That(Published(), Is.EqualTo(new[] { 12, 9 }), "The last events stay while the next ones load");
+            Assert.That(_catalog.EventsByEnd.CurrentValue[0].TimeLeft(_time), Is.EqualTo(TimeSpan.Zero));
+
+            _time.Advance(TimeSpan.FromSeconds(2));
+            _api.Answer(Both, Event(id: 9, remainingSeconds: 3508));
+
+            Assert.That(Published(), Is.EqualTo(new[] { 9 }));
+            _time.Advance(TimeSpan.FromSeconds(3508) - Moment);
+            Assert.That(_api.Requests, Is.EqualTo(2));
+            _time.Advance(Moment);
+            Assert.That(_api.Requests, Is.EqualTo(3));
+
+            _api.Answer(Both);
+
+            Assert.That(Published(), Is.Empty);
+            _time.Advance(TimeSpan.FromDays(1));
+            Assert.That(_api.Requests, Is.EqualTo(3), "No event is left to wait for");
+        }
+
+        [Test]
+        public void FailedLoadAtTheEndOfAnEvent_IsRepeated()
+        {
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _api.Answer(Both, Event(id: 12, remainingSeconds: 30));
+            _time.Advance(TimeSpan.FromSeconds(30));
+
+            _api.Fail();
+            _time.Advance(TableCatalog.RetryDelay);
+
+            Assert.That(_api.Requests, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void AnEventThatEndsWithoutAConnection_WaitsForTheNextOne()
+        {
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _api.Answer(Both, Event(id: 12, remainingSeconds: 30));
+
+            _connection.Value.Value = ConnectionStatus.Retrying;
+            _time.Advance(TimeSpan.FromSeconds(30));
+            Assert.That(_api.Requests, Is.EqualTo(1));
+
+            _connection.Value.Value = ConnectionStatus.Connected;
+            Assert.That(_api.Requests, Is.EqualTo(2));
+        }
+
+        private static CatalogTable[] Both => new[] { First, Second };
+
+        private int[] Published() => _catalog.EventsByEnd.CurrentValue.Select(running => running.Details.Id).ToArray();
+
+        private static CatalogEvent Event(int id, int remainingSeconds) =>
+            new(id, EventTheme.HappyHour, First, UsualPrize: 25, TurnSeconds: 30, remainingSeconds);
     }
 }
