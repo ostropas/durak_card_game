@@ -47,7 +47,7 @@ namespace Durak.Client.Root
 
             builder.RegisterComponentInNewPrefab(loadingScreen, Lifetime.Singleton)
                 .UnderTransform(root.transform)
-                .As<ILoadingScreen>();
+                .As<ILoadingScreen, ILoadingMessage>();
 
             builder.RegisterInstance(scenes);
             builder.Register<SceneFlow>(Lifetime.Singleton)
@@ -57,10 +57,12 @@ namespace Durak.Client.Root
             builder.RegisterEntryPoint<InterruptedMatch>().AsSelf();
 
             builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.RegisterServerClients();
             builder.Register<AddressablesInitializationStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<TextMeshProAssetsStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.Register<LocalizedTexts>(Lifetime.Singleton).As<IInitializationStep, ITexts, ILanguageService>();
             builder.Register<UiSoundsStep>(Lifetime.Singleton).As<IInitializationStep>();
+            builder.Register<FirstConnectionStep>(Lifetime.Singleton).As<IInitializationStep>();
 
             builder.Register<ProfileModel>(Lifetime.Singleton).AsSelf().As<IProfileModel>();
             builder.Register<WalletModel>(Lifetime.Singleton).AsSelf().As<IWalletModel>();
@@ -74,7 +76,6 @@ namespace Durak.Client.Root
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
             builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
             builder.Register<Retries>(Lifetime.Singleton);
-            builder.RegisterServerClients();
             builder.RegisterEntryPoint<TableCatalog>().AsSelf();
 
             builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();

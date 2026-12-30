@@ -2,14 +2,19 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Infrastructure.Settings;
 using LitMotion;
+using TMPro;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using VContainer;
 
 namespace Durak.Client.Infrastructure.Loading
 {
     [DisallowMultipleComponent]
-    public sealed class LoadingScreen : MonoBehaviour, ILoadingScreen
+    public sealed class LoadingScreen : MonoBehaviour, ILoadingScreen, ILoadingMessage
     {
+        public const string MessageAddress = "LoadingMessage";
+
         private const float FadeSeconds = 0.3f;
 
         private const float FullyDarkAtProgress = 0.4f;
@@ -26,6 +31,7 @@ namespace Durak.Client.Infrastructure.Loading
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
         private MotionHandle _fade;
+        private AsyncOperationHandle<GameObject> _message;
         private float _darkness;
         private int? _hiddenInFrame;
 
@@ -83,6 +89,22 @@ namespace Durak.Client.Infrastructure.Loading
             _progressFill.anchorMax = new Vector2(Mathf.Clamp01(value), 1f);
         }
 
+        // The text is a prefab of its own: this one ships with the first scene and is on screen before TextMeshPro has its assets.
+        public async UniTask ShowMessageAsync(string message, CancellationToken cancellation)
+        {
+            _message = Addressables.InstantiateAsync(MessageAddress, _content.transform);
+            var instance = await _message.ToUniTask(cancellationToken: cancellation);
+            instance.GetComponent<TMP_Text>().text = message;
+        }
+
+        public void HideMessage()
+        {
+            if (_message.IsValid())
+            {
+                Addressables.ReleaseInstance(_message);
+            }
+        }
+
         private void Fade(float progress)
         {
             var isDark = progress >= FullyDarkAtProgress;
@@ -124,6 +146,10 @@ namespace Durak.Client.Infrastructure.Loading
             _fade.TryCancel();
         }
 
-        private void OnDestroy() => _fade.TryCancel();
+        private void OnDestroy()
+        {
+            _fade.TryCancel();
+            HideMessage();
+        }
     }
 }

@@ -106,7 +106,11 @@ namespace Durak.Client.Infrastructure.Network
                 }
                 catch (Exception) when (untilPause.IsCancellationRequested && !cancellation.IsCancellationRequested)
                 {
-                    _status.Value = ConnectionStatus.Retrying;
+                    var interruptedTheFirstAttempt = _status.Value == ConnectionStatus.Connecting;
+                    if (!interruptedTheFirstAttempt)
+                    {
+                        _status.Value = ConnectionStatus.Retrying;
+                    }
                 }
             }
         }
