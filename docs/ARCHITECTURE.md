@@ -1085,7 +1085,7 @@ An event is a row of the schedule: a period in which a table is worth coming to.
 - **The database refuses a broken schedule:** a period that ends before it starts, two events of one table at the same time, and a `boost_prize` that is not above the table's prize or breaks the rule of its stake (§7.4). The prize is checked when the event is written, not when the table's own prize is edited later.
 - **Nothing runs when an event starts or ends.** The server sleeps while nobody is connected (§9.1), so nothing can depend on a job that fires then. The period is compared with the server's clock when it matters: when the client asks for the tables, at the join of an `event_only` table, and at the deal, which reads the prize.
 - **A search that outlasts an event** is still dealt, at the table's own prize and as a match of no event. A match runs to its end at the stake it was dealt with.
-- **An event does not open a table its own window has closed,** and when that window closes during an event, the time left is counted to that moment.
+- **An event does not open a table its own window has closed.**
 - **The client only displays.** It counts down the time the server sent; whether the table is open is the server's answer to the join. `theme` chooses a name and a picture that ship in the APK, so an event nobody planned for takes the theme `Special`.
 - Only running events are shown; one that has not started is not announced.
 

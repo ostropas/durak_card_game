@@ -74,6 +74,8 @@ public sealed class TableJoinTests
         using var server = new TestServer(("Matches:BotDelay", "00:00:00"));
         var starts = server.Time.GetUtcNow().AddSeconds(5);
         var table = await server.AddTableAsync(Entry, Prize, eventOnly: true);
+        var otherTable = await server.AddTableAsync(Entry, Prize, eventOnly: true);
+        await server.AddEventAsync(otherTable, server.Time.GetUtcNow(), starts.AddSeconds(10));
         await server.AddEventAsync(table, starts, starts.AddSeconds(5));
         var (alice, _) = await server.SignInAsync("alice");
         using var _1 = alice;
@@ -117,6 +119,8 @@ public sealed class TableJoinTests
         using var server = new TestServer();
         var ends = server.Time.GetUtcNow().AddSeconds(5);
         var table = await server.AddTableAsync(Entry, Prize);
+        var otherTable = await server.AddTableAsync(Entry, Prize);
+        await server.AddEventAsync(otherTable, server.Time.GetUtcNow(), ends, boostPrize: Prize + 80);
         var happyHour = await server.AddEventAsync(table, server.Time.GetUtcNow(), ends, boostPrize: Prize + 60);
         var (alice, bob, match) = await DealAsync(server, table);
         using var _1 = alice;

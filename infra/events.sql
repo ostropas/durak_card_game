@@ -32,7 +32,7 @@ INSERT INTO events (theme, table_id, starts_at, ends_at, boost_prize) VALUES
 
 -- Move an event that has not started. Name it by its id, or by its table and its start as here.
 UPDATE events SET starts_at = '2027-02-18 17:00+00', ends_at = '2027-02-18 19:00+00'
-WHERE table_id = 1 AND starts_at = '2027-02-17 17:00+00';
+WHERE table_id = 1 AND starts_at = '2027-02-17 17:00+00' AND starts_at > now();
 
 -- End the running event of a table now. Players who are still looking for a match there are dealt in at the table's
 -- own prize, and running matches are played to the end at the prize they were dealt with.
