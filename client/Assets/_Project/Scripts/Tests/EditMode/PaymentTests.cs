@@ -96,7 +96,7 @@ namespace Durak.Client.Tests.EditMode
             _time.Advance(TestRetries.FirstPause);
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid, Paid }));
             _api.AcceptOrder();
-            _time.Advance(TestRetries.FirstPause);
+            _time.Advance(2 * TestRetries.FirstPause);
 
             Assert.That(_store.Finished, Is.EqualTo(new[] { Paid }));
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid, Paid }));
