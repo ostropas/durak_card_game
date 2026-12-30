@@ -8,8 +8,8 @@
 
 - **Client, built:** the Bootstrap scene with the Root and MainMenu scopes, scene flow, initialization steps, the loading screen, `IScopeLifetime`, Addressables with Content Directory groups, the uGUI layer of §4.9 (widgets, windows, settings, audio, theme), the main menu shell with the server's profile, its copy on the device and the window that changes the name and avatar, Firebase Auth and Crashlytics started at launch with an anonymous sign-in (checked on a device), the realtime connection with its state in the menu, the server's tables in the main menu with the opponent search at the chosen one and the reason when the server refuses it, the Events tab with the running events and the time they have left, the Gameplay scope with a playable match against a player or a bot (table, hand, turn timer, result, match menu, reconnect and return at launch, card flights, sounds), and EditMode tests for all of it, run by `.github/workflows/client.yml`.
 - **Server, built:** the solution skeleton and its CI (`.github/workflows/server.yml`: build, test, a coverage summary and the deploy to Cloud Run from `main`). `Durak.Server` answers `/health`; on `/ws` it verifies the Firebase ID token in `Hello`, creates the player at their first sign-in, sends them their profile, keeps one connection per player, answers `Ping`, checks that the table a `QueueJoin` names is open and within the player's rating and coins, seats two players who chose the same table, or one player against `EasyBot` when nobody else comes, and deals once they are at the table. `GET /v1/tables` returns the open tables and the running events, and `PUT /v1/profile` changes the player's name and avatar. `Durak.Domain` holds the rules engine (throw-in with the transfer) and the seeded random source, `Durak.Bots` holds `EasyBot`, both with tests. `tools/Durak.BotRunner` plays two bots against each other in the console. `Durak.Matches` holds the match host with bot seats, turn timers and a bot for an absent player, the registry of running matches and a matchmaker with a queue per table. `Durak.Persistence` holds the table catalog (§7.4), the schedule of events (§8.2) and the players with their wallet and rating in PostgreSQL. It charges the entry at the deal, records the result of a match once with the Elo rating and the prize, returns the entry after a draw or a void match, and charges for a card taken back (§7.3). It also holds the command log: the header of every dealt match and each accepted command, written before it is applied. A player who signs in returns to their unfinished match, rebuilt from the log (ADR 0005).
-- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin`, `QueueLeave`, `QueueRefused`, `Concede`, `MatchFound` without `Rules`, `TableReady`, the match commands (`Transfer` and `TakeBack` included) with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, `SeatStatusChanged`, and `TablesResponse` and `PublicProfile` of the REST API.
-- **Not started:** `HardBot`, the other protocol messages, the other REST endpoints (§6.4), the daily reward (§7.5).
+- **Contracts, built:** `ProtocolVersion`, the realtime `Envelope`, `ProtocolSerializer`, `Hello`, `Welcome`, `ProfileChanged`, `MatchEnded`, `UpdateRequired` without `DownloadUrl`, `SessionReplaced`, `Ping` / `Pong`, `QueueJoin`, `QueueLeave`, `QueueRefused`, `Concede`, `MatchFound` without `Rules`, `TableReady`, the match commands (`Transfer` and `TakeBack` included) with `CommandReply`, `MatchSnapshot` / `MatchUpdate`, `SeatStatusChanged`, and of the REST API `TablesResponse`, `PublicProfile` and the types of the shop (§7.6).
+- **Not started:** `HardBot`, the other protocol messages, the other REST endpoints (§6.4), the daily reward (§7.5), the shop and its payments (§7.6, §7.7).
 - **ADRs, written:** 0001, 0002 (superseded by 0006), 0003, 0005 and 0006 in `docs/adr/`.
 
 The §3 tree marks paths that don't exist yet as *(planned)*, the scope table in §4.2 lists planned registrations separately, and the roadmap in §14 says what comes in which order.
@@ -32,7 +32,7 @@ Key principles:
 1. **The server is authoritative.** The client sends only *intents* ("beat 7♥ with Q♥"); the server validates them, changes the state and broadcasts events.
 2. **Thin client.** The client has no game rules. Along with the state, the server sends the list of available actions; the client only displays and animates.
 3. **Hidden information stays on the server.** Each player receives only their own cards; opponents appear as card counts. There is nothing to cheat with.
-4. **One realtime channel.** One WebSocket connection per client carries matchmaking, gameplay, presence and `ProfileChanged`. The player's profile comes over it too, because it changes when a match ends. REST covers everything that isn't realtime (the table catalog, the daily reward, match history).
+4. **One realtime channel.** One WebSocket connection per client carries matchmaking, gameplay, presence and `ProfileChanged`. The player's profile comes over it too, because it changes when a match ends. REST covers everything that isn't realtime (the table catalog, the shop, the daily reward, match history).
 5. **Firebase and GCP are one project.** Authentication, crash reports, analytics and server infrastructure live in a single Google Cloud project with shared IAM and no service-account keys in code.
 
 Principles 1–3 are recorded in [ADR 0001](adr/0001-server-authoritative.md). The server's runtime is [ADR 0006](adr/0006-single-process-match-host.md), its hosting [ADR 0003](adr/0003-cloud-run.md), and how a running match survives a restart [ADR 0005](adr/0005-match-command-log.md).
@@ -52,7 +52,7 @@ Durak is a skill game: the outcome depends on decisions, which makes it a good f
 | **Server-side game logic** | The whole rules engine runs on the server; a match is one in-memory object whose commands run one at a time, and it survives a restart through its command log |
 | **GCP** | Cloud Run, Cloud SQL, Artifact Registry, Secret Manager, Workload Identity Federation for CI; a cluster on GKE is the later scale-out step (§14) |
 | **Firebase** | Auth (the server verifies ID tokens), Crashlytics, Analytics, Remote Config |
-| Live ops, release management | A table catalog on the server, so stakes change without a client release; events scheduled ahead: timed tables and raised prizes; a daily reward; Remote Config, feature flags, protocol-version force update, semantic versions and a changelog |
+| Live ops, release management | A table catalog on the server, so stakes change without a client release; events scheduled ahead: timed tables and raised prizes; a shop whose offers are rows of the database; a daily reward; Remote Config, feature flags, protocol-version force update, semantic versions and a changelog |
 | Game AI | Server-side Durak bots (lobby fill, replacing a player who left): heuristic → Monte Carlo over sampled deals |
 | UI/UX, animation, audio, tools | Card animations, haptics, sound; an Editor tool that plays a recorded match, a debug console |
 | AI-assisted development | A README section on how AI tools were used, how their output was reviewed, and which tests guard it (see `AGENTS.md` and the code-review agent) |
@@ -161,7 +161,7 @@ durak/
 │     └─ Runtime/                   # Envelope, ProtocolSerializer, ProtocolVersion, IsExternalInit polyfill
 │        ├─ Messages/               # C2S / S2C messages
 │        ├─ Match/                  # What match messages are made of: cards, the view, events, actions
-│        ├─ Profile/                # What players see of each other: AvatarId, PublicProfile; the rules for a name
+│        ├─ Profile/                # What players see of each other: AvatarId, PublicProfile; the rules for a name; the looks of the shop
 │        └─ Dto/                    # REST DTOs
 ├─ server/
 │  ├─ Durak.slnx
@@ -188,7 +188,8 @@ durak/
 ├─ infra/
 │  ├─ setup-gcp.sh                  # gcloud setup script for the cloud resources; Terraform later (§9.2)
 │  ├─ tables.sql                    # Edits the table catalog by hand (§7.4)
-│  └─ events.sql                    # Edits the schedule of events by hand (§8.2)
+│  ├─ events.sql                    # Edits the schedule of events by hand (§8.2)
+│  └─ offers.sql                    # (planned) Edits the offers of the shop by hand (§7.6)
 ├─ docs/
 │  ├─ ARCHITECTURE.md
 │  ├─ PROTOCOL.md                   # (planned)
@@ -246,7 +247,7 @@ Exactly one child scope is loaded at a time: MainMenu or Gameplay. A child scope
 | Scope | Lifetime | Registers |
 |---|---|---|
 | **Root** | Whole app | Infrastructure: `ILogger` (Unity's `Debug.unityLogger`), `FrameProvider`, `TimeProvider`, `IMotionScheduler`, `IAppLifecycle`, `ISceneFlow` and `ISceneNavigation`, `InterruptedMatch`, `IAudioService` and `ISoundBank` (one `AudioService`, with the `SoundCatalog` and `IRandom`), `IMusicPlayer`, and the `IAudioClipLoader` and `IAudioClock` both use, `IHapticsService`, `ILoadingScreen`, `IBackButton`, `FrameRatePolicy`. Network: `RealtimeClient` as `IConnectionStatusModel` and `IRealtimeClient`, with its `IRealtimeTransport` and `IIdTokenSource`; `ApiClient` as `IApiClient`; in the Editor a `RecordedMatchClient` can stand in for both clients (§4.6). Player data: `IProfileModel`, `IWalletModel`, `ProfileSync`, which fills both, with its `IProfileStore`, `TableCatalog`, `ISettingsModel` and `ISettingsService` (one `SettingsService`), `ITexts` and `ILanguageService` (one `LocalizedTexts`). Planned: `IAppRestarter`, `IToastService`; Firebase: `IAuthService`, `IRemoteConfig`, `IAnalytics`, `ICrashReporter`, and `IPushService` if FCM is added (§4.8) |
-| **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings, profile and return-to-match windows, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`, `EventsPresenter`, `TableAccess`, which tells both whether a table can be played, `OpponentSearch` with its `SearchPresenter`; planned: `RewardsPopupPresenter`, the daily reward window (§7.5) |
+| **MainMenu** | While the menu is open | `IAssetProvider` (every scene scope has its own), `IWindowService` with the settings, profile and return-to-match windows, `MainMenuNavigation`, `HeaderPresenter`, `WalletPresenter`, `TabBarPresenter`, `ContentPresenter`, `HomePresenter`, `EventsPresenter`, `TableAccess`, which tells both whether a table can be played, `OpponentSearch` with its `SearchPresenter`; planned: `RewardsPopupPresenter`, the daily reward window (§7.5); `ShopPresenter` and the payment store (§7.6, §7.7) |
 | **Gameplay** | While the table is open, for one match or several in a row | `IAssetProvider`, `IWindowService` with the match menu and leave-match windows, `TableExit`, `MatchService` as `IMatchModel` and `IMatchService`, `MatchPlayback`, `CardPlay`, `MatchSounds`, `MatchText`, `OpponentPresenter`, `DeckPresenter`, `TablePresenter`, `HandPresenter`, `ActionBarPresenter`, `TurnTimerPresenter`, `ResultPresenter`, `NextMatchSearchPresenter`, `ConnectionOverlayPresenter` |
 
 Rule: **register in the narrowest scope a service can live in.** Root gets only what both children need or what must survive a scene switch. Example: the WebSocket connection must not drop when moving from the lobby into a match, so `IRealtimeClient` lives in Root.
@@ -640,7 +641,7 @@ Content directories don't support remote loading or a CDN, so **all content ship
 | `Boot` | `TMP Settings` (address `TMP Settings`) and every game font asset under `_Project` (address = asset name, label `tmp_font`), loaded before the menu. The loading screen is referenced directly by the Bootstrap scene, not loaded through Addressables |
 | `Core` | The sprite atlases `UI_Common` and `Cards` (address = atlas name), window prefabs (address = prefab name: `Window_Settings`, `Window_MatchMenu`, `Window_LeaveMatch`, `Window_ReturnToMatch`, `Window_Profile`) and the sound effects of the UI and the match (address = clip name, `Sfx_Click`), loaded by GUID through the `SoundCatalog`; later the table |
 | `Music` | Background music tracks (address = clip name, `Music_MainMenu`), loaded by `MusicPlayer` one track at a time and released when the track stops |
-| `Cosmetics` *(planned)* | Card backs, tables |
+| `Cosmetics` *(planned)* | The felts of the shop (§7.6), loaded one at a time. Its card backs go into the `Cards` atlas, because a back is always drawn next to the cards |
 | `Events` *(planned)* | Themed live-ops event content (label `event_<id>`) |
 
 - The sound effects are explicit entries of `Core` because the `SoundCatalog` loads them by GUID through `AssetReference`s, and an `AssetReference` resolves only to an Addressable entry.
@@ -707,11 +708,12 @@ The UI is standard uGUI with TextMeshPro, in portrait only. Screens and windows 
 **Main menu.**
 - The MainMenu scene has one root canvas: the felt, its cloth and the wood frame run under the notch, the frame over the `TabBar`'s edges; inside `SafeAreaFitter` sit the header (`HeaderView`: the `PlayerHeader` widget with the player's avatar, name and rating, and the settings button), the wallet (`WalletView`: two `CurrencyPill`s), the content area (`ContentView`) and the `TabBar`. `MainMenuLifetimeScope` holds the views and calls `InstallMainMenu`.
 - `MainMenuNavigation` owns the current tab (`MainMenuTab`, whose order is the tab bar's, left to right; an EditMode test taps each tab of the `TabBar` prefab and fails if it reports another index). `TabBarPresenter` turns a tap into `Open`, and the selection follows the model. `ContentPresenter` shows `EventsView` on the Events tab, `HomeView` on the Home tab and a "Coming soon" placeholder on Shop until its screen exists.
-- The header and the wallet read Root's `IProfileModel` and `IWalletModel`. The rating stands under the player's name, gold is the coin balance, and the "+" of either pill opens the Shop tab. Crystals have no owner on the server yet, so their pill shows a fixed 0 set in the scene. `ProfileSync` (Root) fills both models from the copy on the device at launch, or with the starting values of a new player when there is none, and then from the server (§4.6).
+- The header and the wallet read Root's `IProfileModel` and `IWalletModel`. The rating stands under the player's name, gold is the coin balance, and the "+" of either pill opens the Shop tab. Crystals have no owner on the server yet, so their pill shows a fixed 0 set in the scene. The shop (§7.6) gives them one and takes the "+" from the gold pill, because gold is not sold; the "+" of the crystals then opens their shelf. `ProfileSync` (Root) fills both models from the copy on the device at launch, or with the starting values of a new player when there is none, and then from the server (§4.6).
 - Home shows one table at a time. `TableCarousel` (`Prefabs/UI/MainMenu`) builds a `TablePage` and a dot for each table of `TableCatalog`, however many the server sends, and turns by a swipe or an arrow, both of which only ask for a table: `HomePresenter` keeps the index and answers with `TurnTo`. The pages slide on a nested canvas of their own; the arrows and the dots, which change only with the table, stay in the menu's. The menu opens at the dearest table the player's rating and coins allow. A table the rating has not opened lies face down under a lock.
 - A reload keeps the table the player is looking at, by its id, and goes to the dearest within reach when that table is gone. The menu asks for the tables when it opens, when the player opens the Events tab, and after a refusal that says they have changed: the table is closed, or its rating threshold is higher than the menu showed. The cards of a page are decoration: the prefab holds a few hands, dealt by the place of the table, and later tables repeat the last one.
 - Until the first answer of the server there are no tables: the felt stays empty, and the panel in the place of the Play button says that they are loading or that the load is being repeated. The same menu stands in the Editor while a recorded match is played.
 - Events is a vertical scroll with a block for each running event of `TableCatalog`, the one that ends first on top: its picture with the time it has left, its name, the prize and a Play button of its own, which starts the same `OpponentSearch` as Home. The time left counts down from the duration the server sent, not from the clock of the device, and the end of an event only makes `TableCatalog` ask the server again. The client owns the name and the picture of each `EventTheme`; one it does not know looks like `Special`.
+- Shop *(planned)* is a vertical scroll of three shelves: crystals, card backs and felts (§7.6). A tap on a look opens a window that shows it on the table with one button: buy, use, or what is missing for it. A tap on a pack of crystals opens the store's payment window (§7.7), which the game does not draw, except for the test store's.
 - Where a table cannot be played, on Home or in an event, a dark panel takes the place of the Play button and names the reason: the connection first, then on Home the missing tables, then the missing rating, then the missing gold. The last two only choose what the menu offers: the server checks both again at the join and can refuse it (§4.2).
 - A tap on the player in the header opens the profile window, the settings button the settings window; a failed open is logged through `ILogger`. `ProfilePresenter` offers a name that keeps to `NicknameRules` for saving, and only while connected, because the saved profile comes back over the realtime connection. Play starts `OpponentSearch`, and `SearchView` (the prefab `SearchPanel`, also on the table's canvas for "Play again"), a panel of the scene canvas under the windows, covers the menu until the table opens, the player cancels or closes a refusal.
 
@@ -772,7 +774,7 @@ The app icon (`Art/AppIcon`) is an adaptive icon with three layers: background, 
 
 | Channel | Transport | Used for |
 |---|---|---|
-| REST `https://<service>.run.app/v1/*` | HTTPS + JSON | The table catalog, the daily reward, match history |
+| REST `https://<service>.run.app/v1/*` | HTTPS + JSON | The table catalog, the shop, the daily reward, match history |
 | Realtime `wss://<service>.run.app/ws` | WebSocket + MessagePack | The profile, matchmaking, gameplay, presence |
 
 Both are served by the same process at the Cloud Run service's own address (§9).
@@ -825,7 +827,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
 | `SeatStatusChanged` | `Seat`, `Status`: connected, disconnected, played by a bot. Sent to the other players; the state and its version stay the same |
 | `MatchEnded` | `MatchId`, `RatingDelta`, `Prize` of the player who receives it. Follows the last `MatchUpdate`, which already names the durak, once the result is stored. It never comes if the result could not be stored |
-| `ProfileChanged` | `Nickname`, `Avatar`, `Coins`, `Rating`, `Version`: the whole profile as it stands now. Sent after every `Welcome` and after every change. `Version` grows with every change: the profile of a sign-in and that of a match result can overtake each other, so the client drops one with a lower version than it has |
+| `ProfileChanged` | `Nickname`, `Avatar`, `Coins`, `Rating`, `Version`, with the shop (§7.6) also `Crystals`, `CardBack` and `Felt`: the whole profile as it stands now. Sent after every `Welcome` and after every change. `Version` grows with every change: the profile of a sign-in and that of a match result can overtake each other, so the client drops one with a lower version than it has |
 | `Error` | `Code`, `Message` |
 | `Pong` | — |
 
@@ -978,11 +980,17 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 GET  /v1/tables                # the tables open now: stakes and thresholds (§7.4); the events running now (§8.2)
 PUT  /v1/profile               # the player's name and avatar (§7.1)
 POST /v1/rewards/daily/claim   # once per server day; a repeat changes nothing (§7.5)
+GET  /v1/shop                  # the offers open now and the looks the player owns (§7.6)
+POST /v1/shop/purchases        # an offer paid for with coins or crystals; a repeat changes nothing (§7.6)
+POST /v1/shop/payments         # a store's proof that crystals were paid for; a repeat changes nothing (§7.7)
+PUT  /v1/looks                 # the owned card back or felt to use from now on (§7.6)
 GET  /v1/matches/history
 GET  /v1/matches/{id}/replay   # event log for the replay viewer
 ```
 
 Response bodies are records of `Durak.Contracts` (`Dto/`), written as JSON with camelCase names. A body is always an object, never a bare array, so a field can be added next to a list. `GET /v1/tables` returns `TablesResponse`: every table that is open now, by entry, lowest first, and every event that is running, the one that ends first on top. Both lists are the same for every player, and a table above their rating or coins is in them too, because the menu shows every open table. A closed table is in neither, so the client needs no clock to hide one. An event carries its table and the time it has left as a duration. A table that is open only for its events is in the list of events alone; any other table with an event is in both, with the prize the event pays. `PUT /v1/profile` takes a `PublicProfile` and answers without a body: the new profile reaches the client as `ProfileChanged`, like every other change of it, so the header has one source.
+
+The shop works the same way. `GET /v1/shop` returns `ShopResponse`, the open offers and the looks this player may use. The other three requests answer without a body, and the new balance and the looks in use come as `ProfileChanged`: `ShopPurchase` names an offer, `ChosenLook` a look the player owns, and `StorePayment` a store with its proof, which is a text only that store's verifier reads.
 
 Authentication is the standard `JwtBearer` with the issuer `https://securetoken.google.com/<project-id>` and the audience `<project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys: both take them from one place, so the keys are downloaded once. While the keys cannot be loaded, a request is answered with 503 and not with 401: the token is not to blame, and the client tries again later. `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a verified token names the player without a query. The uid is stored next to it, because it cannot be computed back. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
 
@@ -994,7 +1002,9 @@ Authentication is the standard `JwtBearer` with the issuer `https://securetoken.
 
 | Data | Owner | How it changes |
 |---|---|---|
-| Coins, rating, stats | **Server** | Only as a result of server events: a match dealt (the entry), a card taken back (its price), a match ended (the prize and the rating), a daily reward claimed. The client can't write them |
+| Coins, rating, stats | **Server** | Only as a result of server events: a match dealt (the entry), a card taken back (its price), a match ended (the prize and the rating), a daily reward claimed, a look bought (its price). The client can't write them |
+| Crystals, owned looks | **Server** | A payment the server has checked (§7.7), a look bought (§7.6) |
+| The card back and the felt in use | Server (only an owned look) | A purchase puts the new look to use; `PUT /v1/looks` |
 | Nickname, avatar | Server (validated) | `PUT /v1/profile` with both. `NicknameRules` in `Durak.Contracts` limits a name to what the game fonts can draw, so Cyrillic is out. Names are neither unique nor moderated |
 | Settings (music and effects volume, vibration, performance mode) | **Client** | Kept on the device only (`PlayerPrefs`, §4.9) and never sent to the server: they describe the device, not the player |
 | Profile cache on the device | Client | Cache only: shown at start, then replaced by the server's answer |
@@ -1002,20 +1012,23 @@ Authentication is the standard `JwtBearer` with the issuer `https://securetoken.
 ### 7.2 Data Model (Cloud SQL for PostgreSQL)
 
 ```
-players(id, firebase_uid, nickname, avatar, created_at, version)  -- version: of the whole profile
-wallets(player_id, coins)
+players(id, firebase_uid, nickname, avatar, card_back, felt, created_at, version)  -- version: of the whole profile
+wallets(player_id, coins, crystals)
 player_stats(player_id, games, wins, durak_count, rating)
 tables(id, entry, prize, min_rating, turn_seconds, opens_at, closes_at, event_only)  -- the catalog, §7.4
 events(id, theme, table_id, starts_at, ends_at, boost_prize)  -- the schedule, §8.2
 matches(id, table_id, event_id, entry, prize, rules_version, seed, started_at, ended_at, result_json)
 match_commands(match_id, seq, seat, command)  -- PRIMARY KEY(match_id, seq); a seat, because a bot has no player id; ADR 0005
 match_participants(match_id, seat, player_id, outcome, rating_delta)  -- player_id is null for a bot
-reward_grants(source_type, source_id, player_id, coins, granted_at)  -- PRIMARY KEY(source_type, source_id, player_id)
+reward_grants(source_type, source_id, player_id, coins, crystals, granted_at)  -- PRIMARY KEY(source_type, source_id, player_id)
+offers(id, currency, price, crystals, look, position, opens_at, closes_at)  -- what the shop sells; the reward is crystals or a look, §7.6
+owned_looks(player_id, look, acquired_at)  -- PRIMARY KEY(player_id, look)
+payments(store, transaction_id, player_id, offer_id, paid_at)  -- PRIMARY KEY(store, transaction_id); §7.7
 ```
 
 A player's rows are created at their first sign-in, with a guest name, 1,000 coins and a rating of 1,000.
 
-A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match and the price of a take-back are grants with a negative amount. The primary key guarantees that an entry or a take-back is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
+A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match, the price of a take-back and the price of a look are grants with a negative amount. The primary key guarantees that an entry or a take-back is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
 
 A match keeps the entry, the prize and the event it was dealt with, so a later change of its table's row or of the schedule does not reach them. `event_id` is null when no event was running at the table; through it the matches of one run of an event can be counted. The rating of its bot is not kept: it is the table's `min_rating` at the moment the result is stored. A table or an event that matches were played at cannot be deleted. The matches from before the tables belong to the free table, with its stake of that time.
 
@@ -1035,7 +1048,7 @@ The ids of `tables` are chosen by hand, and the database refuses a row that brea
 
 A win pays the prize the match was dealt with, against a bot as well; a loss pays nothing, and a draw returns the entry. A refund is a grant of its own kind and not a prize, so `MatchEnded` names a prize of 0 after a draw and `ProfileChanged` brings the coins. Giving a match up is an ordinary loss, and so is losing one that a bot finished for an absent player: otherwise closing the game in front of an opponent would save the rating.
 
-The grant path is the only code that changes coins or rating. It locks the rows in `players` of everyone it changes, in the order of their ids, before it reads their balances, so two changes of one player never work from the same old values. The entry at the deal, the price of a take-back, the prize, the refund of a drawn or voided match and the daily reward all go through it, each with its own unique key.
+The grant path is the only code that changes coins, crystals or rating. It locks the rows in `players` of everyone it changes, in the order of their ids, before it reads their balances, so two changes of one player never work from the same old values. The entry at the deal, the price of a take-back, the prize, the refund of a drawn or voided match, the daily reward, the price of a look and the crystals of a payment all go through it, each with its own unique key.
 
 **A take-back** costs 25 coins. Its charge and its row in the command log are one transaction, so a player never pays for a card that stays on the table and never gets one back for free, whatever stops halfway. The player then gets `ProfileChanged`. A player without the coins gets the command rejected and is told so, and nothing is logged; the offer is made all the same, because a match does not know the wallets of its players. A void match does not return the price: the card was taken back and played on with.
 
@@ -1043,20 +1056,55 @@ Rating is Elo with K = 32 for two-player matches, updated after every game; a dr
 
 ### 7.4 Tables and Stakes
 
-A table is a row of the catalog: the entry, the prize, the rating it opens at, the turn time and, if it has one, the window it is open in. A table marked `event_only` is open only while one of its events runs (§8.2). Coins and rating are the whole of a player's progress; rating opens tables, and coins pay for a seat at them.
+A table is a row of the catalog: the entry, the prize, the rating it opens at, the turn time and, if it has one, the window it is open in. A table marked `event_only` is open only while one of its events runs (§8.2). Coins and rating are the whole of a player's progress; rating opens tables, and coins pay for a seat at them. What the shop sells (§7.6) is for show and gives nothing at a table.
 
 - **The server owns the catalog.** The client shows what `GET /v1/tables` returns and decides nothing: when a player joins a table's queue, the server checks by its own clock that the table is open, the player's rating against the threshold and the wallet against the entry, and refuses the join otherwise.
 - **The catalog is rows in the database,** so the tables on offer change without a client release and without a deploy. A row's entry is never edited: a table with another entry is a new row, and the old one is closed by its window. The entry a wallet was checked against at the join is therefore the entry the deal charges. The prize may change, by an edit of the row or by an event (§8.2); the deal reads it, not the join.
 - **The entry is charged when the match is dealt,** in the transaction that writes the match with its stake, to every seat a player took at `MatchFound`. A player who leaves between `MatchFound` and the deal pays too: a bot holds the seat and the player may return to it (§5.3), so the seat is still theirs. Before `MatchFound` nothing is charged, so a search cancelled before a match is found is free. A cancel that crosses `MatchFound` on the wire is a leave like any other: the match is dealt, the entry is charged, and the player may return to the seat. That is accepted.
 - **Coins that no longer cover the entry at the deal.** A player has one search or one match at a time and the join checked the wallet, so this takes two processes at once, for example during a deploy. The deal then fails as a whole: no match is stored, nobody is charged, and the players' connections are closed as after any failed write (ADR 0005), so they look for a new match. A wallet never goes below zero.
-- **At a table with an entry, the prize is smaller than the entries together,** also while an event raises it. The difference leaves the economy: it is the sink that balances the free table and the daily reward. A drawn match refunds each entry, and so does a match that is voided (ADR 0005).
+- **At a table with an entry, the prize is smaller than the entries together,** also while an event raises it. The difference leaves the economy: it is the sink that balances the free table and the daily reward, together with the looks sold for coins (§7.6). A drawn match refunds each entry, and so does a match that is voided (ADR 0005).
 - **One table is free:** no entry, a small prize, no threshold, no window. A player without coins always has a game, and with the daily reward (§7.5) it is where coins come from.
 - **A bot's seat pays nothing and wins nothing.** The player against it pays the entry and plays for the same prize. The bot plays at the rating its table opens at, and at the starting rating, 1,000, at a table without a threshold. The player's rating changes as against a player of that rating, so Elo itself bounds the rating that can be won from a bot: the further a rating is above the table's, the less a win adds. Coins are not bounded that way: the bot's seat pays no entry, so a player who beats `EasyBot` often enough gains coins at every table their rating opens. This is a known limit of a demo in which most seats are bots.
 - **Each table has its own queue,** and the players in it are dealt in even if the table closes while they wait (§8.2). The turn time is the one the table had at the join; a match rebuilt after a restart takes the current one.
 
 ### 7.5 Daily Reward
 
-One claim per server day (UTC). The amount is a setting of the server (§8.3), and the grant's unique key is the day, so a repeated claim changes nothing. The client shows whether the server says a claim is open; the device's clock decides nothing. There is no streak.
+One claim per server day (UTC). The amount is a setting of the server (§8.3), and the grant's unique key is the day, so a repeated claim changes nothing. The device's clock decides nothing. There is no streak.
+
+To the player it is an event of every day, but it is neither a row of the schedule (§8.2) nor a block in the Events tab. It has a window of its own, which opens by itself when the player enters the game and the server says that a claim is open.
+
+### 7.6 Shop
+
+The shop sells looks, which are card backs and table felts, and crystals. Coins and crystals buy looks, and money buys crystals. Nothing sells coins: they are stakes (§7.4), and a stake must not be for sale. A look changes nothing in a match, and only the player who uses it sees it.
+
+Everything on sale is a row of `offers`, whatever it costs, so one catalog answers what can be bought. An offer has two halves:
+
+| Half | Owner | What it holds |
+|---|---|---|
+| **The deal** | Server, a row of `offers` | The id, the price and its currency, the reward, the place on the shelf, the window it is open in |
+| **The picture** | Client, an asset of `Configs/UI` | The picture and the name of every look, and the pile shown for an amount of crystals |
+
+- **A picture belongs to the reward, not to the offer.** A card back is drawn in the shop and on the table, so it is set up once, and the same look in a sale is a new row and no client change. A pack of crystals gets its pile by the amount, so a new pack needs no client change either.
+- **`LookId` is an enum of `Durak.Contracts`,** like `AvatarId`, so the server cannot sell a look nobody has drawn. An offer of a look the client does not know, added in a newer version, is not shown.
+- **The price and the reward of an offer are never edited.** Another price is a new offer and the old one is closed by its window, as with the entry of a table (§7.4), so what the player saw is what they pay. The database refuses two offers of one look at the same time.
+- **A purchase is one transaction:** the price goes through the grant path, the look becomes the player's, and it is put to use. A look the player owns is not sold again, so a repeated request changes nothing. A wallet never goes below zero.
+- **A shelf shows the looks the player owns and the ones on sale.** The first look of each kind belongs to everyone, and a look that was bought stays when its offer closes. The server keeps which ones are in use, so they follow the player to another device.
+- **One offer gives one reward.** Bundles, a limit per player and a bonus for the first purchase are tables to add when an offer needs them. Subscriptions are not planned.
+
+### 7.7 Payments
+
+Crystals are paid for in a store: Google Play and later perhaps the App Store. The store takes the money and gives the game a proof, and the server decides what the proof is worth. The first store is a **test store**: its window says that no money is taken, and the server accepts its proof without asking anyone. With it the whole path works in an APK from GitHub, where [Google Play does not accept payments](https://developer.android.com/google/play/billing/test).
+
+1. The client asks the store to pay for an offer. The store shows its own window and returns a proof.
+2. The client sends the proof to `POST /v1/shop/payments` with the name of the store. The verifier of that store says which transaction it proves, for which offer and for which player: the client gave the store the player's id.
+3. In one transaction the server writes the payment and grants the crystals. The payment's key is the store and its transaction, so a proof pays once, however often and by whomever it is sent.
+4. Only after the server says that the crystals are in the wallet does the client tell the store that the payment is finished. A store returns an unfinished payment again, so one cut off by a lost connection is sent the next time the menu opens. The test store does the same.
+
+- **A store is a pair:** its adapter in the client and its verifier on the server. Google Play is another pair; the offers, the grant and the shop stay as they are. The id of an offer paid for with money is also its product id in every store. It keeps to [Google's rules](https://support.google.com/googleplay/android-developer/answer/1153481) (lowercase letters, digits, `_` and `.`), because an id cannot be changed there later.
+- **The price on the button is the store's,** in the player's currency. `offers.price` of such an offer is in euro cents, and only the test store shows it.
+- **A payment is honoured** even if its offer closed while the player was paying.
+- **The server's settings list the stores it accepts,** and a payment keeps its store, so test payments can be told from real ones. The test store leaves the list before the first real sale. Until then anyone can have crystals for nothing, which is harmless: they buy only looks.
+- **What real money needs first** (§14): a linked Google account, because an anonymous player who reinstalls the game is a new player and loses what they paid for; refunds, which the store reports to the server; and an answer in time, because Google [returns the money](https://developer.android.com/google/play/billing/lifecycle/one-time) for a purchase that is not confirmed within three days.
 
 ---
 
@@ -1069,6 +1117,7 @@ One claim per server day (UTC). The amount is a setting of the server (§8.3), a
 | The minimum client version | Server configuration (`MinProtocolVersion`); an older client gets `UpdateRequired` (§5.6) | Built |
 | The tables on offer: stakes, rating thresholds, turn times, opening and closing | The table catalog (§7.4), edited with `infra/tables.sql` | Built |
 | Events: their dates, their tables, a raised prize | The schedule of events (§8.2), edited with `infra/events.sql` | Built |
+| The offers of the shop: prices, rewards, order, opening and closing | The catalog of offers (§7.6), edited with `infra/offers.sql` | Planned |
 | The daily reward's amount | Server configuration (§8.3) | Later |
 | Client flags, the active theme | Firebase Remote Config (§8.3) | Later |
 
@@ -1090,12 +1139,12 @@ An event is a row of the schedule: a period in which a table is worth coming to.
 - **The client only displays.** It counts down the time the server sent; whether the table is open is the server's answer to the join. `theme` chooses a name and a picture that ship in the APK, so an event nobody planned for takes the theme `Special`.
 - Only running events are shown; one that has not started is not announced.
 
-A mission with a player's own progress in it ("win five games this weekend") needs counters and rewards of its own, and a themed event (§8.3) changes the look of the game. Neither is a row of the schedule; both come later, if at all (§14).
+A mission with a player's own progress in it ("win five games this weekend") needs counters and rewards of its own, and a themed event (§8.3) changes the look of the game. Neither is a row of the schedule; both come later, if at all (§14). The daily reward is not a row either: it is open to each player once a day and belongs to no table (§7.5).
 
 ### 8.3 Config and Content
 
 - **Remote Config (Firebase):** client flags, `min_client_version`, texts, the active theme id. A/B tests through Firebase A/B Testing on top of Remote Config.
-- **Server configuration:** the table catalog and the schedule of events, the daily reward's amount, the minimum protocol version. The catalog and the schedule are stored in the database and read when asked for, so a change applies without a restart; they are edited with SQL until the LiveOps console exists (§8.5). The amount and the minimum version are settings of the service, so changing one is a new revision of the server and still no client release.
+- **Server configuration:** the table catalog, the schedule of events and the offers of the shop, the stores whose payments count (§7.7), the daily reward's amount, the minimum protocol version. The catalog, the schedule and the offers are stored in the database and read when asked for, so a change applies without a restart; they are edited with SQL until the LiveOps console exists (§8.5). The rest are settings of the service, so changing one is a new revision of the server and still no client release.
 - **Content:** the event theme ships in the APK in the Addressables `Events` group and is switched on by a Remote Config flag.
 
 ### 8.4 Analytics
@@ -1114,7 +1163,7 @@ Durak.Server ──► structured log lines ──► Cloud Logging ──log si
 
 ### 8.5 LiveOps Console (stretch goal)
 
-A small Blazor app on **Cloud Run** behind **Identity-Aware Proxy**: edit the table catalog and the schedule of events, see who's online and which matches are running, open a match replay.
+A small Blazor app on **Cloud Run** behind **Identity-Aware Proxy**: edit the table catalog, the schedule of events and the offers of the shop, see who's online and which matches are running, open a match replay.
 
 ---
 
@@ -1203,6 +1252,7 @@ GameCI `unity-test-runner` (EditMode + PlayMode) → `unity-builder` (Android, I
 
 - `wss://` and `https://` only, on the service's `run.app` address with its Google-managed certificate.
 - The server validates every command: whose turn, card in hand, does it beat. A command also names the state it answers (§5.5).
+- A payment is worth what its store's verifier says, never what the client says (§7.7).
 - Hidden information never leaves the server. The seed and the command log reveal every card, so only the server reads those tables.
 - Cryptographic RNG for the shuffle, seed in the match log.
 - Rate limiting (`Microsoft.AspNetCore.RateLimiting`) on REST and per connection on WebSocket messages. A connection that has not said `Hello` gets one message and a deadline (§5.6).
@@ -1232,7 +1282,7 @@ The order is risk first. M2 proves the whole path from a commit to a device and 
 | **M4. Accounts & Progress** | Done | Profile, wallet and Elo rating through the idempotent grant path, PostgreSQL on Cloud SQL, the command log (ADR 0005) | Progress sync, **Firebase**, **GCP** |
 | **M5. Tables** | Done | 1v1 throw-in at tables with stakes (§7.4): the catalog in the database with a free table and tables that open and close by the server's clock, a queue per table, the entry charged at the deal and the prize at the end, the rating threshold checked by the server; the server's catalog in the menu, "Play again" at the same stake | Server-side economy, **live operations**, UI/UX |
 | **M6. Showcase** | Planned | The README of §15 with a 60–90 s video, the APK in GitHub Releases, the built / not built table, "How I used AI" | Presentation |
-| **M7. Events & daily reward** | In progress | Done: a schedule of events on the server with timed tables, blitz tables and happy hours, and the Events tab with a countdown (§8.2). Left: the daily reward (§7.5) | **Live operations** |
+| **M7. Events** | Done | A schedule of events on the server with timed tables, blitz tables and happy hours, and the Events tab with a countdown (§8.2) | **Live operations** |
 | **M8. Transfer** | Done | The transfer as part of the main mode, not a mode of its own: `Transfer` in the protocol, its gesture and the change of roles on the table, the rules engine with its tests and properties, and `EasyBot` | Rules depth, **server-side game logic** |
 | **M9. Stronger bot** | Later | `HardBot` on sampled deals, with its win rate against `EasyBot` measured and published | Game AI |
 | **M10. Localization** | In progress | Done: English and German on Unity's built-in localization, every player-facing text by key with plural forms, a language switch in the settings. Left: French, Spanish and Italian, the glyphs the font atlases lack (`œ`, `Œ`, `„`), layouts checked with the longest translations | Localization, UI/UX |
@@ -1240,10 +1290,12 @@ The order is risk first. M2 proves the whole path from a commit to a device and 
 | **M12. Full table** | Later | 2–6 players, finishing order, OpenSkill rating | Rules depth |
 | **M13. Scale-out** | Later | Several server processes: Orleans or routing by match id, GKE, Terraform, OpenTelemetry, a load test with a deploy under load. Each step with its own ADR | Distributed systems, DevOps |
 | **M14. Take back** | Done | A player takes their last card back for coins: `TakeBack` in the protocol, the button with the server's price and the card's way back on the client, the rule in the engine, the charge written together with the command log | Server-side economy, **server-side game logic** |
+| **M15. Shop** | Planned | Card backs and felts for coins and crystals, crystals through the test store: the offers in the database, purchases and payments through the grant path, the Shop tab with its shelves and preview, the chosen looks in the menu and at the table (§7.6, §7.7) | Server-side economy, **live operations**, UI/UX |
+| **M16. Google Play payments** | Later | Linking a Google account, the Google Play pair of adapter and verifier, refunds, the test store switched off. The App Store would be one more pair, but first an iOS build | Payments, **Firebase** |
 
-Without a milestone yet: a mission with a player's own progress, FCM push, the analytics pipeline to BigQuery, the LiveOps console, a replay viewer, linking a Google account.
+Without a milestone yet: the daily reward (§7.5), a mission with a player's own progress, FCM push, the analytics pipeline to BigQuery, the LiveOps console, a replay viewer.
 
-Dropped from the plan: tournaments, the leaderboard, chat and emotes, XP and levels, and the inventory. The Shop tab is in the menu and empty. Tables with stakes took the place of what was dropped as the reason to play (§7.4), and their catalog with its events as the lever of live operations (§8.1).
+Dropped from the plan: tournaments, the leaderboard, chat and emotes, XP and levels. The Shop tab is in the menu and empty until M15. Tables with stakes took the place of what was dropped as the reason to play (§7.4), and their catalog with its events as the lever of live operations (§8.1).
 
 ---
 

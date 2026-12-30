@@ -4,5 +4,11 @@
 		<type fullname="Durak.Contracts.CatalogTable" preserve="all"/>
 		<type fullname="Durak.Contracts.CatalogEvent" preserve="all"/>
 		<type fullname="Durak.Contracts.PublicProfile" preserve="all"/>
+		<type fullname="Durak.Contracts.ShopResponse" preserve="all"/>
+		<type fullname="Durak.Contracts.ShopOffer" preserve="all"/>
+		<type fullname="Durak.Contracts.ShopPurchase" preserve="all"/>
+		<type fullname="Durak.Contracts.StorePayment" preserve="all"/>
+		<type fullname="Durak.Contracts.TestPayment" preserve="all"/>
+		<type fullname="Durak.Contracts.ChosenLook" preserve="all"/>
 	</assembly>
 </linker>

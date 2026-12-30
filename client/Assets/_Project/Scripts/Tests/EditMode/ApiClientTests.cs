@@ -1,3 +1,4 @@
+using System;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using NUnit.Framework;
@@ -35,6 +36,32 @@ namespace Durak.Client.Tests.EditMode
         public void PublicProfile_WritesTheAgreedJson() =>
             Assert.That(ApiJson.Write(new PublicProfile("Alice", AvatarId.Dancer)), Is.EqualTo("{\"nickname\":\"Alice\",\"avatar\":3}"));
 
+        [Test]
+        public void ShopResponse_ReadsTheAgreedJson()
+        {
+            var response = ApiJson.Read<ShopResponse>(
+                "{\"offers\":[{\"id\":\"crystals_550\",\"currency\":2,\"price\":499,\"crystals\":550,\"look\":null},{\"id\":\"back_frost\",\"currency\":1,\"price\":100,\"crystals\":null,\"look\":4},{\"id\":\"felt_navy\",\"currency\":0,\"price\":5000000000,\"crystals\":null,\"look\":102}],\"ownedLooks\":[0,100,2]}");
+
+            Assert.That(response.Offers, Is.EqualTo(new[]
+            {
+                new ShopOffer("crystals_550", Currency.Money, Price: 499, Crystals: 550, Look: null),
+                new ShopOffer("back_frost", Currency.Crystals, Price: 100, Crystals: null, LookId.FrostBack),
+                new ShopOffer("felt_navy", Currency.Coins, Price: 5_000_000_000, Crystals: null, LookId.NavyFelt)
+            }));
+            Assert.That(response.OwnedLooks, Is.EqualTo(new[] { LookId.EmeraldBack, LookId.GreenFelt, LookId.MidnightBack }));
+        }
+
+        [Test]
+        public void ShopRequests_WriteTheAgreedJson()
+        {
+            var payment = new TestPayment(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), "crystals_550", Guid.Parse("ffeeddcc-bbaa-9988-7766-554433221100"));
+
+            Assert.That(ApiJson.Write(new ShopPurchase("back_frost")), Is.EqualTo("{\"offerId\":\"back_frost\"}"));
+            Assert.That(ApiJson.Write(new ChosenLook(LookId.NavyFelt)), Is.EqualTo("{\"look\":102}"));
+            Assert.That(ApiJson.Write(new StorePayment(PaymentStore.Test, "a proof")), Is.EqualTo("{\"store\":0,\"proof\":\"a proof\"}"));
+            Assert.That(ApiJson.Write(payment), Is.EqualTo("{\"transactionId\":\"00112233-4455-6677-8899-aabbccddeeff\",\"offerId\":\"crystals_550\",\"playerId\":\"ffeeddcc-bbaa-9988-7766-554433221100\"}"));
+        }
+
         [TestCase(false, "http://localhost:5211/v1/tables")]
         [TestCase(true, "https://cloud.example/v1/tables")]
         public void ApiUrl_LeadsToTheServerOfTheMatches(bool usesCloud, string expected)
@@ -54,7 +81,7 @@ namespace Durak.Client.Tests.EditMode
             finally
             {
                 EditorServerChoice.UsesCloud = usedCloudBefore;
-                Object.DestroyImmediate(config);
+                UnityEngine.Object.DestroyImmediate(config);
             }
         }
     }

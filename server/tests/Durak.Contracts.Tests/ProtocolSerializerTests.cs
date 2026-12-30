@@ -165,15 +165,16 @@ public sealed class ProtocolSerializerTests
     [Fact]
     public void ProfileChanged_MatchesTheAgreedBytes()
     {
-        AssertBytes("95" + "A5416C696365" + "CF000000012A05F200" + "CD04D2" + "07" + "03", new ProfileChanged("Alice", 5_000_000_000, 1234, 7, AvatarId.Dancer));
+        AssertBytes("98" + "A5416C696365" + "CF000000012A05F200" + "CD04D2" + "07" + "03" + "CD0226" + "04" + "66",
+            new ProfileChanged("Alice", 5_000_000_000, 1234, 7, AvatarId.Dancer, Crystals: 550, LookId.FrostBack, LookId.NavyFelt));
     }
 
     [Fact]
-    public void ProfileChanged_ReadsAnOlderServersMessageWithoutAVersionAndAnAvatar()
+    public void ProfileChanged_ReadsAnOlderServersMessage()
     {
         var profile = ProtocolSerializer.Deserialize<ProfileChanged>(Convert.FromHexString("93" + "A5416C696365" + "CD03E8" + "CD04D2"));
 
-        Assert.Equal(new ProfileChanged("Alice", 1000, 1234, 0, AvatarId.Gentleman), profile);
+        Assert.Equal(new ProfileChanged("Alice", 1000, 1234, 0, AvatarId.Gentleman, Crystals: 0, LookId.EmeraldBack, LookId.GreenFelt), profile);
     }
 
     [Fact]

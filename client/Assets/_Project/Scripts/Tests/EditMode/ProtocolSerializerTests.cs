@@ -54,9 +54,21 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void ProfileChanged_ReadsTheAgreedBytes()
         {
+            var bytes = new byte[] { 0x98, 0xA5, 0x41, 0x6C, 0x69, 0x63, 0x65, 0xCF, 0x00, 0x00, 0x00, 0x01, 0x2A, 0x05, 0xF2, 0x00, 0xCD, 0x04, 0xD2, 0x07, 0x03, 0xCD, 0x02, 0x26, 0x04, 0x66 };
+
+            Assert.That(
+                ProtocolSerializer.Deserialize<ProfileChanged>(bytes),
+                Is.EqualTo(new ProfileChanged("Alice", 5_000_000_000, 1234, 7, AvatarId.Dancer, Crystals: 550, LookId.FrostBack, LookId.NavyFelt)));
+        }
+
+        [Test]
+        public void ProfileChanged_ReadsAnOlderServersMessage()
+        {
             var bytes = new byte[] { 0x94, 0xA5, 0x41, 0x6C, 0x69, 0x63, 0x65, 0xCF, 0x00, 0x00, 0x00, 0x01, 0x2A, 0x05, 0xF2, 0x00, 0xCD, 0x04, 0xD2, 0x07 };
 
-            Assert.That(ProtocolSerializer.Deserialize<ProfileChanged>(bytes), Is.EqualTo(new ProfileChanged("Alice", 5_000_000_000, 1234, 7)));
+            Assert.That(
+                ProtocolSerializer.Deserialize<ProfileChanged>(bytes),
+                Is.EqualTo(new ProfileChanged("Alice", 5_000_000_000, 1234, 7, AvatarId.Gentleman, Crystals: 0, LookId.EmeraldBack, LookId.GreenFelt)));
         }
 
         [Test]
