@@ -33,7 +33,7 @@ public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, Tim
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
         return await database.Players
             .Where(row => row.Id == player.Value)
-            .Select(row => new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating, row.Version, row.Avatar))
+            .Select(row => new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating, row.Version, row.Avatar, row.Wallet.Crystals, row.CardBack, row.Felt))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

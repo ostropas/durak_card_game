@@ -49,11 +49,11 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
             player.Stats.Rating += change;
             if (outcome == SeatOutcome.Won)
             {
-                database.Grant(player, GrantSource.Match, source, match.Prize, result.EndedAt);
+                database.Grant(player, GrantSource.Match, source, result.EndedAt, match.Prize);
             }
             else if (outcome == SeatOutcome.Drawn)
             {
-                database.Grant(player, GrantSource.MatchRefund, source, match.Entry, result.EndedAt);
+                database.Grant(player, GrantSource.MatchRefund, source, result.EndedAt, match.Entry);
             }
         }
     }
@@ -80,7 +80,7 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
                 database.RewardGrants
                     .Where(grant => grant.SourceType == GrantSource.Match && grant.SourceId == source && grant.PlayerId == player.Id)
                     .Sum(grant => grant.Coins),
-                new PlayerProfile(player.Nickname, player.Wallet.Coins, player.Stats.Rating, player.Version, player.Avatar)))
+                new PlayerProfile(player.Nickname, player.Wallet.Coins, player.Stats.Rating, player.Version, player.Avatar, player.Wallet.Crystals, player.CardBack, player.Felt)))
             .ToListAsync();
     }
 }

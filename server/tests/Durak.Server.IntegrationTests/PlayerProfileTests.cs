@@ -19,7 +19,8 @@ public sealed class PlayerProfileTests
         using var _1 = client;
 
         Assert.Matches("^Guest [1-9][0-9]{3}$", profile.Nickname);
-        Assert.Equal((1000, 1000), (profile.Coins, profile.Rating));
+        Assert.Equal((1000, 0, 1000), (profile.Coins, profile.Crystals, profile.Rating));
+        Assert.Equal((LookId.EmeraldBack, LookId.GreenFelt), (profile.CardBack, profile.Felt));
     }
 
     [Fact]
@@ -33,8 +34,13 @@ public sealed class PlayerProfileTests
         await using (var database = server.OpenDatabase())
         {
             var row = database.Players.Where(player => player.Id == aliceId);
-            await row.ExecuteUpdateAsync(set => set.SetProperty(player => player.Nickname, "Alice"));
-            await row.Select(player => player.Wallet).ExecuteUpdateAsync(set => set.SetProperty(wallet => wallet.Coins, 5_000_000_000));
+            await row.ExecuteUpdateAsync(set => set
+                .SetProperty(player => player.Nickname, "Alice")
+                .SetProperty(player => player.CardBack, LookId.OnyxBack)
+                .SetProperty(player => player.Felt, LookId.MossFelt));
+            await row.Select(player => player.Wallet).ExecuteUpdateAsync(set => set
+                .SetProperty(wallet => wallet.Coins, 5_000_000_000)
+                .SetProperty(wallet => wallet.Crystals, 6_000_000_000));
             await row.Select(player => player.Stats).ExecuteUpdateAsync(set => set.SetProperty(stats => stats.Rating, 1234));
         }
 
@@ -43,7 +49,7 @@ public sealed class PlayerProfileTests
         using var _1 = aliceAgain;
         using var _2 = bobAgain;
 
-        Assert.Equal(new ProfileChanged("Alice", 5_000_000_000, 1234), alicesProfile);
+        Assert.Equal(new ProfileChanged("Alice", 5_000_000_000, 1234, 0, AvatarId.Gentleman, 6_000_000_000, LookId.OnyxBack, LookId.MossFelt), alicesProfile);
         Assert.Equal(bobsProfile, bobsProfileAgain);
     }
 

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.WebSockets;
 using Durak.Contracts;
 using Durak.Domain;
@@ -5,7 +6,6 @@ using Durak.Matches;
 using Durak.Server.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
 using static Durak.Server.IntegrationTests.Support.TestCatalog;
-using static Durak.Server.IntegrationTests.Support.TestPlayers;
 
 namespace Durak.Server.IntegrationTests;
 
@@ -238,21 +238,30 @@ public sealed class TableJoinTests
     {
         using var server = new TestServer();
         var table = await server.AddTableAsync(Entry, Prize);
+        await server.ClearOffersAsync();
+        await server.AddOfferAsync("felt_sale", Currency.Coins, 1000 - Entry + 1, look: LookId.NavyFelt);
         var (alice, _) = await server.SignInAsync("alice");
         using var _1 = alice;
-        var (bob, bobId) = await server.SignInAsync("bob");
+        var (bob, _) = await server.SignInAsync("bob");
         using var _2 = bob;
         var match = await MeetAsync(alice, bob, table);
-        await SetCoinsAsync(server, new PlayerId(bobId), Entry - 1);
+        Assert.Equal(HttpStatusCode.NoContent, await TestShop.BuyAsync(server, "bob", "felt_sale"));
+        await ProfileAsync(bob);
 
         await SitDownAsync(alice, bob, match);
 
         Assert.Equal(WebSocketCloseStatus.InternalServerError, await alice.ReceiveCloseAsync());
         Assert.Equal(WebSocketCloseStatus.InternalServerError, await bob.ReceiveCloseAsync());
-        var (aliceAgain, welcome, profile) = await server.ReceiveProfileAsync("alice");
+        var (aliceAgain, alicesWelcome, alicesProfile) = await server.ReceiveProfileAsync("alice");
         using var _3 = aliceAgain;
-        Assert.Null(welcome.ActiveMatchId);
-        Assert.Equal(1000, profile.Coins);
+        var (bobAgain, bobsWelcome, bobsProfile) = await server.ReceiveProfileAsync("bob");
+        using var _4 = bobAgain;
+        Assert.Null(alicesWelcome.ActiveMatchId);
+        Assert.Null(bobsWelcome.ActiveMatchId);
+        Assert.Equal((1000, Entry - 1), (alicesProfile.Coins, bobsProfile.Coins));
+        Assert.Equal(LookId.NavyFelt, bobsProfile.Felt);
+        await bobAgain.SendAsync(Join(table));
+        Assert.Equal(new QueueRefused(QueueRefusalReason.NotEnoughCoins), await bobAgain.ReceiveAsync<QueueRefused>(MessageType.QueueRefused));
     }
 
     [Fact]

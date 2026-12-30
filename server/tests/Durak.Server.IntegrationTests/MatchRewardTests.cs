@@ -38,6 +38,21 @@ public sealed class MatchRewardTests
     }
 
     [Fact]
+    public async Task Result_BringsTheWholeProfile()
+    {
+        using var server = new TestServer();
+        var alice = await SignUpAsync(server, "alice");
+        await SetCrystalsAsync(server, alice, 340);
+        await using var database = server.OpenDatabase();
+        await database.Players.ExecuteUpdateAsync(set => set.SetProperty(player => player.CardBack, LookId.OnyxBack).SetProperty(player => player.Felt, LookId.MossFelt));
+
+        var rewards = await server.Matches.RecordAsync(await DealAsync(server, alice, SeatOutcome.Won, null, SeatOutcome.Lost));
+
+        var profile = Assert.Single(rewards).Profile;
+        Assert.Equal((340, LookId.OnyxBack, LookId.MossFelt), (profile.Crystals, profile.CardBack, profile.Felt));
+    }
+
+    [Fact]
     public async Task ResultThatCannotBeStored_IsTriedAgain()
     {
         using var server = new TestServer(("Realtime:SilenceLimit", "01:00:00"));

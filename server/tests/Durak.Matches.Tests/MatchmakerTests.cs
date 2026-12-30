@@ -25,7 +25,7 @@ public sealed class MatchmakerTests : IDisposable
     private readonly StubTables _tables = new(
         new TableTerms(new MatchTable(FreeTable, TurnTime), Entry: 0, MinRating: null),
         new TableTerms(new MatchTable(DearTable, TurnTime), Entry: 500, MinRating: 1100));
-    private readonly StubProfiles _profiles = new() { Profile = new PlayerProfile("Player", Coins: 500, Rating: 1100, Version: 0, AvatarId.Gentleman) };
+    private readonly StubProfiles _profiles = new() { Profile = new PlayerProfile("Player", Coins: 500, Rating: 1100, Version: 0, AvatarId.Gentleman, Crystals: 0, LookId.EmeraldBack, LookId.GreenFelt) };
     private readonly MatchRegistry _matches;
     private readonly Matchmaker _matchmaker;
 

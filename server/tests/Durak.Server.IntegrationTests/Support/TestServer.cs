@@ -57,6 +57,8 @@ internal sealed class TestServer : IDisposable
 
     public PlayerStore Players => _factory.Services.GetRequiredService<PlayerStore>();
 
+    public ShopStore Shop => _factory.Services.GetRequiredService<ShopStore>();
+
     public MatchStore Matches => _factory.Services.GetRequiredService<MatchStore>();
 
     public IMatchLog Log => _factory.Services.GetRequiredService<IMatchLog>();
@@ -93,6 +95,27 @@ internal sealed class TestServer : IDisposable
         database.Events.Add(added);
         await database.SaveChangesAsync();
         return added.Id;
+    }
+
+    public async Task AddOfferAsync(
+        string id,
+        Currency currency,
+        long price,
+        int? crystals = null,
+        LookId? look = null,
+        int position = 1,
+        DateTimeOffset? opensAt = null,
+        DateTimeOffset? closesAt = null)
+    {
+        await using var database = OpenDatabase();
+        database.Offers.Add(new Offer { Id = id, Currency = currency, Price = price, Crystals = crystals, Look = look, Position = position, OpensAt = opensAt, ClosesAt = closesAt });
+        await database.SaveChangesAsync();
+    }
+
+    public async Task ClearOffersAsync()
+    {
+        await using var database = OpenDatabase();
+        await database.Offers.ExecuteDeleteAsync();
     }
 
     public void Stop()

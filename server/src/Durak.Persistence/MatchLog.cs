@@ -51,7 +51,7 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
         }
 
         player.Version++;
-        database.Grant(player, GrantSource.TakeBack, $"{matchId}/{sequence}", -price, time.GetUtcNow());
+        database.Grant(player, GrantSource.TakeBack, $"{matchId}/{sequence}", time.GetUtcNow(), -price);
         Append(database, matchId, sequence, seat, new GameCommand.TakeBack());
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -153,7 +153,7 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
         foreach (var player in players)
         {
             player.Version++;
-            database.Grant(player, source, matchId.ToString(), coins, at);
+            database.Grant(player, source, matchId.ToString(), at, coins);
             changed.Add(new ChangedProfile(new PlayerId(player.Id), player.ToProfile()));
         }
 

@@ -19,6 +19,12 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
 
     public DbSet<RewardGrant> RewardGrants => Set<RewardGrant>();
 
+    public DbSet<Offer> Offers => Set<Offer>();
+
+    public DbSet<OwnedLook> OwnedLooks => Set<OwnedLook>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
+
     internal IQueryable<ScheduledEvent> EventsRunningAt(DateTimeOffset moment)
     {
         return Events.Where(row => row.StartsAt <= moment && row.EndsAt > moment);
@@ -36,15 +42,16 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
             .ToDictionaryAsync(player => player.Id, cancellationToken);
     }
 
-    internal void Grant(Player player, GrantSource source, string sourceId, long coins, DateTimeOffset grantedAt)
+    internal void Grant(Player player, GrantSource source, string sourceId, DateTimeOffset grantedAt, long coins = 0, long crystals = 0)
     {
-        if (coins == 0)
+        if (coins == 0 && crystals == 0)
         {
             return;
         }
 
         player.Wallet.Coins += coins;
-        RewardGrants.Add(new RewardGrant { SourceType = source, SourceId = sourceId, PlayerId = player.Id, Coins = coins, GrantedAt = grantedAt });
+        player.Wallet.Crystals += crystals;
+        RewardGrants.Add(new RewardGrant { SourceType = source, SourceId = sourceId, PlayerId = player.Id, Coins = coins, Crystals = crystals, GrantedAt = grantedAt });
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -55,10 +62,16 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
         {
             player.HasIndex(row => row.FirebaseUid).IsUnique();
             player.Property(row => row.Avatar).HasConversion<string>().HasDefaultValue(AvatarId.Gentleman);
+            player.Property(row => row.CardBack).HasConversion<string>().HasDefaultValue(LookId.EmeraldBack);
+            player.Property(row => row.Felt).HasConversion<string>().HasDefaultValue(LookId.GreenFelt).HasSentinel(LookId.GreenFelt);
             player.HasOne(row => row.Wallet).WithOne().HasForeignKey<Wallet>(wallet => wallet.PlayerId);
             player.HasOne(row => row.Stats).WithOne().HasForeignKey<PlayerStats>(stats => stats.PlayerId);
         });
-        modelBuilder.Entity<Wallet>().ToTable("wallets").HasKey(wallet => wallet.PlayerId);
+        modelBuilder.Entity<Wallet>(wallet =>
+        {
+            wallet.ToTable("wallets").HasKey(row => row.PlayerId);
+            wallet.Property(row => row.Crystals).HasDefaultValue(0L);
+        });
         modelBuilder.Entity<PlayerStats>().ToTable("player_stats").HasKey(stats => stats.PlayerId);
         modelBuilder.Entity<Table>(table =>
         {
@@ -78,7 +91,7 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
             scheduled.ToTable(rows =>
             {
                 rows.HasCheckConstraint("ck_events_period", "starts_at < ends_at");
-                rows.HasCheckConstraint("ck_events_theme", $"theme IN ({string.Join(", ", Enum.GetNames<EventTheme>().Select(name => $"'{name}'"))})");
+                rows.HasCheckConstraint("ck_events_theme", $"theme IN ({NamesOf(Enum.GetValues<EventTheme>())})");
             });
         });
         modelBuilder.Entity<Match>(match =>
@@ -103,6 +116,40 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
             grant.HasKey(row => new { row.SourceType, row.SourceId, row.PlayerId });
             grant.HasOne<Player>().WithMany().HasForeignKey(row => row.PlayerId);
             grant.Property(row => row.SourceType).HasConversion<string>();
+            grant.Property(row => row.Crystals).HasDefaultValue(0L);
         });
+        modelBuilder.Entity<Offer>(offer =>
+        {
+            offer.Property(row => row.Currency).HasConversion<string>();
+            offer.Property(row => row.Look).HasConversion<string>();
+            offer.ToTable(rows =>
+            {
+                rows.HasCheckConstraint("ck_offers_id", "id ~ '^[a-z0-9][a-z0-9_.]*$'");
+                rows.HasCheckConstraint("ck_offers_currency", $"currency IN ({NamesOf(Enum.GetValues<Currency>())})");
+                rows.HasCheckConstraint("ck_offers_reward", "(crystals IS NULL) = (look IS NOT NULL) AND (crystals IS NOT NULL) = (currency = 'Money')");
+                rows.HasCheckConstraint("ck_offers_amounts", "price > 0 AND crystals > 0");
+                rows.HasCheckConstraint("ck_offers_look", $"look IN ({NamesOf(Enum.GetValues<LookId>().Except(OwnedLook.OwnedByEveryone))})");
+                rows.HasCheckConstraint("ck_offers_window", "opens_at < closes_at");
+            });
+        });
+        modelBuilder.Entity<OwnedLook>(owned =>
+        {
+            owned.HasKey(row => new { row.PlayerId, row.Look });
+            owned.HasOne<Player>().WithMany().HasForeignKey(row => row.PlayerId);
+            owned.Property(row => row.Look).HasConversion<string>();
+        });
+        modelBuilder.Entity<Payment>(payment =>
+        {
+            payment.HasKey(row => new { row.Store, row.TransactionId });
+            payment.HasOne<Player>().WithMany().HasForeignKey(row => row.PlayerId);
+            payment.HasOne<Offer>().WithMany().HasForeignKey(row => row.OfferId).OnDelete(DeleteBehavior.Restrict);
+            payment.Property(row => row.Store).HasConversion<string>();
+        });
+    }
+
+    private static string NamesOf<TEnum>(IEnumerable<TEnum> values)
+        where TEnum : struct, Enum
+    {
+        return string.Join(", ", values.Select(value => $"'{value}'"));
     }
 }
