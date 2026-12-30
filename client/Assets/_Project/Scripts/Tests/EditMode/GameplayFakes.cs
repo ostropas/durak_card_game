@@ -130,9 +130,11 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeTableView : ITableView
     {
         public IReadOnlyList<TableCard> Shown;
+        public TransferOffer? Transfer;
         public MatchMotion Motion;
 
-        public void Show(IReadOnlyList<TableCard> cards, MatchMotion motion) => (Shown, Motion) = (cards, motion);
+        public void Show(IReadOnlyList<TableCard> cards, TransferOffer? transfer, MatchMotion motion) =>
+            (Shown, Transfer, Motion) = (cards, transfer, motion);
     }
 
     internal sealed class FakeActionBarView : IActionBarView

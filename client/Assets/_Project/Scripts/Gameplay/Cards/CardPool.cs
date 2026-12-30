@@ -48,9 +48,9 @@ namespace Durak.Client.Gameplay.Cards
             _scheduler = scheduler;
         }
 
-        public void Lay(CardArea area, Transform space, IReadOnlyList<CardPlace> places, Transform from, Transform to)
+        public void Lay(CardArea area, Transform space, IReadOnlyList<CardPlace> places, Transform from, Transform to, Vector2? freePlace = null)
         {
-            _layouts[area] = new Layout(space, places, from, to);
+            _layouts[area] = new Layout(space, places, from, to, freePlace);
             _isChanged = true;
         }
 
@@ -105,9 +105,10 @@ namespace Durak.Client.Gameplay.Cards
         private Card TableCardUnder(CardView dropped)
         {
             CardView closest = null;
+            var freePlace = FreePlaceOnTable();
             foreach (var view in _inPlay.Values)
             {
-                if (view.Area == CardArea.Table && dropped.LiesOn(view) && (!closest || dropped.DistanceTo(view) < dropped.DistanceTo(closest)))
+                if (view.Area == CardArea.Table && dropped.LiesOn(view, freePlace) && (!closest || dropped.DistanceTo(view) < dropped.DistanceTo(closest)))
                 {
                     closest = view;
                 }
@@ -115,6 +116,9 @@ namespace Durak.Client.Gameplay.Cards
 
             return closest ? closest.Card : null;
         }
+
+        private Vector2? FreePlaceOnTable() =>
+            _layouts.TryGetValue(CardArea.Table, out var table) && table.FreePlace is { } place ? PointOf(table.Space, place) : null;
 
         private void LayCards()
         {
@@ -265,18 +269,20 @@ namespace Durak.Client.Gameplay.Cards
 
         private sealed class Layout
         {
-            public Layout(Transform space, IReadOnlyList<CardPlace> places, Transform from, Transform to)
+            public Layout(Transform space, IReadOnlyList<CardPlace> places, Transform from, Transform to, Vector2? freePlace)
             {
                 Space = space;
                 Places = places;
                 From = from;
                 To = to;
+                FreePlace = freePlace;
             }
 
             public Transform Space { get; }
             public IReadOnlyList<CardPlace> Places { get; }
             public Transform From { get; }
             public Transform To { get; }
+            public Vector2? FreePlace { get; }
         }
     }
 }

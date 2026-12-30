@@ -214,6 +214,15 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CardDroppedBetweenACardAndTheFreePlace_GoesToTheCloserOne([Values] bool closerToTheCard)
+        {
+            var neighbour = Spawn(EightOfHearts, new Vector2(-CardWidth * 0.7f, 0f));
+            var freePlace = new Vector2(CardWidth * (closerToTheCard ? 0.8f : 0.6f), 0f);
+
+            Assert.That(_six.LiesOn(neighbour, freePlace), Is.EqualTo(closerToTheCard));
+        }
+
+        [Test]
         public void DroppedCard_LiesOnTheNeighboursWhereTheyAreSeen()
         {
             const float seconds = 0.3f;

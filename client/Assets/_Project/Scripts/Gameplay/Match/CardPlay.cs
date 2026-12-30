@@ -43,7 +43,7 @@ namespace Durak.Client.Gameplay.Match
 
         public void Tap(Card card)
         {
-            if (PlaysOf(card).Length > 0)
+            if (_inFingers == null && PlaysOf(card).Length > 0)
             {
                 _selected.Value = _selected.Value == card ? null : card;
             }

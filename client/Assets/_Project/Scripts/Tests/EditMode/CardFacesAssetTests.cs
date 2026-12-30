@@ -16,5 +16,13 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(face.name, Is.EqualTo($"card_{suit}_{rank}".ToLowerInvariant()));
         }
+
+        [Test]
+        public void EveryRank_HasItsOwnPicture([Values] Rank rank)
+        {
+            var picture = AssetDatabase.LoadAssetAtPath<CardFaces>(FacesPath).GetRank(rank);
+
+            Assert.That(picture.name, Is.EqualTo($"rank_{rank}".ToLowerInvariant()));
+        }
     }
 }
