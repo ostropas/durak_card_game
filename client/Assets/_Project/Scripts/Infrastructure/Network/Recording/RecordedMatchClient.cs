@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Contracts;
 using R3;
@@ -17,27 +16,22 @@ namespace Durak.Client.Infrastructure.Network.Recording
         private readonly SerialDisposable _nextMessage = new();
         private readonly IReadOnlyList<RecordedMessage> _recording;
         private readonly TimeProvider _time;
-        private readonly IScopeLifetime _lifetime;
         private int _position;
         private uint _lastRequestId;
 
-        public RecordedMatchClient(IReadOnlyList<RecordedMessage> recording, TimeProvider time, IScopeLifetime lifetime)
+        public RecordedMatchClient(IReadOnlyList<RecordedMessage> recording, TimeProvider time)
         {
             _recording = recording;
             _time = time;
-            _lifetime = lifetime;
         }
 
         public ReadOnlyReactiveProperty<ConnectionStatus> Status => _status;
         public Observable<Envelope> Received => _received;
 
         // The Welcome names the recorded match as still running, so the main menu offers a return to it as it does for a real one.
-        // It waits for the timer, because the launch must have asked for its first scene by then, as a server's answer lets it.
         public UniTask Run(CancellationToken cancellation)
         {
-            Observable.Timer(TimeSpan.Zero, _time)
-                .Subscribe(this, static (_, client) => client._received.OnNext(client.WelcomeToTheMatch()))
-                .AddTo(_lifetime);
+            _received.OnNext(WelcomeToTheMatch());
             return UniTask.CompletedTask;
         }
 

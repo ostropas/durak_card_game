@@ -115,15 +115,11 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void Launch_WelcomesThePlayerBackToTheRecordedMatch_OnlyAfterTheLaunchHasGoneOn()
+        public void Launch_WelcomesThePlayerBackToTheRecordedMatch()
         {
             Play(Message(TimeSpan.Zero, MessageType.MatchFound, Found(Match)));
 
             _played.Run(default);
-
-            Assert.That(_received, Is.Empty);
-
-            _time.Advance(TimeSpan.Zero);
 
             Assert.That(_received.Select(envelope => envelope.Type), Is.EqualTo(new[] { MessageType.Welcome }));
             Assert.That(ProtocolSerializer.Deserialize<Welcome>(_received[0].Payload).ActiveMatchId, Is.EqualTo(Match));
@@ -240,7 +236,7 @@ namespace Durak.Client.Tests.EditMode
         private void Play(params RecordedMessage[] recording)
         {
             _received = new List<Envelope>();
-            _played = new RecordedMatchClient(recording, _time, _lifetime);
+            _played = new RecordedMatchClient(recording, _time);
             _played.Received.Subscribe(_received.Add).AddTo(_lifetime);
         }
     }

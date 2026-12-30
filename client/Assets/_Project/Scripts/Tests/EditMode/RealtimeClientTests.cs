@@ -418,6 +418,23 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void AppPausedDuringTheFirstAttempt_IsStillConnectingWhenResumed()
+        {
+            Start();
+
+            _lifecycle.Paused.Value = true;
+            Assert.That(Status, Is.EqualTo(ConnectionStatus.Connecting), "nothing has failed yet");
+            _lifecycle.Paused.Value = false;
+
+            Assert.That(_transport.Attempts, Is.EqualTo(2));
+            Assert.That(Status, Is.EqualTo(ConnectionStatus.Connecting));
+
+            _transport.Last.Close(WebSocketCloseStatus.EndpointUnavailable);
+
+            Assert.That(Status, Is.EqualTo(ConnectionStatus.Retrying));
+        }
+
+        [Test]
         public void ResumedApp_DoesNotWaitForTheRetryDelay()
         {
             _transport.Unreachable = true;

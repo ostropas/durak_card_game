@@ -54,7 +54,7 @@ Easier:
 
 Harder:
 
-- The first player after a quiet period waits for an instance to start. The wait is not measured yet.
+- The first player after a quiet period waits for an instance to start. In twelve such starts on 29 and 30 December 2026 the server listened after 3.3 to 5.2 seconds; signing in comes on top. The client waits for it on the loading screen (`docs/ARCHITECTURE.md` §4.2).
 - The platform interrupts the server as a matter of course: every connection ends within the hour, and an instance can be replaced at any time. Reconnect and recovery are on the main path and have to be tested like one.
 - After a deploy the previous revision keeps its open connections for up to an hour. Each process has its own matchmaker, so players still connected to the old one are matched only with each other until they reconnect.
 - One instance takes at most 1,000 concurrent requests, so 1,000 connected players is the ceiling.

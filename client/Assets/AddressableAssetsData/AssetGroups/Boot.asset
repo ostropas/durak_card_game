@@ -28,6 +28,12 @@ MonoBehaviour:
     - tmp_font
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 79af1f2bd633447399e597bf28c4a43a
+    m_Address: LoadingMessage
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c913f89f8cd0140baba330e0cd324151
     m_Address: Rubik-Medium SDF
     m_ReadOnly: 0

@@ -1,3 +1,5 @@
+using System.Linq;
+using Durak.Client.Infrastructure.Loading;
 using Durak.Client.Infrastructure.Text;
 using NUnit.Framework;
 using TMPro;
@@ -130,6 +132,16 @@ namespace Durak.Client.Tests.EditMode
                 Assert.That(entry.parentGroup, Is.SameAs(settingsEntry.parentGroup), path);
                 Assert.That(entry.labels, Does.Contain(TextMeshProAssetsStep.FontLabel), path);
             }
+        }
+
+        [Test]
+        public void MessageOfTheLoadingScreen_ShipsUnderItsAddressAsAText()
+        {
+            var entry = AddressableAssetSettingsDefaultObject.Settings.groups
+                .SelectMany(group => group.entries)
+                .Single(candidate => candidate.address == LoadingScreen.MessageAddress);
+
+            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(entry.AssetPath).GetComponent<TMP_Text>(), Is.Not.Null);
         }
 
         private static T CreateResource<T>(string name) where T : ScriptableObject

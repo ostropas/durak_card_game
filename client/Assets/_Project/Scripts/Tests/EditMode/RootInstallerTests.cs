@@ -84,13 +84,16 @@ namespace Durak.Client.Tests.EditMode
             using var container = builder.Build();
 
             Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<InitializationLogic>());
-            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>()[0], Is.InstanceOf<FirebaseStep>(), "crash reporting has to cover every later step");
+            var steps = container.Resolve<IReadOnlyList<IInitializationStep>>();
+            Assert.That(steps[0], Is.InstanceOf<FirebaseStep>(), "crash reporting has to cover every later step");
+            Assert.That(steps[1], Is.SameAs(container.Resolve<IConnectionStatusModel>()), "the server can wake up while the content loads");
+            Assert.That(steps.Last(), Is.InstanceOf<FirstConnectionStep>(), "its message needs the fonts and the texts");
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<AddressablesInitializationStep>());
             Assert.That(container.Resolve<ILoadingScreen>(), Is.InstanceOf<LoadingScreen>());
+            Assert.That(container.Resolve<ILoadingMessage>(), Is.SameAs(container.Resolve<ILoadingScreen>()));
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).InstanceOf<UiSoundsStep>());
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<ITexts>()));
             Assert.That(container.Resolve<ILanguageService>(), Is.SameAs(container.Resolve<ITexts>()));
-            Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.InstanceOf<RealtimeClient>());
             Assert.That(container.Resolve<IApiClient>(), Is.InstanceOf<ApiClient>());
