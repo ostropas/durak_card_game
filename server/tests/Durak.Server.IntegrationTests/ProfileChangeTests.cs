@@ -103,14 +103,21 @@ public sealed class ProfileChangeTests
     }
 
     [Fact]
-    public async Task PlayerCreatedByThePreviousRevision_HasTheFirstAvatar()
+    public async Task PlayerCreatedByThePreviousRevision_HasTheFirstAvatarAndTheLooksOfEveryone()
     {
         await using var database = new DurakDbContext(new DbContextOptionsBuilder<DurakDbContext>().UseNpgsql(TestDatabase.NewConnection()).UseSnakeCaseNamingConvention().Options);
         await database.Database.MigrateAsync();
 
-        await database.Database.ExecuteSqlAsync($"INSERT INTO players (id, firebase_uid, nickname, created_at) VALUES ({Guid.NewGuid()}, 'alice', 'Alice', now())");
+        var alice = Guid.NewGuid();
+        await database.Database.ExecuteSqlAsync($"""
+            INSERT INTO players (id, firebase_uid, nickname, created_at) VALUES ({alice}, 'alice', 'Alice', now());
+            INSERT INTO wallets (player_id, coins) VALUES ({alice}, 1000);
+            INSERT INTO reward_grants (source_type, source_id, player_id, coins, granted_at) VALUES ('Match', 'a match', {alice}, 50, now());
+            """);
 
-        Assert.Equal(AvatarId.Gentleman, await database.Players.Select(player => player.Avatar).SingleAsync());
+        var player = await database.Players.Include(row => row.Wallet).SingleAsync();
+        Assert.Equal((AvatarId.Gentleman, LookId.EmeraldBack, LookId.GreenFelt), (player.Avatar, player.CardBack, player.Felt));
+        Assert.Equal((0, 0), (player.Wallet.Crystals, (await database.RewardGrants.SingleAsync()).Crystals));
     }
 
     private static Envelope Join()

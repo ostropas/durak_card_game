@@ -8,7 +8,15 @@ public static class ProfileMessage
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        var changed = new ProfileChanged(profile.Nickname, profile.Coins, profile.Rating, profile.Version, profile.Avatar);
+        var changed = new ProfileChanged(
+            profile.Nickname,
+            profile.Coins,
+            profile.Rating,
+            profile.Version,
+            profile.Avatar,
+            profile.Crystals,
+            profile.CardBack,
+            profile.Felt);
         return new Envelope(MessageType.ProfileChanged, 0, ProtocolSerializer.Serialize(changed));
     }
 }

@@ -191,12 +191,16 @@ public sealed class MatchRecoveryTests : IDisposable
     {
         var (log, _) = await StoreAsync(moves: 3);
         log.RulesVersion = DurakGame.RulesVersion + 1;
-        log.Refunded = [new ChangedProfile(Alice, new PlayerProfile("Alice", 1100, 990, 4, AvatarId.Dancer)), new ChangedProfile(Bob, new PlayerProfile("Bob", 700, 1010, 9, AvatarId.Captain))];
+        log.Refunded =
+        [
+            new ChangedProfile(Alice, new PlayerProfile("Alice", 1100, 990, 4, AvatarId.Dancer, 340, LookId.FrostBack, LookId.NavyFelt)),
+            new ChangedProfile(Bob, new PlayerProfile("Bob", 700, 1010, 9, AvatarId.Captain, 20, LookId.OnyxBack, LookId.MossFelt)),
+        ];
 
         await _matches.RestoreAsync(Alice, CancellationToken.None);
 
-        Assert.Equal(new ProfileChanged("Alice", 1100, 990, 4, AvatarId.Dancer), await NextAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
-        Assert.Equal(new ProfileChanged("Bob", 700, 1010, 9, AvatarId.Captain), await NextAsync<ProfileChanged>(Bob, MessageType.ProfileChanged));
+        Assert.Equal(new ProfileChanged("Alice", 1100, 990, 4, AvatarId.Dancer, 340, LookId.FrostBack, LookId.NavyFelt), await NextAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
+        Assert.Equal(new ProfileChanged("Bob", 700, 1010, 9, AvatarId.Captain, 20, LookId.OnyxBack, LookId.MossFelt), await NextAsync<ProfileChanged>(Bob, MessageType.ProfileChanged));
     }
 
     [Fact]

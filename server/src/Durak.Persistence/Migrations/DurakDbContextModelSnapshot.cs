@@ -129,6 +129,115 @@ namespace Durak.Persistence.Migrations
                     b.ToTable("match_participants", (string)null);
                 });
 
+            modelBuilder.Entity("Durak.Persistence.Offer", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosesAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closes_at");
+
+                    b.Property<int?>("Crystals")
+                        .HasColumnType("integer")
+                        .HasColumnName("crystals");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Look")
+                        .HasColumnType("text")
+                        .HasColumnName("look");
+
+                    b.Property<DateTimeOffset?>("OpensAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opens_at");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<long>("Price")
+                        .HasColumnType("bigint")
+                        .HasColumnName("price");
+
+                    b.HasKey("Id")
+                        .HasName("pk_offers");
+
+                    b.ToTable("offers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_offers_amounts", "price > 0 AND crystals > 0");
+
+                            t.HasCheckConstraint("ck_offers_currency", "currency IN ('Coins', 'Crystals', 'Money')");
+
+                            t.HasCheckConstraint("ck_offers_id", "id ~ '^[a-z0-9][a-z0-9_.]*$'");
+
+                            t.HasCheckConstraint("ck_offers_look", "look IN ('BurgundyBack', 'MidnightBack', 'WalnutBack', 'FrostBack', 'OnyxBack', 'WineFelt', 'NavyFelt', 'MossFelt', 'TobaccoFelt', 'GraphiteFelt')");
+
+                            t.HasCheckConstraint("ck_offers_reward", "(crystals IS NULL) = (look IS NOT NULL) AND (crystals IS NOT NULL) = (currency = 'Money')");
+
+                            t.HasCheckConstraint("ck_offers_window", "opens_at < closes_at");
+                        });
+                });
+
+            modelBuilder.Entity("Durak.Persistence.OwnedLook", b =>
+                {
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("Look")
+                        .HasColumnType("text")
+                        .HasColumnName("look");
+
+                    b.Property<DateTimeOffset>("AcquiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("acquired_at");
+
+                    b.HasKey("PlayerId", "Look")
+                        .HasName("pk_owned_looks");
+
+                    b.ToTable("owned_looks", (string)null);
+                });
+
+            modelBuilder.Entity("Durak.Persistence.Payment", b =>
+                {
+                    b.Property<string>("Store")
+                        .HasColumnType("text")
+                        .HasColumnName("store");
+
+                    b.Property<string>("TransactionId")
+                        .HasColumnType("text")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<string>("OfferId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("offer_id");
+
+                    b.Property<DateTimeOffset>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.HasKey("Store", "TransactionId")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("OfferId")
+                        .HasDatabaseName("ix_payments_offer_id");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_payments_player_id");
+
+                    b.ToTable("payments", (string)null);
+                });
+
             modelBuilder.Entity("Durak.Persistence.Player", b =>
                 {
                     b.Property<Guid>("Id")
@@ -143,9 +252,23 @@ namespace Durak.Persistence.Migrations
                         .HasDefaultValue("Gentleman")
                         .HasColumnName("avatar");
 
+                    b.Property<string>("CardBack")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("EmeraldBack")
+                        .HasColumnName("card_back");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("Felt")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("GreenFelt")
+                        .HasColumnName("felt");
 
                     b.Property<string>("FirebaseUid")
                         .IsRequired()
@@ -204,6 +327,12 @@ namespace Durak.Persistence.Migrations
                     b.Property<long>("Coins")
                         .HasColumnType("bigint")
                         .HasColumnName("coins");
+
+                    b.Property<long>("Crystals")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("crystals");
 
                     b.Property<DateTimeOffset>("GrantedAt")
                         .HasColumnType("timestamp with time zone")
@@ -321,6 +450,12 @@ namespace Durak.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("coins");
 
+                    b.Property<long>("Crystals")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("crystals");
+
                     b.HasKey("PlayerId")
                         .HasName("pk_wallets");
 
@@ -368,6 +503,33 @@ namespace Durak.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("PlayerId")
                         .HasConstraintName("fk_match_participants_players_player_id");
+                });
+
+            modelBuilder.Entity("Durak.Persistence.OwnedLook", b =>
+                {
+                    b.HasOne("Durak.Persistence.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_owned_looks_players_player_id");
+                });
+
+            modelBuilder.Entity("Durak.Persistence.Payment", b =>
+                {
+                    b.HasOne("Durak.Persistence.Offer", null)
+                        .WithMany()
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_offers_offer_id");
+
+                    b.HasOne("Durak.Persistence.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_players_player_id");
                 });
 
             modelBuilder.Entity("Durak.Persistence.PlayerStats", b =>

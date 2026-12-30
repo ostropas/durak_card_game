@@ -30,7 +30,7 @@ internal sealed class MemoryMatchLog : IMatchLog
 
     public IReadOnlyList<ChangedProfile> Refunded { get; set; } = [];
 
-    public PlayerProfile Payer { get; set; } = new("Payer", long.MaxValue, 1000, 1, AvatarId.Gentleman);
+    public PlayerProfile Payer { get; set; } = new("Payer", long.MaxValue, 1000, 1, AvatarId.Gentleman, Crystals: 0, LookId.EmeraldBack, LookId.GreenFelt);
 
     public IReadOnlyList<(int Seq, PlayerId Player, long Price)> Charges => _charges;
 

@@ -10,5 +10,7 @@ public sealed class RewardGrant
 
     public required long Coins { get; init; }
 
+    public required long Crystals { get; init; }
+
     public required DateTimeOffset GrantedAt { get; init; }
 }

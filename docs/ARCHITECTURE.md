@@ -189,7 +189,7 @@ durak/
 │  ├─ setup-gcp.sh                  # gcloud setup script for the cloud resources; Terraform later (§9.2)
 │  ├─ tables.sql                    # Edits the table catalog by hand (§7.4)
 │  ├─ events.sql                    # Edits the schedule of events by hand (§8.2)
-│  └─ offers.sql                    # (planned) Edits the offers of the shop by hand (§7.6)
+│  └─ offers.sql                    # Edits the offers of the shop by hand (§7.6)
 ├─ docs/
 │  ├─ ARCHITECTURE.md
 │  ├─ PROTOCOL.md                   # (planned)
@@ -827,7 +827,7 @@ The envelope has no sequence numbers. TCP already orders what is sent on one con
 | `CommandReply` | `Outcome`: accepted, stale, or rejected with the reason |
 | `SeatStatusChanged` | `Seat`, `Status`: connected, disconnected, played by a bot. Sent to the other players; the state and its version stay the same |
 | `MatchEnded` | `MatchId`, `RatingDelta`, `Prize` of the player who receives it. Follows the last `MatchUpdate`, which already names the durak, once the result is stored. It never comes if the result could not be stored |
-| `ProfileChanged` | `Nickname`, `Avatar`, `Coins`, `Rating`, `Version`, with the shop (§7.6) also `Crystals`, `CardBack` and `Felt`: the whole profile as it stands now. Sent after every `Welcome` and after every change. `Version` grows with every change: the profile of a sign-in and that of a match result can overtake each other, so the client drops one with a lower version than it has |
+| `ProfileChanged` | `Nickname`, `Avatar`, `Coins`, `Rating`, `Version`, `Crystals`, `CardBack`, `Felt`: the whole profile as it stands now. Sent after every `Welcome` and after every change. `Version` grows with every change: the profile of a sign-in and that of a match result can overtake each other, so the client drops one with a lower version than it has |
 | `Error` | `Code`, `Message` |
 | `Pong` | — |
 
@@ -1061,7 +1061,7 @@ A table is a row of the catalog: the entry, the prize, the rating it opens at, t
 - **The server owns the catalog.** The client shows what `GET /v1/tables` returns and decides nothing: when a player joins a table's queue, the server checks by its own clock that the table is open, the player's rating against the threshold and the wallet against the entry, and refuses the join otherwise.
 - **The catalog is rows in the database,** so the tables on offer change without a client release and without a deploy. A row's entry is never edited: a table with another entry is a new row, and the old one is closed by its window. The entry a wallet was checked against at the join is therefore the entry the deal charges. The prize may change, by an edit of the row or by an event (§8.2); the deal reads it, not the join.
 - **The entry is charged when the match is dealt,** in the transaction that writes the match with its stake, to every seat a player took at `MatchFound`. A player who leaves between `MatchFound` and the deal pays too: a bot holds the seat and the player may return to it (§5.3), so the seat is still theirs. Before `MatchFound` nothing is charged, so a search cancelled before a match is found is free. A cancel that crosses `MatchFound` on the wire is a leave like any other: the match is dealt, the entry is charged, and the player may return to the seat. That is accepted.
-- **Coins that no longer cover the entry at the deal.** A player has one search or one match at a time and the join checked the wallet, so this takes two processes at once, for example during a deploy. The deal then fails as a whole: no match is stored, nobody is charged, and the players' connections are closed as after any failed write (ADR 0005), so they look for a new match. A wallet never goes below zero.
+- **Coins that no longer cover the entry at the deal.** The join checked the wallet, but the shop can spend the coins before the deal: the game covers the shop during a search, yet a purchase sent just before it may still be on its way. The deal then fails as a whole: no match is stored, nobody is charged, and the players' connections are closed as after any failed write (ADR 0005), so they look for a new match. A wallet never goes below zero.
 - **At a table with an entry, the prize is smaller than the entries together,** also while an event raises it. The difference leaves the economy: it is the sink that balances the free table and the daily reward, together with the looks sold for coins (§7.6). A drawn match refunds each entry, and so does a match that is voided (ADR 0005).
 - **One table is free:** no entry, a small prize, no threshold, no window. A player without coins always has a game, and with the daily reward (§7.5) it is where coins come from.
 - **A bot's seat pays nothing and wins nothing.** The player against it pays the entry and plays for the same prize. The bot plays at the rating its table opens at, and at the starting rating, 1,000, at a table without a threshold. The player's rating changes as against a player of that rating, so Elo itself bounds the rating that can be won from a bot: the further a rating is above the table's, the less a win adds. Coins are not bounded that way: the bot's seat pays no entry, so a player who beats `EasyBot` often enough gains coins at every table their rating opens. This is a known limit of a demo in which most seats are bots.
@@ -1086,7 +1086,7 @@ Everything on sale is a row of `offers`, whatever it costs, so one catalog answe
 
 - **A picture belongs to the reward, not to the offer.** A card back is drawn in the shop and on the table, so it is set up once, and the same look in a sale is a new row and no client change. A pack of crystals gets its pile by the amount, so a new pack needs no client change either.
 - **`LookId` is an enum of `Durak.Contracts`,** like `AvatarId`, so the server cannot sell a look nobody has drawn. An offer of a look the client does not know, added in a newer version, is not shown.
-- **The price and the reward of an offer are never edited.** Another price is a new offer and the old one is closed by its window, as with the entry of a table (§7.4), so what the player saw is what they pay. The database refuses two offers of one look at the same time.
+- **The price and the reward of an offer are never edited.** Another price is a new offer and the old one is closed by its window, as with the entry of a table (§7.4), so what the player saw is what they pay. The database refuses two offers of one look at the same time. The first offers came with the migration; from then on no deploy changes the rows.
 - **A purchase is one transaction:** the price goes through the grant path, the look becomes the player's, and it is put to use. A look the player owns is not sold again, so a repeated request changes nothing. A wallet never goes below zero.
 - **A shelf shows the looks the player owns and the ones on sale.** The first look of each kind belongs to everyone, and a look that was bought stays when its offer closes. The server keeps which ones are in use, so they follow the player to another device.
 - **One offer gives one reward.** Bundles, a limit per player and a bonus for the first purchase are tables to add when an offer needs them. Subscriptions are not planned.
@@ -1103,8 +1103,8 @@ Crystals are paid for in a store: Google Play and later perhaps the App Store. T
 - **A store is a pair:** its adapter in the client and its verifier on the server. Google Play is another pair; the offers, the grant and the shop stay as they are. The id of an offer paid for with money is also its product id in every store. It keeps to [Google's rules](https://support.google.com/googleplay/android-developer/answer/1153481) (lowercase letters, digits, `_` and `.`), because an id cannot be changed there later.
 - **The price on the button is the store's,** in the player's currency. `offers.price` of such an offer is in euro cents, and only the test store shows it.
 - **A payment is honoured** even if its offer closed while the player was paying.
-- **The server's settings list the stores it accepts,** and a payment keeps its store, so test payments can be told from real ones. The test store leaves the list before the first real sale. Until then anyone can have crystals for nothing, which is harmless: they buy only looks.
-- **What real money needs first** (§14): a linked Google account, because an anonymous player who reinstalls the game is a new player and loses what they paid for; refunds, which the store reports to the server; and an answer in time, because Google [returns the money](https://developer.android.com/google/play/billing/lifecycle/one-time) for a purchase that is not confirmed within three days.
+- **The server's settings list the stores it accepts** (`Payments:Stores`; `Payments__Stores__Test=false` on Cloud Run switches the test store off), and a payment keeps its store, so test payments can be told from real ones. The test store leaves the list before the first real sale. Until then anyone can have crystals for nothing, which is harmless: they buy only looks.
+- **What real money needs first** (§14): a linked Google account, because an anonymous player who reinstalls the game is a new player and loses what they paid for; refunds, which the store reports to the server; a balance that reaches a player who is still connected to the server of before a deploy (§9.1); and an answer in time, because Google [returns the money](https://developer.android.com/google/play/billing/lifecycle/one-time) for a purchase that is not confirmed within three days.
 
 ---
 
@@ -1117,7 +1117,7 @@ Crystals are paid for in a store: Google Play and later perhaps the App Store. T
 | The minimum client version | Server configuration (`MinProtocolVersion`); an older client gets `UpdateRequired` (§5.6) | Built |
 | The tables on offer: stakes, rating thresholds, turn times, opening and closing | The table catalog (§7.4), edited with `infra/tables.sql` | Built |
 | Events: their dates, their tables, a raised prize | The schedule of events (§8.2), edited with `infra/events.sql` | Built |
-| The offers of the shop: prices, rewards, order, opening and closing | The catalog of offers (§7.6), edited with `infra/offers.sql` | Planned |
+| The offers of the shop: prices, rewards, order, opening and closing | The catalog of offers (§7.6), edited with `infra/offers.sql` | Built |
 | The daily reward's amount | Server configuration (§8.3) | Later |
 | Client flags, the active theme | Firebase Remote Config (§8.3) | Later |
 
@@ -1180,6 +1180,7 @@ Cloud Run was built for short requests, and what it does to a long-lived server 
 | Ends a WebSocket after 60 minutes at most | Reconnect and snapshot (§5.6) |
 | Stops an idle instance, with 10 seconds' notice | Recovery from the command log (ADR 0005) |
 | May run two instances for a moment, and two revisions after a deploy | The log's unique `(match_id, seq)`: the process that rebuilt a match last owns it (ADR 0005) |
+| Sends a new request to the new revision, while a WebSocket opened before the deploy stays with the old one | Not handled: what `PUT /v1/profile` or the shop changes is stored, but the player sees it only after their connection is renewed, at the latest when Cloud Run ends it. To be solved before real payments (M16) |
 | Gives no CPU while no request is open | No timer has to fire while nobody is connected: an overdue one fires with the next connection, and a match whose process was stopped waits for a player to return (ADR 0005) |
 
 GKE comes back when the server needs several processes (§14).

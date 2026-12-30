@@ -6,4 +6,6 @@ public enum GrantSource
     TakeBack,
     MatchEntry,
     MatchRefund,
+    Purchase,
+    Payment,
 }

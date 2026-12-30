@@ -56,14 +56,14 @@ public sealed class MatchLogTests
     public async Task EntryChargedAtTheDeal_IsShownToThePlayerWhoPaidIt()
     {
         var duel = DealBeforeThePlayersSit(AliceHand, BobHand, stock: "7♥ 8♥ A♦");
-        duel.Log.ChargedAtTheDeal = [new ChangedProfile(Alice, new PlayerProfile("Alice", 860, 1016, 7, AvatarId.Dancer))];
+        duel.Log.ChargedAtTheDeal = [new ChangedProfile(Alice, new PlayerProfile("Alice", 860, 1016, 7, AvatarId.Dancer, 340, LookId.FrostBack, LookId.NavyFelt))];
         await duel.ReceiveAsync<MatchFound>(Alice, MessageType.MatchFound);
         await duel.ReceiveAsync<MatchFound>(Bob, MessageType.MatchFound);
 
         duel.TakeSeat(Alice);
         duel.TakeSeat(Bob);
 
-        Assert.Equal(new ProfileChanged("Alice", 860, 1016, 7, AvatarId.Dancer), await duel.ReceiveAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
+        Assert.Equal(new ProfileChanged("Alice", 860, 1016, 7, AvatarId.Dancer, 340, LookId.FrostBack, LookId.NavyFelt), await duel.ReceiveAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
         await duel.ReceiveAsync<MatchSnapshot>(Alice, MessageType.MatchSnapshot);
         await duel.ReceiveAsync<MatchSnapshot>(Bob, MessageType.MatchSnapshot);
     }

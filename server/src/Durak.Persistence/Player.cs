@@ -13,6 +13,10 @@ public sealed class Player
 
     public AvatarId Avatar { get; set; }
 
+    public LookId CardBack { get; set; } = LookId.EmeraldBack;
+
+    public LookId Felt { get; set; } = LookId.GreenFelt;
+
     public required DateTimeOffset CreatedAt { get; init; }
 
     public int Version { get; set; }
@@ -21,8 +25,22 @@ public sealed class Player
 
     public required PlayerStats Stats { get; init; }
 
+    public void Use(LookId look)
+    {
+        switch (LookRules.KindOf(look))
+        {
+            case LookKind.CardBack:
+                CardBack = look;
+                break;
+
+            case LookKind.Felt:
+                Felt = look;
+                break;
+        }
+    }
+
     public PlayerProfile ToProfile()
     {
-        return new PlayerProfile(Nickname, Wallet.Coins, Stats.Rating, Version, Avatar);
+        return new PlayerProfile(Nickname, Wallet.Coins, Stats.Rating, Version, Avatar, Wallet.Crystals, CardBack, Felt);
     }
 }
