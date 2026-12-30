@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <!-- Not used directly: IdentityModel asks for a version with a known vulnerability (GHSA-jhxf-6qff-p2jg). -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <!-- For the dotnet ef tool only. -->

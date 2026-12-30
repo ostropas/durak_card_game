@@ -2,6 +2,7 @@ using Durak.Contracts;
 using Durak.Matches;
 using Durak.Persistence;
 using Durak.Server;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
@@ -21,8 +22,15 @@ builder.Services.AddSingleton<BaseConfigurationManager>(_ => new ConfigurationMa
     new OpenIdConnectConfigurationRetriever(),
     new HttpClient { Timeout = TimeSpan.FromSeconds(5) }));
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<IdTokenVerifier>(services, firebaseProjectId));
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<BaseConfigurationManager>((options, signingKeys) => options.TokenValidationParameters = IdTokenVerifier.ValidationOf(firebaseProjectId, signingKeys));
+builder.Services.AddAuthorization();
 builder.Services.AddDbContextFactory<DurakDbContext>(options => options.UseNpgsql(databaseConnection).UseSnakeCaseNamingConvention());
 builder.Services.AddSingleton<PlayerStore>();
+builder.Services.AddSingleton<IPlayerProfiles>(services => services.GetRequiredService<PlayerStore>());
+builder.Services.AddSingleton<TableStore>();
+builder.Services.AddSingleton<ITableCatalog>(services => services.GetRequiredService<TableStore>());
 builder.Services.AddSingleton<MatchStore>();
 builder.Services.AddSingleton<PlayerConnections>();
 builder.Services.AddSingleton<IPlayerMessenger>(services => services.GetRequiredService<PlayerConnections>());
@@ -41,8 +49,16 @@ await using (var database = await app.Services.GetRequiredService<IDbContextFact
     await database.Database.MigrateAsync();
 }
 
+app.UseWhen(context => context.Request.Path.StartsWithSegments("/v1"), api => api.UseMiddleware<SigningKeysMiddleware>());
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseWebSockets();
 app.MapGet("/health", () => Results.Ok(new { Status = "ok", ProtocolVersion = ProtocolVersion.Current }));
+app.MapGet("/v1/tables", async (TableStore tables, CancellationToken aborted) =>
+{
+    var open = await tables.ListOpenAsync(aborted);
+    return new TablesResponse([.. open.Select(table => new CatalogTable(table.Id, table.Entry, table.Prize, table.MinRating))]);
+}).RequireAuthorization();
 app.MapGet("/ws", (HttpContext context, RealtimeEndpoint endpoint) => endpoint.HandleAsync(context));
 
 await app.RunAsync();

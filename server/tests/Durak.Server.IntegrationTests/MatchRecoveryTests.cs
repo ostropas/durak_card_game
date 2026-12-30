@@ -14,7 +14,9 @@ public sealed class MatchRecoveryTests
 {
     private const int MovesBeforeTheStop = 5;
 
-    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin()));
+    private static readonly Envelope ReturnToTheMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TableId: null)));
+
+    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TestServer.FreeTable)));
 
     [Fact]
     public async Task MatchOfAStoppedServer_GoesOnInTheNextOne()
@@ -215,7 +217,7 @@ public sealed class MatchRecoveryTests
         await server.Log.AppendAsync(match, 1, 0, new GameCommand.Take(), CancellationToken.None);
 
         Assert.False(await server.Log.TryTakeOverAsync(match, 1, CancellationToken.None));
-        Assert.False(await server.Log.TryVoidAsync(match, 1, CancellationToken.None));
+        Assert.Null(await server.Log.TryVoidAsync(match, 1, CancellationToken.None));
         Assert.True(await server.Log.TryTakeOverAsync(match, 2, CancellationToken.None));
         Assert.Equal(2, (await server.Log.FindUnfinishedAsync(alice, CancellationToken.None))?.StateVersion);
     }
@@ -229,7 +231,7 @@ public sealed class MatchRecoveryTests
         var endedAt = DateTimeOffset.UnixEpoch.AddMinutes(5);
         await server.Matches.RecordAsync(new MatchResult(match, endedAt, [new SeatResult(alice, SeatOutcome.Won), new SeatResult(null, SeatOutcome.Lost)]));
 
-        Assert.False(await server.Log.TryVoidAsync(match, 1, CancellationToken.None));
+        Assert.Null(await server.Log.TryVoidAsync(match, 1, CancellationToken.None));
 
         await using var database = server.OpenDatabase();
         Assert.Equal(endedAt, (await database.Matches.SingleAsync()).EndedAt);
@@ -265,7 +267,7 @@ public sealed class MatchRecoveryTests
         var match = await LeaveMatchAsync(server);
         var (client, player) = await server.SignInAsync("bob");
         using var _1 = client;
-        Assert.True(await server.Log.TryVoidAsync(match, 1, CancellationToken.None));
+        Assert.NotNull(await server.Log.TryVoidAsync(match, 1, CancellationToken.None));
 
         var rewards = await server.Matches.RecordAsync(new MatchResult(match, DateTimeOffset.UnixEpoch, [new SeatResult(new PlayerId(player), SeatOutcome.Lost), new SeatResult(null, SeatOutcome.Won)]));
 
@@ -305,7 +307,7 @@ public sealed class MatchRecoveryTests
     private static async Task<Guid> DealAsync(TestServer server, int minute, params PlayerId?[] seats)
     {
         var match = Guid.NewGuid();
-        await server.Log.OpenAsync(new MatchHeader(match, new byte[SeededRandomSource.SeedLength], DateTimeOffset.UnixEpoch.AddMinutes(minute), seats), CancellationToken.None);
+        await server.Log.OpenAsync(new MatchHeader(match, new byte[SeededRandomSource.SeedLength], DateTimeOffset.UnixEpoch.AddMinutes(minute), seats, TestServer.FreeMatchTable), CancellationToken.None);
         return match;
     }
 
@@ -361,7 +363,7 @@ public sealed class MatchRecoveryTests
 
     private static async Task<MatchSnapshot> ReturnAsync(TestClient client)
     {
-        await client.SendAsync(QuickMatch);
+        await client.SendAsync(ReturnToTheMatch);
         return await client.ReceiveAsync<MatchSnapshot>(MessageType.MatchSnapshot);
     }
 

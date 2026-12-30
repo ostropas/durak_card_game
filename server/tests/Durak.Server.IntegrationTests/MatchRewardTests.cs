@@ -5,6 +5,8 @@ using Durak.Persistence;
 using Durak.Server.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using static Durak.Server.IntegrationTests.Support.TestGrants;
+using static Durak.Server.IntegrationTests.Support.TestPlayers;
 
 namespace Durak.Server.IntegrationTests;
 
@@ -12,7 +14,7 @@ public sealed class MatchRewardTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 28, 12, 0, 0, TimeSpan.Zero);
 
-    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin()));
+    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TestServer.FreeTable)));
 
     [Fact]
     public async Task ConcededMatch_PaysTheOpponentAndMovesBothRatings()
@@ -117,22 +119,10 @@ public sealed class MatchRewardTests
         var bob = await SignUpAsync(server, "bob");
         var result = await DealAsync(server, alice, SeatOutcome.Won, bob, SeatOutcome.Lost);
         await using var database = server.OpenDatabase();
-        await database.Database.ExecuteSqlAsync($"""
-            CREATE FUNCTION wait_for_the_test() RETURNS trigger LANGUAGE plpgsql AS $$
-            BEGIN
-                PERFORM pg_advisory_xact_lock(1);
-                RETURN NEW;
-            END $$;
-            CREATE TRIGGER wait_for_the_test BEFORE INSERT ON reward_grants FOR EACH ROW EXECUTE FUNCTION wait_for_the_test();
-            """);
-        await using var held = await database.Database.BeginTransactionAsync();
-        await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(1)");
+        await using var held = await HoldGrantsAsync(database);
 
         var recording = server.Matches.RecordAsync(result);
-        while (await database.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").SingleAsync() == 0)
-        {
-            await Task.Delay(10);
-        }
+        await WaitUntilWritesAreHeldAsync(database, 1);
 
         await DealAsync(server, bob, SeatOutcome.Won, alice, SeatOutcome.Lost).WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -299,43 +289,7 @@ public sealed class MatchRewardTests
     private static async Task<MatchResult> DealAsync(TestServer server, PlayerId? first, SeatOutcome firstOutcome, PlayerId? second, SeatOutcome secondOutcome)
     {
         var match = Guid.NewGuid();
-        await server.Log.OpenAsync(new MatchHeader(match, new byte[SeededRandomSource.SeedLength], Start, [first, second]), CancellationToken.None);
+        await server.Log.OpenAsync(new MatchHeader(match, new byte[SeededRandomSource.SeedLength], Start, [first, second], TestServer.FreeMatchTable), CancellationToken.None);
         return new MatchResult(match, Start.AddMinutes(5), [new SeatResult(first, firstOutcome), new SeatResult(second, secondOutcome)]);
-    }
-
-    private static async Task<PlayerId> SignUpAsync(TestServer server, string uid)
-    {
-        var player = new PlayerId(Guid.NewGuid());
-        await server.Players.SignInAsync(player, uid, CancellationToken.None);
-        return player;
-    }
-
-    private static async Task<(long Coins, int Rating, int Version)> StandingAsync(TestServer server, PlayerId player)
-    {
-        var profile = await server.Players.FindProfileAsync(player, CancellationToken.None);
-        Assert.NotNull(profile);
-        return (profile.Coins, profile.Rating, profile.Version);
-    }
-
-    private static async Task SetRatingAsync(TestServer server, PlayerId player, int rating)
-    {
-        await using var database = server.OpenDatabase();
-        await database.Players.Where(row => row.Id == player.Value).Select(row => row.Stats).ExecuteUpdateAsync(set => set.SetProperty(stats => stats.Rating, rating));
-    }
-
-    private static async Task FailTheFirstGrantAsync(DurakDbContext database)
-    {
-        // A sequence keeps its count when the transaction is rolled back.
-        await database.Database.ExecuteSqlAsync($"""
-            CREATE SEQUENCE grant_attempts;
-            CREATE FUNCTION fail_the_first_grant() RETURNS trigger LANGUAGE plpgsql AS $$
-            BEGIN
-                IF nextval('grant_attempts') = 1 THEN
-                    RAISE EXCEPTION 'The first grant fails.';
-                END IF;
-                RETURN NEW;
-            END $$;
-            CREATE TRIGGER fail_the_first_grant BEFORE INSERT ON reward_grants FOR EACH ROW EXECUTE FUNCTION fail_the_first_grant();
-            """);
     }
 }

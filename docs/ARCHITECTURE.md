@@ -847,12 +847,15 @@ sequenceDiagram
     S->>S: verify Firebase ID token
     S-->>C: Welcome(playerId)
     C->>S: QueueJoin(tableId)
-    S->>MM: Enqueue(playerId, table)
-    MM->>M: Create(seats, rules, seed)
+    S->>MM: Join(playerId, tableId)
+    MM->>DB: the table and the profile
+    MM->>MM: open? rating? coins?
+    MM->>M: Create(seats, table, seed)
     M-->>C: MatchFound
     C->>S: TableReady(matchId)
     S->>M: post to the mailbox
     M->>DB: the match with its stake, the entries (one transaction)
+    M-->>C: ProfileChanged, if an entry was charged
     M-->>C: MatchSnapshot(version 0)
     C->>S: Attack(version 0, 7♥)
     S->>M: post to the mailbox
@@ -891,7 +894,7 @@ A match has a `StateVersion`: 0 at the deal, one more with every command it acce
 - **A stopping server** has about ten seconds: it closes every connection with the WebSocket status 1001 (endpoint unavailable) and takes no more commands. The client treats it like any other disconnect. Its matches continue in the next process from their command logs ([ADR 0005](adr/0005-match-command-log.md)), so a planned stop and a crash are one case.
 - **Authentication:** the ID token is verified once, in `Hello`. A connection lasts an hour at most, so nothing re-checks the token on a live socket.
 - **Limits:** until its `Hello` is accepted, a connection may send nothing else and has 10 s to send it. Client messages are capped at 8 KB and rate-limited per connection. These are starting values and live in the server config.
-- **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token, read the profile, or read or write the command log now) or a lost connection the client backs off and reconnects.
+- **Close statuses:** after 1008 (policy violation: a refused token, too many messages) the client takes a fresh ID token, tries once more and then stops: a valid token is refused once if Google signed it with a key the server has not loaded yet. After 1001 (the server stops), 1011 (the server cannot check the token or a join, read the profile, or read or write the command log now) or a lost connection the client backs off and reconnects.
 - **Versioning:** `ProtocolVersion` in `Hello`; below the minimum, the server replies `UpdateRequired`. The minimum version lives in Remote Config and in the server config. A field appended to a message has a default value, so a payload written before the field existed still reads; a contract test reads payloads written by the previous version.
 - **Android specifics:** on `OnApplicationPause(true)` the client closes the connection, so the server learns about the absence at once; on resume it reconnects without a retry delay and takes a snapshot.
 
@@ -956,8 +959,8 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 - **The loop never blocks.** It awaits the command log's write, for `MatchOptions.LogTimeout` at most. A write that fails or runs out of time ends this copy of the match and closes its players' connections (ADR 0005). A search bot computes on the thread pool and posts its move as a command with the `StateVersion` it was computed for, so a result that comes late is stale like any other command.
 - **Timers come from the injected `TimeProvider`,** and the callback of a match's timer only posts to the mailbox.
 - **Seating is part of the match, not of the matchmaker.** A host starts undealt and deals inside its own loop, on the `TableReady` of its last human seat or on its seating timer (`MatchOptions.SeatingTime`). The matchmaker and the registry only create the host and pass `TableReady` on.
-- **The matchmaker takes a lock, not a mailbox.** Joining, leaving and the timer that calls the bot are short steps that await nothing. Its lock is always taken before the registry's. Before it seats a waiting player it asks the registry for a match of theirs: the opponent of an interrupted one may have brought it back in the meantime.
-- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player and closing their connection (implemented by `PlayerConnections`), the command log (`IMatchLog`, implemented by `Durak.Persistence`), and the writes of a match to the grant path: its entries at the deal, a take-back and its result at the end. The take-back is a method of `IMatchLog`, because its charge and its row of the log are one transaction. The result goes through `IMatchResults`, implemented by `Durak.Server`, which stores it with `Durak.Persistence` and tells the players. The entries come with their feature. `Durak.Server` composes them.
+- **The matchmaker takes a lock, not a mailbox.** Leaving and the timer that calls the bot are short steps that await nothing. A join is two such steps with the check of §7.4 between them, because the check reads the database: the first registers the join, the second seats the player. A join that was cancelled, replaced by a newer one or cut off with its connection during the check is no longer registered, so the second step drops it without an answer. The lock is always taken before the registry's. Before it seats a waiting player it asks the registry for a match of theirs: the opponent of an interrupted one may have brought it back in the meantime.
+- **`Durak.Matches` has no reference to ASP.NET Core.** It references `Durak.Domain`, `Durak.Bots` and `Durak.Contracts`, and declares what it needs from outside as interfaces: sending a message to a player and closing their connection (implemented by `PlayerConnections`), what a join is checked against (`ITableCatalog` and `IPlayerProfiles`), the command log (`IMatchLog`), all three implemented by `Durak.Persistence`, and the writes of a match to the grant path: its entries at the deal, a take-back, the refunds of a void match and its result at the end. All but the result are methods of `IMatchLog`, because each of those wallet changes is one transaction with a row of the log or with the match's header. The result goes through `IMatchResults`, implemented by `Durak.Server`, which stores it with `Durak.Persistence` and tells the players. `Durak.Server` composes them.
 - **The seam for scaling out.** Posting to a match by id and sending to a player by id are the only calls that cross the boundary of `Durak.Matches`. With several processes they become routed calls, which is the roadmap's scale-out step (§14) and gets its own ADR.
 
 ### 6.4 REST API (Minimal API)
@@ -971,7 +974,7 @@ GET  /v1/matches/{id}/replay   # event log for the replay viewer
 
 Response bodies are records of `Durak.Contracts` (`Dto/`), written as JSON with camelCase names. A body is always an object, never a bare array, so a field can be added next to a list. `GET /v1/tables` returns `TablesResponse`: every table that is open now, by entry, lowest first. The list is the same for every player, and a table above their rating or coins is in it too, because the menu shows every open table. A closed table is not in it, so the client needs no clock to hide one.
 
-Authentication is the standard `JwtBearer` with `Authority = https://securetoken.google.com/<project-id>` and `Audience = <project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys. `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a verified token names the player without a query. The uid is stored next to it, because it cannot be computed back. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
+Authentication is the standard `JwtBearer` with the issuer `https://securetoken.google.com/<project-id>` and the audience `<project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys: both take them from one place, so the keys are downloaded once. While the keys cannot be loaded, a request is answered with 503 and not with 401: the token is not to blame, and the client tries again later. `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a verified token names the player without a query. The uid is stored next to it, because it cannot be computed back. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
 
 ---
 
@@ -992,7 +995,7 @@ Authentication is the standard `JwtBearer` with `Authority = https://securetoken
 players(id, firebase_uid, nickname, avatar_id, created_at, version)  -- version: of the whole profile
 wallets(player_id, coins)
 player_stats(player_id, games, wins, durak_count, rating)
-tables(id, entry, prize, min_rating, turn_seconds, opens_at, closes_at, boost_prize, boost_from, boost_until)  -- the catalog, §7.4
+tables(id, entry, prize, min_rating, turn_seconds, opens_at, closes_at, boost_prize, boost_from, boost_until)  -- the catalog, §7.4; the boost_* columns come with the happy hour, §8.2
 matches(id, table_id, entry, prize, rules_version, seed, started_at, ended_at, result_json)
 match_commands(match_id, seq, seat, command)  -- PRIMARY KEY(match_id, seq); a seat, because a bot has no player id; ADR 0005
 match_participants(match_id, seat, player_id, outcome, rating_delta)  -- player_id is null for a bot
@@ -1003,7 +1006,9 @@ A player's rows are created at their first sign-in, with a guest name, 1,000 coi
 
 A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match and the price of a take-back are grants with a negative amount. The primary key guarantees that an entry or a take-back is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
 
-A match keeps the stake it was dealt with, so a later change to its table's row does not reach it.
+A match keeps the entry and the prize it was dealt with, so a later change of its table's row does not reach them. The rating of its bot is not kept: it is the table's `min_rating` at the moment the result is stored. A row that matches were played at cannot be deleted. The matches from before the tables belong to the free table, with its stake of that time.
+
+The ids of `tables` are chosen by hand, and the database refuses a row that breaks the rules of a stake (§7.4). The migration inserts the first four tables once; from then on the rows belong to whoever edits the catalog (`infra/tables.sql`), and no deploy resets them.
 
 `match_commands.seq` is the match's `StateVersion` (§5.5). `matches` and `match_commands` hold the seed and every hidden card, so only the server reads them.
 
@@ -1015,27 +1020,28 @@ A match keeps the stake it was dealt with, so a later change to its table's row 
 4. The client updates `ProfileModel`, and the UI reacts through reactive properties.
 5. A `match_ended` line goes to the server log for analytics (§8.4); it doesn't affect game logic.
 
-**A result that is missing.** A result that cannot be stored is tried again a few times. If the process stops or gives up before it is stored, the log still holds the whole game, and the next sign-in of one of its players stores it. The same goes for a match everybody has left: with no connection open, Cloud Run may stop the instance before the bots have played it out (§9.1), and the match waits for a player to return. A match that cannot go on, because the rules have changed or one of its players has moved on to another match, is void: it gets an `ended_at` without outcomes, and no rating or wallet changes.
+**A result that is missing.** A result that cannot be stored is tried again a few times. If the process stops or gives up before it is stored, the log still holds the whole game, and the next sign-in of one of its players stores it. The same goes for a match everybody has left: with no connection open, Cloud Run may stop the instance before the bots have played it out (§9.1), and the match waits for a player to return. A match that cannot go on, because the rules have changed or one of its players has moved on to another match, is void: it gets an `ended_at` without outcomes, no rating changes, and in the same transaction every player gets the entry back.
 
-A win pays 50 coins, against a bot as well; a loss and a draw pay nothing. Giving a match up is an ordinary loss, and so is losing one that a bot finished for an absent player: otherwise closing the game in front of an opponent would save the rating.
+A win pays the prize the match was dealt with, against a bot as well; a loss pays nothing, and a draw returns the entry. A refund is a grant of its own kind and not a prize, so `MatchEnded` names a prize of 0 after a draw and `ProfileChanged` brings the coins. Giving a match up is an ordinary loss, and so is losing one that a bot finished for an absent player: otherwise closing the game in front of an opponent would save the rating.
 
 The grant path is the only code that changes coins or rating. It locks the rows in `players` of everyone it changes, in the order of their ids, before it reads their balances, so two changes of one player never work from the same old values. The entry at the deal, the price of a take-back, the prize, the refund of a drawn or voided match and the daily reward all go through it, each with its own unique key.
 
 **A take-back** costs 25 coins. Its charge and its row in the command log are one transaction, so a player never pays for a card that stays on the table and never gets one back for free, whatever stops halfway. The player then gets `ProfileChanged`. A player without the coins gets the command rejected and is told so, and nothing is logged; the offer is made all the same, because a match does not know the wallets of its players. A void match does not return the price: the card was taken back and played on with.
 
-Rating is Elo with K = 32 for two-player matches, updated after every game; a draw is half a win, and a bot plays at 1,000. Glicko-2 is built around rating periods of ten or more games per player and rates two-player games only. Tables of three to six get a ranking model (OpenSkill) when they arrive.
+Rating is Elo with K = 32 for two-player matches, updated after every game; a draw is half a win, and a bot plays at the rating of its table (§7.4). Glicko-2 is built around rating periods of ten or more games per player and rates two-player games only. Tables of three to six get a ranking model (OpenSkill) when they arrive.
 
 ### 7.4 Tables and Stakes
 
 A table is a row of the catalog: the entry, the prize, the rating it opens at, the turn time and, for a timed table, the window it exists in. Coins and rating are the whole of a player's progress; rating opens tables, and coins pay for a seat at them.
 
 - **The server owns the catalog.** The client shows what `GET /v1/tables` returns and decides nothing: when a player joins a table's queue, the server checks the table's window against its own clock, the player's rating against the threshold and the wallet against the entry, and refuses the join otherwise.
-- **The catalog is rows in the database,** so the tables on offer change without a client release and without a deploy. A row's entry is never edited: a table with another entry is a new row, and the old one is closed by its window. The entry a wallet was checked against at the join is therefore the entry the deal charges. A row's prize may change.
+- **The catalog is rows in the database,** so the tables on offer change without a client release and without a deploy. A row's entry is never edited: a table with another entry is a new row, and the old one is closed by its window. The entry a wallet was checked against at the join is therefore the entry the deal charges. A row's prize may change; the deal reads it, not the join.
 - **The entry is charged when the match is dealt,** in the transaction that writes the match with its stake, to every seat a player took at `MatchFound`. A player who leaves between `MatchFound` and the deal pays too: a bot holds the seat and the player may return to it (§5.3), so the seat is still theirs. Before `MatchFound` nothing is charged, so a search cancelled before a match is found is free. A cancel that crosses `MatchFound` on the wire is a leave like any other: the match is dealt, the entry is charged, and the player may return to the seat. That is accepted.
+- **Coins that no longer cover the entry at the deal.** A player has one search or one match at a time and the join checked the wallet, so this takes two processes at once, for example during a deploy. The deal then fails as a whole: no match is stored, nobody is charged, and the players' connections are closed as after any failed write (ADR 0005), so they look for a new match. A wallet never goes below zero.
 - **At a table with an entry, the prize is smaller than the entries together.** The difference leaves the economy: it is the sink that balances the free table and the daily reward. A drawn match refunds each entry, and so does a match that is voided (ADR 0005).
 - **One table is free:** no entry, a small prize, no threshold, no window. A player without coins always has a game, and with the daily reward (§7.5) it is where coins come from.
-- **A bot's seat pays nothing and wins nothing.** The player against it pays the entry and plays for the same prize. The bot plays at the rating its table opens at, and at the starting rating at the free table. The player's rating changes as against a player of that rating, so Elo itself bounds the rating that can be won from a bot: the further a rating is above the table's, the less a win adds. Coins are not bounded that way: the bot's seat pays no entry, so a player who beats `EasyBot` often enough gains coins at every table their rating opens. This is a known limit of a demo in which most seats are bots.
-- **Each table has its own queue.**
+- **A bot's seat pays nothing and wins nothing.** The player against it pays the entry and plays for the same prize. The bot plays at the rating its table opens at, and at the starting rating, 1,000, at a table without a threshold. The player's rating changes as against a player of that rating, so Elo itself bounds the rating that can be won from a bot: the further a rating is above the table's, the less a win adds. Coins are not bounded that way: the bot's seat pays no entry, so a player who beats `EasyBot` often enough gains coins at every table their rating opens. This is a known limit of a demo in which most seats are bots.
+- **Each table has its own queue,** and the players in it are dealt in even if the table closes while they wait (§8.2). The turn time is the one the table had at the join; a match rebuilt after a restart takes the current one.
 
 ### 7.5 Daily Reward
 
@@ -1050,8 +1056,8 @@ One claim per server day (UTC). The amount is a setting of the server (§8.3), a
 | Lever | Where it lives | State |
 |---|---|---|
 | The minimum client version | Server configuration (`MinProtocolVersion`); an older client gets `UpdateRequired` (§5.6) | Built |
-| Stakes, rating thresholds, turn times | The table catalog (§7.4) | Planned |
-| Timed tables and prize windows | Windows on the catalog's rows (§8.2) | Later |
+| The tables on offer: stakes, rating thresholds, turn times, opening and closing | The table catalog (§7.4), edited with `infra/tables.sql` | Built |
+| Prize windows, countdowns of timed tables | Windows on the catalog's rows (§8.2) | Later |
 | The daily reward's amount | Server configuration (§8.3) | Later |
 | Client flags, the active theme | Firebase Remote Config (§8.3) | Later |
 

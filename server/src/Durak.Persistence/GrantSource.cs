@@ -4,4 +4,6 @@ public enum GrantSource
 {
     Match,
     TakeBack,
+    MatchEntry,
+    MatchRefund,
 }

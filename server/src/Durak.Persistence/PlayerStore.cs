@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Durak.Persistence;
 
-public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, TimeProvider time)
+public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, TimeProvider time) : IPlayerProfiles
 {
     private const long StartingCoins = 1000;
     private const int StartingRating = 1000;
@@ -50,6 +50,6 @@ public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, Tim
         };
         database.Players.Add(row);
         await database.SaveChangesAsync(cancellationToken);
-        return new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating, row.Version);
+        return row.ToProfile();
     }
 }

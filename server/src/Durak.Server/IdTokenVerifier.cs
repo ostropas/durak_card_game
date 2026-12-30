@@ -19,18 +19,23 @@ internal sealed partial class IdTokenVerifier
     public IdTokenVerifier(string projectId, BaseConfigurationManager signingKeys, ILogger<IdTokenVerifier> logger)
     {
         _signingKeys = signingKeys;
-        _validation = new TokenValidationParameters
-        {
-            ValidIssuer = FirebaseIssuer + projectId,
-            ValidAudience = projectId,
-            ConfigurationManager = signingKeys,
-        };
+        _validation = ValidationOf(projectId, signingKeys);
         _logger = logger;
     }
 
     public static string MetadataAddress(string projectId)
     {
         return $"{FirebaseIssuer}{projectId}/.well-known/openid-configuration";
+    }
+
+    public static TokenValidationParameters ValidationOf(string projectId, BaseConfigurationManager signingKeys)
+    {
+        return new TokenValidationParameters
+        {
+            ValidIssuer = FirebaseIssuer + projectId,
+            ValidAudience = projectId,
+            ConfigurationManager = signingKeys,
+        };
     }
 
     public async Task<bool> LoadKeysAsync(CancellationToken deadline, CancellationToken aborted)

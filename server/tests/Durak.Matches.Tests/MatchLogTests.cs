@@ -25,6 +25,7 @@ public sealed class MatchLogTests
         Assert.Equal((MatchId, duel.Time.GetUtcNow()), (header.MatchId, header.StartedAt));
         Assert.Equal(Seed, header.Seed);
         Assert.Equal([Alice, null], header.Seats);
+        Assert.Equal(Table, header.Table);
         Assert.Empty(duel.Log.Commands);
     }
 
@@ -49,6 +50,22 @@ public sealed class MatchLogTests
         written.SetResult();
 
         await duel.ReceiveAsync<MatchSnapshot>(Alice, MessageType.MatchSnapshot);
+    }
+
+    [Fact]
+    public async Task EntryChargedAtTheDeal_IsShownToThePlayerWhoPaidIt()
+    {
+        var duel = DealBeforeThePlayersSit(AliceHand, BobHand, stock: "7♥ 8♥ A♦");
+        duel.Log.ChargedAtTheDeal = [new ChangedProfile(Alice, new PlayerProfile("Alice", 860, 1016, 7))];
+        await duel.ReceiveAsync<MatchFound>(Alice, MessageType.MatchFound);
+        await duel.ReceiveAsync<MatchFound>(Bob, MessageType.MatchFound);
+
+        duel.TakeSeat(Alice);
+        duel.TakeSeat(Bob);
+
+        Assert.Equal(new ProfileChanged("Alice", 860, 1016, 7), await duel.ReceiveAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
+        await duel.ReceiveAsync<MatchSnapshot>(Alice, MessageType.MatchSnapshot);
+        await duel.ReceiveAsync<MatchSnapshot>(Bob, MessageType.MatchSnapshot);
     }
 
     [Fact]

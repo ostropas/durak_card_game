@@ -6,20 +6,28 @@ namespace Durak.Persistence;
 
 public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimeProvider time) : IMatchLog
 {
-    public async Task OpenAsync(MatchHeader header, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChangedProfile>> OpenAsync(MatchHeader header, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(header);
 
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var table = await database.Tables.SingleAsync(row => row.Id == header.Table.Id, cancellationToken);
+        var charged = await ChargeEntriesAsync(database, header, table.Entry, cancellationToken);
         database.Matches.Add(new Match
         {
             Id = header.MatchId,
             RulesVersion = DurakGame.RulesVersion,
             Seed = header.Seed,
             StartedAt = header.StartedAt,
+            Table = table,
+            Entry = table.Entry,
+            Prize = table.Prize,
             Participants = [.. header.Seats.Select((player, seat) => new MatchParticipant { Seat = seat, PlayerId = player?.Value })],
         });
         await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return charged;
     }
 
     public async Task AppendAsync(Guid matchId, int sequence, int seat, GameCommand command, CancellationToken cancellationToken)
@@ -40,19 +48,11 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
         }
 
         player.Version++;
-        player.Wallet.Coins -= price;
-        database.RewardGrants.Add(new RewardGrant
-        {
-            SourceType = GrantSource.TakeBack,
-            SourceId = $"{matchId}/{sequence}",
-            PlayerId = player.Id,
-            Coins = -price,
-            GrantedAt = time.GetUtcNow(),
-        });
+        database.Grant(player, GrantSource.TakeBack, $"{matchId}/{sequence}", -price, time.GetUtcNow());
         Append(database, matchId, sequence, seat, new GameCommand.TakeBack());
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new PlayerProfile(player.Nickname, player.Wallet.Coins, player.Stats.Rating, player.Version);
+        return player.ToProfile();
     }
 
     public async Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken)
@@ -61,6 +61,7 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
         var match = await database.Matches
             .AsNoTracking()
             .Include(row => row.Participants.OrderBy(participant => participant.Seat))
+            .Include(row => row.Table)
             .Where(row => row.EndedAt == null && row.Participants.Any(participant => participant.PlayerId == player.Value))
             .OrderByDescending(row => row.StartedAt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -76,7 +77,7 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
             row => row.StartedAt > match.StartedAt && row.Participants.Any(participant => participant.PlayerId != null && humans.Contains(participant.PlayerId.Value)),
             cancellationToken);
         return new StoredMatch(
-            new MatchHeader(match.Id, match.Seed, match.StartedAt, [.. players.Select(id => id is { } human ? new PlayerId(human) : (PlayerId?)null)]),
+            new MatchHeader(match.Id, match.Seed, match.StartedAt, [.. players.Select(id => id is { } human ? new PlayerId(human) : (PlayerId?)null)], match.Table.ToMatchTable()),
             match.RulesVersion,
             log.Count,
             [.. from row in log where row.Seat != null select new StoredMove(row.Seat!.Value, CommandText.TryRead(row.Command!))],
@@ -89,22 +90,67 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
         return await TryTakeOverAsync(database, matchId, sequence, cancellationToken);
     }
 
-    public async Task<bool> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChangedProfile>?> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
     {
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
+        // Before the takeover, as a take-back does it: in the other order the two could wait for each other.
+        var humans = await database.MatchParticipants.Where(row => row.MatchId == matchId && row.PlayerId != null).Select(row => row.PlayerId!.Value).ToArrayAsync(cancellationToken);
+        var players = await database.LockPlayersAsync(humans, cancellationToken);
+
         // The takeover stops a process that may still play the match.
         if (!await TryTakeOverAsync(database, matchId, sequence, cancellationToken))
         {
-            return false;
+            return null;
         }
 
-        var ended = await database.Matches
-            .Where(row => row.Id == matchId && row.EndedAt == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(row => row.EndedAt, time.GetUtcNow()), cancellationToken);
+        var match = await database.Matches.SingleAsync(row => row.Id == matchId, cancellationToken);
+        if (match.EndedAt is not null)
+        {
+            return null;
+        }
+
+        var endedAt = time.GetUtcNow();
+        match.EndedAt = endedAt;
+        var refunded = ChangeCoins(database, players.Values, GrantSource.MatchRefund, matchId, match.Entry, endedAt);
+        await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return ended > 0;
+        return refunded;
+    }
+
+    private static async Task<IReadOnlyList<ChangedProfile>> ChargeEntriesAsync(DurakDbContext database, MatchHeader header, long entry, CancellationToken cancellationToken)
+    {
+        if (entry == 0)
+        {
+            return [];
+        }
+
+        var players = await database.LockPlayersAsync([.. header.Seats.OfType<PlayerId>().Select(player => player.Value)], cancellationToken);
+        if (players.Values.FirstOrDefault(player => player.Wallet.Coins < entry) is { } broke)
+        {
+            throw new InvalidOperationException($"Player {broke.Id} can no longer pay the entry of match {header.MatchId}.");
+        }
+
+        return ChangeCoins(database, players.Values, GrantSource.MatchEntry, header.MatchId, -entry, header.StartedAt);
+    }
+
+    private static List<ChangedProfile> ChangeCoins(DurakDbContext database, IEnumerable<Player> players, GrantSource source, Guid matchId, long coins, DateTimeOffset at)
+    {
+        if (coins == 0)
+        {
+            return [];
+        }
+
+        List<ChangedProfile> changed = [];
+        foreach (var player in players)
+        {
+            player.Version++;
+            database.Grant(player, source, matchId.ToString(), coins, at);
+            changed.Add(new ChangedProfile(new PlayerId(player.Id), player.ToProfile()));
+        }
+
+        return changed;
     }
 
     private static void Append(DurakDbContext database, Guid matchId, int sequence, int seat, GameCommand command)

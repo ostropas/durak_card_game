@@ -6,8 +6,7 @@ namespace Durak.Persistence;
 
 public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
 {
-    private const long Prize = 50;
-    private const int BotRating = 1000;
+    private const int BotRatingWithoutThreshold = 1000;
 
     public async Task<IReadOnlyList<MatchReward>> RecordAsync(MatchResult result)
     {
@@ -16,7 +15,7 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
         await using var database = await databases.CreateDbContextAsync();
         await using var transaction = await database.Database.BeginTransactionAsync();
         var players = await database.LockPlayersAsync([.. result.Seats.Select(seat => seat.Player).OfType<PlayerId>().Select(player => player.Value)], CancellationToken.None);
-        var match = await database.Matches.Include(row => row.Participants).SingleAsync(row => row.Id == result.MatchId);
+        var match = await database.Matches.Include(row => row.Participants).Include(row => row.Table).SingleAsync(row => row.Id == result.MatchId);
         if (match.EndedAt is null)
         {
             Apply(database, match, result, players);
@@ -30,7 +29,9 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
     private static void Apply(DurakDbContext database, Match match, MatchResult result, Dictionary<Guid, Player> players)
     {
         match.EndedAt = result.EndedAt;
-        int[] ratings = [.. result.Seats.Select(seat => seat.Player is { } player ? players[player.Value].Stats.Rating : BotRating)];
+        var source = result.MatchId.ToString();
+        var botRating = match.Table.MinRating ?? BotRatingWithoutThreshold;
+        int[] ratings = [.. result.Seats.Select(seat => seat.Player is { } player ? players[player.Value].Stats.Rating : botRating)];
         for (var seat = 0; seat < result.Seats.Count; seat++)
         {
             var (id, outcome) = result.Seats[seat];
@@ -48,15 +49,11 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
             player.Stats.Rating += change;
             if (outcome == SeatOutcome.Won)
             {
-                player.Wallet.Coins += Prize;
-                database.RewardGrants.Add(new RewardGrant
-                {
-                    SourceType = GrantSource.Match,
-                    SourceId = result.MatchId.ToString(),
-                    PlayerId = player.Id,
-                    Coins = Prize,
-                    GrantedAt = result.EndedAt,
-                });
+                database.Grant(player, GrantSource.Match, source, match.Prize, result.EndedAt);
+            }
+            else if (outcome == SeatOutcome.Drawn)
+            {
+                database.Grant(player, GrantSource.MatchRefund, source, match.Entry, result.EndedAt);
             }
         }
     }

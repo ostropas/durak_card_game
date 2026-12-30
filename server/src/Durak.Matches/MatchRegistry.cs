@@ -33,12 +33,13 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
-    public void Start(params Participant[] participants)
+    public void Start(MatchTable table, params Participant[] participants)
     {
+        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(participants);
 
         PlayerId[] players = [.. participants.Select(participant => participant.Player)];
-        var match = Create(participants, players);
+        var match = Create(table, participants, players);
         Task[] previous;
         lock (_gate)
         {
@@ -136,21 +137,21 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
-    private MatchHost Create(Participant[] participants, PlayerId[] players)
+    private MatchHost Create(MatchTable table, Participant[] participants, PlayerId[] players)
     {
         var seed = CreateSeed();
         var bots = Enumerable.Range(players.Length, SeatsPerMatch - players.Length).Select(_ => new PlayerId(Guid.NewGuid()));
-        return Create(Guid.NewGuid(), DurakGame.Create([.. players, .. bots], new SeededRandomSource(seed)), seed, participants);
+        return Create(Guid.NewGuid(), table, DurakGame.Create([.. players, .. bots], new SeededRandomSource(seed)), seed, participants);
     }
 
-    private MatchHost Create(Guid id, DurakGame game, byte[] seed, Participant[] participants)
+    private MatchHost Create(Guid id, MatchTable table, DurakGame game, byte[] seed, Participant[] participants)
     {
-        return new MatchHost(id, game, seed, participants, messenger, log, time, options, botPace: new SeededRandomSource(CreateSeed()));
+        return new MatchHost(id, table, game, seed, participants, messenger, log, time, options, botPace: new SeededRandomSource(CreateSeed()));
     }
 
     private async Task<bool> TryRestoreAsync(StoredMatch stored, CancellationToken cancellationToken)
     {
-        var (id, _, _, seats) = stored.Header;
+        var (id, _, _, seats, _) = stored.Header;
         if (stored.Replay() is not { } game)
         {
             await VoidAsync(stored, $"its log of rules version {stored.RulesVersion} does not replay", cancellationToken);
@@ -176,26 +177,32 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
 
     private async Task VoidAsync(StoredMatch stored, string reason, CancellationToken cancellationToken)
     {
-        if (await WriteAsync(token => log.TryVoidAsync(stored.Header.MatchId, stored.StateVersion + 1, token), cancellationToken))
+        if (await WriteAsync(token => log.TryVoidAsync(stored.Header.MatchId, stored.StateVersion + 1, token), cancellationToken) is not { } refunded)
         {
-            LogVoided(stored.Header.MatchId, stored.StateVersion, reason);
+            return;
+        }
+
+        LogVoided(stored.Header.MatchId, stored.StateVersion, reason);
+        foreach (var (player, profile) in refunded)
+        {
+            messenger.Send(player, profile.ToEnvelope());
         }
     }
 
-    private static async Task<bool> WriteAsync(Func<CancellationToken, Task<bool>> write, CancellationToken cancellationToken)
+    private static async Task<T> WriteAsync<T>(Func<CancellationToken, Task<T>> write, CancellationToken cancellationToken)
     {
         // A token calls its listeners one by one, the latest first, and a driver can block in its own. Linked before the wait starts, the driver hears of the cancellation after it.
         var driver = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var isWritten = await write(driver.Token).WaitAsync(cancellationToken);
+        var written = await write(driver.Token).WaitAsync(cancellationToken);
 
         // Not a using: when the wait ends first, disposing could keep the cancellation from the abandoned write.
         driver.Dispose();
-        return isWritten;
+        return written;
     }
 
     private bool TryResume(MatchHeader header, PlayerId[] players, DurakGame game, int version)
     {
-        var match = Create(header.MatchId, game, header.Seed, [.. players.Select(player => new Participant(player, NoConnection))]);
+        var match = Create(header.MatchId, header.Table, game, header.Seed, [.. players.Select(player => new Participant(player, NoConnection))]);
         lock (_gate)
         {
             if (players.Any(player => _matches.GetValueOrDefault(player) is { IsOver: false }))

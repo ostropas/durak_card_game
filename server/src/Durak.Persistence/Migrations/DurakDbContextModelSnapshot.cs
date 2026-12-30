@@ -57,6 +57,14 @@ namespace Durak.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
+                    b.Property<long>("Entry")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry");
+
+                    b.Property<long>("Prize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("prize");
+
                     b.Property<int>("RulesVersion")
                         .HasColumnType("integer")
                         .HasColumnName("rules_version");
@@ -70,8 +78,15 @@ namespace Durak.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
+                    b.Property<int>("TableId")
+                        .HasColumnType("integer")
+                        .HasColumnName("table_id");
+
                     b.HasKey("Id")
                         .HasName("pk_matches");
+
+                    b.HasIndex("TableId")
+                        .HasDatabaseName("ix_matches_table_id");
 
                     b.ToTable("matches", (string)null);
                 });
@@ -189,6 +204,49 @@ namespace Durak.Persistence.Migrations
                     b.ToTable("reward_grants", (string)null);
                 });
 
+            modelBuilder.Entity("Durak.Persistence.Table", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosesAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closes_at");
+
+                    b.Property<long>("Entry")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry");
+
+                    b.Property<int?>("MinRating")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_rating");
+
+                    b.Property<DateTimeOffset?>("OpensAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opens_at");
+
+                    b.Property<long>("Prize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("prize");
+
+                    b.Property<int>("TurnSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("turn_seconds");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tables");
+
+                    b.ToTable("tables", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tables_stake", "entry >= 0 AND prize > entry AND (entry = 0 OR prize < 2 * entry)");
+
+                            t.HasCheckConstraint("ck_tables_turn_seconds", "turn_seconds > 0");
+
+                            t.HasCheckConstraint("ck_tables_window", "opens_at < closes_at");
+                        });
+                });
+
             modelBuilder.Entity("Durak.Persistence.Wallet", b =>
                 {
                     b.Property<Guid>("PlayerId")
@@ -213,6 +271,18 @@ namespace Durak.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_match_commands_matches_match_id");
+                });
+
+            modelBuilder.Entity("Durak.Persistence.Match", b =>
+                {
+                    b.HasOne("Durak.Persistence.Table", "Table")
+                        .WithMany()
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_matches_tables_table_id");
+
+                    b.Navigation("Table");
                 });
 
             modelBuilder.Entity("Durak.Persistence.MatchParticipant", b =>
