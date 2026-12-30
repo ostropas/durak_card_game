@@ -8,6 +8,7 @@ using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
+using Durak.Client.UI.Looks;
 using Durak.Contracts;
 using NUnit.Framework;
 using R3;
@@ -45,6 +46,7 @@ namespace Durak.Client.Tests.EditMode
         private TableCatalog _catalog;
         private OpponentSearch _search;
         private FakeTexts _texts;
+        private LookPictures _pictures;
         private FakeHomeView _view;
 
         [SetUp]
@@ -62,6 +64,7 @@ namespace Durak.Client.Tests.EditMode
             _search = new OpponentSearch(_client, _connection, new FakeSceneNavigation(), _time, _lifetime);
             _search.Initialize();
             _texts = new FakeTexts();
+            _pictures = ShopGoods.Pictures();
             _view = new FakeHomeView();
         }
 
@@ -98,6 +101,18 @@ namespace Durak.Client.Tests.EditMode
             _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1200);
 
             Assert.That(_view.Tables[Rated], Is.EqualTo((2800L, false)));
+        }
+
+        [Test]
+        public void TheCardsAreTurnedWithTheBackInUse()
+        {
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1140, cardBack: LookId.WalnutBack);
+            Initialize();
+            Assert.That(_view.CardBacks[Rated], Is.SameAs(_pictures.Get(LookId.WalnutBack).Picture));
+
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1140, cardBack: LookId.FrostBack);
+
+            Assert.That(_view.CardBacks[Rated], Is.SameAs(_pictures.Get(LookId.FrostBack).Picture));
         }
 
         [Test]
@@ -314,7 +329,7 @@ namespace Durak.Client.Tests.EditMode
         private void OpenTheMenu()
         {
             var access = new TableAccess(_catalog, _profile, _wallet, _connection, _texts);
-            new HomePresenter(_view, _catalog, access, _search, _lifetime).Initialize();
+            new HomePresenter(_view, _catalog, access, _search, _profile, _pictures, _lifetime).Initialize();
         }
     }
 }

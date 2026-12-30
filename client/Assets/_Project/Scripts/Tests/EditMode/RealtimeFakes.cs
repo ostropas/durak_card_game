@@ -42,10 +42,17 @@ namespace Durak.Client.Tests.EditMode
     {
         public int Requests;
 
+        public int ShopRequests;
+
         public readonly List<PublicProfile> Profiles = new();
+        public readonly List<ShopPurchase> Purchases = new();
+        public readonly List<ChosenLook> Looks = new();
+        public readonly List<StorePayment> Payments = new();
 
         private UniTaskCompletionSource<TablesResponse> _pending;
+        private UniTaskCompletionSource<ShopResponse> _pendingShop;
         private UniTaskCompletionSource _pendingProfile;
+        private readonly List<UniTaskCompletionSource> _pendingOrders = new();
 
         public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation)
         {
@@ -61,6 +68,31 @@ namespace Durak.Client.Tests.EditMode
             return _pendingProfile.Task.AttachExternalCancellation(cancellation);
         }
 
+        public UniTask<ShopResponse> GetShopAsync(CancellationToken cancellation)
+        {
+            ShopRequests++;
+            _pendingShop = new UniTaskCompletionSource<ShopResponse>();
+            return _pendingShop.Task.AttachExternalCancellation(cancellation);
+        }
+
+        public UniTask PostPurchaseAsync(ShopPurchase purchase, CancellationToken cancellation) => Order(Purchases, purchase, cancellation);
+
+        public UniTask PostPaymentAsync(StorePayment payment, CancellationToken cancellation) => Order(Payments, payment, cancellation);
+
+        public UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation) => Order(Looks, look, cancellation);
+
+        public void AnswerShop(ShopResponse shop) => _pendingShop.TrySetResult(shop);
+
+        public void FailShop() => _pendingShop.TrySetException(new InvalidOperationException("no answer"));
+
+        public void AcceptOrder() => _pendingOrders[^1].TrySetResult();
+
+        public void RefuseOrder() => _pendingOrders[^1].TrySetException(new ApiRefusalException("409"));
+
+        public void LoseOrder() => LoseOrder(_pendingOrders.Count - 1);
+
+        public void LoseOrder(int index) => _pendingOrders[index].TrySetException(new InvalidOperationException("no answer"));
+
         public void AcceptProfile() => _pendingProfile.TrySetResult();
 
         public void RefuseProfile() => _pendingProfile.TrySetException(new InvalidOperationException("no such name"));
@@ -70,6 +102,13 @@ namespace Durak.Client.Tests.EditMode
         public void Answer(CatalogTable[] tables, params CatalogEvent[] events) => _pending.TrySetResult(new TablesResponse(tables, events));
 
         public void Fail() => _pending.TrySetException(new InvalidOperationException("no answer"));
+
+        private UniTask Order<T>(List<T> orders, T order, CancellationToken cancellation)
+        {
+            orders.Add(order);
+            _pendingOrders.Add(new UniTaskCompletionSource());
+            return _pendingOrders[^1].Task.AttachExternalCancellation(cancellation);
+        }
     }
 
     internal sealed class ExtremeRandom : IRandom

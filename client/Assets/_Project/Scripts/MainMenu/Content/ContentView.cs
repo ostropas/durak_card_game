@@ -7,19 +7,19 @@ namespace Durak.Client.MainMenu.Content
     {
         [SerializeField] private GameObject _events;
         [SerializeField] private GameObject _home;
-        [SerializeField] private GameObject _placeholder;
+        [SerializeField] private GameObject _shop;
 
         public void ShowEvents() => Show(_events);
 
         public void ShowHome() => Show(_home);
 
-        public void ShowPlaceholder() => Show(_placeholder);
+        public void ShowShop() => Show(_shop);
 
         private void Show(GameObject content)
         {
             _events.SetActive(content == _events);
             _home.SetActive(content == _home);
-            _placeholder.SetActive(content == _placeholder);
+            _shop.SetActive(content == _shop);
         }
     }
 }

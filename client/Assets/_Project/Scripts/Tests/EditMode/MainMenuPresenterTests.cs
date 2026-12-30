@@ -124,19 +124,30 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void Wallet_EveryPlus_OpensTheShop()
+        public void Wallet_ShowsTheCrystalsAndFollowsThem()
         {
             var view = new FakeWalletView();
+            _wallet.CrystalsValue.Value = 340;
+            new WalletPresenter(view, _wallet, _navigation, _lifetime).Initialize();
+            Assert.That(view.CrystalsView.Amount, Is.EqualTo(340));
+
+            _wallet.CrystalsValue.Value = 890;
+
+            Assert.That(view.CrystalsView.Amount, Is.EqualTo(890));
+        }
+
+        [Test]
+        public void Wallet_ThePlusOfTheCrystals_OpensTheShopAtTheCrystals()
+        {
+            var view = new FakeWalletView();
+            var opened = 0;
+            using var crystals = _navigation.CrystalsOpened.Subscribe(_ => opened++);
             new WalletPresenter(view, _wallet, _navigation, _lifetime).Initialize();
 
-            foreach (var pill in new[] { view.GoldView, view.CrystalsView })
-            {
-                _navigation.Open(MainMenuTab.Home);
+            view.CrystalsView.Add.OnNext(Unit.Default);
 
-                pill.Add.OnNext(Unit.Default);
-
-                Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Shop));
-            }
+            Assert.That(_navigation.CurrentTab.CurrentValue, Is.EqualTo(MainMenuTab.Shop));
+            Assert.That(opened, Is.EqualTo(1));
         }
 
         [Test]
@@ -163,7 +174,7 @@ namespace Durak.Client.Tests.EditMode
             _navigation.Open(MainMenuTab.Home);
             _navigation.Open(MainMenuTab.Events);
 
-            Assert.That(view.Shown, Is.EqualTo(new[] { "Home", "Placeholder", "Home", "Events" }));
+            Assert.That(view.Shown, Is.EqualTo(new[] { "Home", "Shop", "Home", "Events" }));
         }
 
         [Test]
@@ -183,7 +194,7 @@ namespace Durak.Client.Tests.EditMode
             _wallet.Value.Value = 99;
             _navigation.Open(MainMenuTab.Events);
             header.Settings.OnNext(Unit.Default);
-            wallet.GoldView.Add.OnNext(Unit.Default);
+            wallet.CrystalsView.Add.OnNext(Unit.Default);
             tabBar.Clicks.OnNext((int)MainMenuTab.Shop);
 
             Assert.That(header.PlayerView.Name, Is.EqualTo("Alice"));

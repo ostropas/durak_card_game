@@ -205,7 +205,7 @@ namespace Durak.Client.UI.Windows
             await _transitions.EnterAsync(_lifetime.Token);
             try
             {
-                if (_open.Count > 0)
+                if (_open.Count > 0 && _open[^1].Frame.IsClosable)
                 {
                     await HideAsync(_open[^1]);
                 }

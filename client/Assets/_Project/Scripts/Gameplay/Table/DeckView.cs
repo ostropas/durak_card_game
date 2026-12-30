@@ -19,6 +19,7 @@ namespace Durak.Client.Gameplay.Table
         [SerializeField] private ThemeGraphic _trumpInk;
         [SerializeField] private SuitSprites _suitSprites;
         [SerializeField] private GameObject _discard;
+        [SerializeField, Tooltip("Of the deck and of the discard pile.")] private Image[] _cardBacks;
 
         public void Show(MatchView match)
         {
@@ -31,6 +32,14 @@ namespace Durak.Client.Gameplay.Table
             _trumpSuit.sprite = _suitSprites.Get(match.Trump.Suit);
             _trumpInk.SetToken(SuitSprites.Color(match.Trump.Suit));
             _discard.SetActive(match.DiscardCount > 0);
+        }
+
+        public void SetCardBack(Sprite cardBack)
+        {
+            foreach (var back in _cardBacks)
+            {
+                back.sprite = cardBack;
+            }
         }
 
         public void Hide()

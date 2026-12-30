@@ -31,16 +31,24 @@ namespace Durak.Client.UI.Windows
         private MotionHandle _scale;
 
         public Observable<Unit> CloseRequested =>
-            _scrim.onClick.AsObservable(destroyCancellationToken).Merge(_close.Clicked);
+            _scrim.onClick.AsObservable(destroyCancellationToken).Merge(_close.Clicked).Where(this, static (_, frame) => frame.IsClosable);
 
         public SoundId OpenSound => _openSound;
         public SoundId CloseSound => _closeSound;
 
         public bool IsShown => gameObject.activeSelf;
 
+        public bool IsClosable { get; private set; } = true;
+
         public bool IsInteractable => _group.interactable;
 
         public int SortingOrder => _canvas.sortingOrder;
+
+        public void SetClosable(bool closable)
+        {
+            IsClosable = closable;
+            _close.gameObject.SetActive(closable);
+        }
 
         public void HideImmediately()
         {

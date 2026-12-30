@@ -610,7 +610,6 @@ MonoBehaviour:
   - {fileID: 8050177759026483919}
   - {fileID: 6964262884243381812}
   - {fileID: 744899618740786677}
-  _cardBack: {fileID: 21300000, guid: c969ae8d90a734d72b56a17b87323e9b, type: 3}
   _lock: {fileID: 32234712019741058}
   _handsByEntry:
   - Cards:

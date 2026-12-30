@@ -68,6 +68,7 @@ namespace Durak.Client.Root
                 .As<IProfileStore>()
                 .WithParameter(Path.Combine(Application.persistentDataPath, "profile.json"));
             builder.RegisterEntryPoint<ProfileSync>();
+            builder.RegisterEntryPoint<SignedInPlayer>().AsSelf();
 
             builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();

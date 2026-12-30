@@ -102,6 +102,7 @@ namespace Durak.Client.Tests.EditMode
             var initializables = container.Resolve<IReadOnlyList<IInitializable>>();
             Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<ProfileSync>());
+            Assert.That(container.Resolve<SignedInPlayer>(), Is.SameAs(initializables.OfType<SignedInPlayer>().Single()));
             Assert.That(container.Resolve<TableCatalog>(), Is.SameAs(initializables.OfType<TableCatalog>().Single()));
             Assert.That(container.Resolve<IProfileStore>(), Is.InstanceOf<JsonProfileStore>());
             Assert.That(container.Resolve<InterruptedMatch>(), Is.SameAs(initializables.OfType<InterruptedMatch>().Single()));

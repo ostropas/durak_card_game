@@ -1,3 +1,4 @@
+using System;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.MainMenu.Navigation;
 using R3;
@@ -33,9 +34,11 @@ namespace Durak.Client.MainMenu.Content
                 case MainMenuTab.Home:
                     view.ShowHome();
                     break;
-                default:
-                    view.ShowPlaceholder();
+                case MainMenuTab.Shop:
+                    view.ShowShop();
                     break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(tab), tab, null);
             }
         }
     }

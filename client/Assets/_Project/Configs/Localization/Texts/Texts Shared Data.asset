@@ -257,11 +257,6 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
-  - m_Id: 1204456308788
-    m_Key: ComingSoon
-    m_Flags: 0
-    m_Metadata:
-      m_Items: []
   - m_Id: 1204456308790
     m_Key: Gold
     m_Flags: 0
@@ -539,6 +534,186 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 293701724192777
     m_Key: NoEvents
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970383912960
+    m_Key: CardBacks
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107264
+    m_Key: TableFelts
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107265
+    m_Key: TestStore
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107266
+    m_Key: LoadingShop
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107267
+    m_Key: ShopNotLoadedRetrying
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107268
+    m_Key: InUse
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107269
+    m_Key: Owned
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107270
+    m_Key: Buy
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107271
+    m_Key: Use
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107272
+    m_Key: GetCrystals
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107273
+    m_Key: MoreToGo
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107274
+    m_Key: OfferClosed
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107275
+    m_Key: EmeraldBack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107276
+    m_Key: BurgundyBack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107277
+    m_Key: MidnightBack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107278
+    m_Key: WalnutBack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107279
+    m_Key: FrostBack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107280
+    m_Key: OnyxBack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107281
+    m_Key: GreenFelt
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107282
+    m_Key: WineFelt
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107283
+    m_Key: NavyFelt
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107284
+    m_Key: MossFelt
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107285
+    m_Key: TobaccoFelt
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107286
+    m_Key: GraphiteFelt
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107287
+    m_Key: CrystalAmount
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107288
+    m_Key: TestPayment
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107289
+    m_Key: TestPaymentCosts
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107290
+    m_Key: Pay
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107291
+    m_Key: CheckingPayment
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107292
+    m_Key: CrystalsAdded
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107293
+    m_Key: CrystalsAreYours
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107294
+    m_Key: PaymentSaved
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107295
+    m_Key: PaymentSavedHint
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107296
+    m_Key: PaymentRefused
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107297
+    m_Key: PaymentRefusedHint
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325970388107298
+    m_Key: Ok
     m_Flags: 0
     m_Metadata:
       m_Items: []

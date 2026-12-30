@@ -32,8 +32,12 @@ namespace Durak.Client.MainMenu.Wallet
                 .Subscribe(_view.Gold, static (coins, gold) => gold.SetAmount(coins))
                 .AddTo(_lifetime);
 
-            Observable.Merge(_view.Gold.AddClicked, _view.Crystals.AddClicked)
-                .Subscribe(_navigation, static (_, navigation) => navigation.Open(MainMenuTab.Shop))
+            _wallet.Crystals
+                .Subscribe(_view.Crystals, static (amount, crystals) => crystals.SetAmount(amount))
+                .AddTo(_lifetime);
+
+            _view.Crystals.AddClicked
+                .Subscribe(_navigation, static (_, navigation) => navigation.OpenCrystals())
                 .AddTo(_lifetime);
         }
     }

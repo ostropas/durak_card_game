@@ -51,7 +51,10 @@ namespace Durak.Client.Tests.EditMode
 
         public FakeWalletModel(long start) => Value = new ReactiveProperty<long>(start);
 
+        public readonly ReactiveProperty<long> CrystalsValue = new();
+
         public ReadOnlyReactiveProperty<long> Coins => Value;
+        public ReadOnlyReactiveProperty<long> Crystals => CrystalsValue;
     }
 
     internal sealed class FakePlayerHeaderView : IPlayerHeaderView
@@ -120,7 +123,7 @@ namespace Durak.Client.Tests.EditMode
 
         public void ShowHome() => Shown.Add("Home");
 
-        public void ShowPlaceholder() => Shown.Add("Placeholder");
+        public void ShowShop() => Shown.Add("Shop");
     }
 
     internal sealed class FakeHomeView : IHomeView
@@ -129,6 +132,7 @@ namespace Durak.Client.Tests.EditMode
         public readonly Subject<Unit> Play = new();
         public readonly Dictionary<int, (long Prize, bool Locked)> Tables = new();
         public readonly List<int> TurnedTo = new();
+        public readonly Dictionary<int, Sprite> CardBacks = new();
 
         public Observable<int> TableRequested => Requests;
         public Observable<Unit> PlayClicked => Play;
@@ -144,7 +148,11 @@ namespace Durak.Client.Tests.EditMode
 
         public void SetTableCount(int count) => TableCount = count;
 
-        public void ShowTable(int index, long prize, bool locked) => Tables[index] = (prize, locked);
+        public void ShowTable(int index, long prize, bool locked, Sprite cardBack)
+        {
+            Tables[index] = (prize, locked);
+            CardBacks[index] = cardBack;
+        }
 
         public void OpenAt(int index) => OpenedAt = index;
 

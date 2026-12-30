@@ -3,7 +3,9 @@ using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Search;
+using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
+using Durak.Client.UI.Looks;
 using Durak.Contracts;
 using R3;
 using VContainer.Unity;
@@ -16,17 +18,28 @@ namespace Durak.Client.MainMenu.Home
         private readonly TableCatalog _catalog;
         private readonly TableAccess _access;
         private readonly OpponentSearch _search;
+        private readonly IProfileModel _profile;
+        private readonly LookPictures _pictures;
         private readonly IScopeLifetime _lifetime;
 
         private IReadOnlyList<CatalogTable> _tables;
         private int _shown;
 
-        public HomePresenter(IHomeView view, TableCatalog catalog, TableAccess access, OpponentSearch search, IScopeLifetime lifetime)
+        public HomePresenter(
+            IHomeView view,
+            TableCatalog catalog,
+            TableAccess access,
+            OpponentSearch search,
+            IProfileModel profile,
+            LookPictures pictures,
+            IScopeLifetime lifetime)
         {
             _view = view;
             _catalog = catalog;
             _access = access;
             _search = search;
+            _profile = profile;
+            _pictures = pictures;
             _lifetime = lifetime;
         }
 
@@ -59,9 +72,10 @@ namespace Durak.Client.MainMenu.Home
                 LayOut(tables);
             }
 
+            var cardBack = _pictures.Get(_profile.Profile.CurrentValue.CardBack).Picture;
             for (var i = 0; i < tables.Count; i++)
             {
-                _view.ShowTable(i, tables[i].Prize, _access.IsLocked(tables[i]));
+                _view.ShowTable(i, tables[i].Prize, _access.IsLocked(tables[i]), cardBack);
             }
 
             ShowPlay();

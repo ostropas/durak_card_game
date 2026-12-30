@@ -15,12 +15,16 @@ using Durak.Client.MainMenu.Events;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Navigation;
+using Durak.Client.MainMenu.Payments;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
+using Durak.Client.MainMenu.Shop;
 using Durak.Client.MainMenu.Wallet;
+using Durak.Client.Root.Looks;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
+using Durak.Client.UI.Looks;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
@@ -49,6 +53,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeApiClient _api;
         private FakeRealtimeClient _client;
         private FakeAudio _audio;
+        private LookPictures _pictures;
 
         [SetUp]
         public void SetUp()
@@ -58,6 +63,7 @@ namespace Durak.Client.Tests.EditMode
             _api = new FakeApiClient();
             _client = new FakeRealtimeClient();
             _audio = new FakeAudio();
+            _pictures = ShopGoods.Pictures();
         }
 
         [TearDown]
@@ -78,6 +84,10 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(presenters, Has.Exactly(1).InstanceOf<ContentPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<HomePresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<EventsPresenter>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<ShopPresenter>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<ShopService>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<PaymentService>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<FeltPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<SearchPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<OpponentSearch>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<WindowService>());
@@ -102,6 +112,37 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_audio.Played, Is.EqualTo(new[] { SoundId.Click }));
             Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(table.Id)) }));
+        }
+
+        [Test]
+        public void EveryCellOfTheShop_SoundsAndLeadsToItsWindow()
+        {
+            var canvas = CopyMainMenuCanvas();
+            using var container = Install(canvas, static exception => throw exception);
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _api.AnswerShop(ShopGoods.Shop());
+
+            var looks = canvas.GetComponentsInChildren<LookCell>(true);
+            Assert.That(canvas.GetComponentsInChildren<PackCell>(true), Has.Length.EqualTo(2));
+            Assert.That(looks, Has.Length.EqualTo(3));
+            var tapped = new List<LookId>();
+            using var taps = canvas.GetComponentInChildren<ShopView>(true).LookClicked.Subscribe(tapped.Add);
+            foreach (var button in looks.Select(look => look.GetComponentInChildren<UiButton>(true)))
+            {
+                button.GetComponent<ButtonFeedback>().OnPointerClick(null);
+                button.GetComponent<Button>().onClick.Invoke();
+            }
+
+            Assert.That(_audio.Played.Take(3), Is.All.EqualTo(SoundId.Click));
+            Assert.That(tapped, Is.EquivalentTo(new[] { LookId.WalnutBack, LookId.FrostBack, LookId.NavyFelt }));
+        }
+
+        [Test]
+        public void OnlyTheCrystals_HaveAPlus()
+        {
+            var pills = CopyMainMenuCanvas().GetComponentInChildren<WalletView>(true).GetComponentsInChildren<CurrencyPill>(true);
+
+            Assert.That(pills.Where(pill => pill.GetComponentInChildren<UiButton>(true)).Select(pill => pill.name), Is.EqualTo(new[] { "Pill_Crystals" }));
         }
 
         [Test]
@@ -176,13 +217,14 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
             builder.RegisterInstance<IRealtimeClient>(_client);
             builder.RegisterInstance(new InterruptedMatch(_client, new ScopeLifetime()));
+            builder.RegisterInstance(new SignedInPlayer(_client, new ScopeLifetime()));
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance<ITexts>(new FakeTexts());
             builder.RegisterInstance<ISettingsModel>(new FakeSettings());
             builder.RegisterInstance<IBackButton>(new FakeBackButton());
-            builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());
+            builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider().Add(_pictures.Get(LookId.GreenFelt).FeltAddress, Texture2D.blackTexture));
             builder.RegisterInstance<IAudioService>(_audio);
             builder.RegisterInstance<IHapticsService>(new FakeHaptics());
             builder.RegisterInstance(new ManualMotionDispatcher().Scheduler);
@@ -194,6 +236,9 @@ namespace Durak.Client.Tests.EditMode
                 canvas.GetComponentInChildren<HomeView>(true),
                 canvas.GetComponentInChildren<EventsView>(true),
                 AssetDatabase.LoadAssetAtPath<EventLooks>("Assets/_Project/Configs/UI/EventLooks.asset"),
+                canvas.GetComponentInChildren<ShopView>(true),
+                _pictures,
+                canvas.GetComponentInChildren<FeltView>(true),
                 canvas.GetComponentInChildren<SearchView>(true),
                 (RectTransform)canvas.transform.Find("Windows"));
             return builder.Build();

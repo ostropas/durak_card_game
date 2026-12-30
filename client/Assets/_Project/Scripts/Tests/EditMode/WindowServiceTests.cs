@@ -137,6 +137,23 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void AWindowThatIsNotClosable_IgnoresTheScrimAndTheBackButtonUntilItIs()
+        {
+            Open<SettingsPresenter>();
+            var window = SingleWindow();
+            window.SetClosable(false);
+
+            window.transform.Find("Scrim").GetComponent<Button>().onClick.Invoke();
+            _back.Presses.OnNext(Unit.Default);
+            Assert.That(window.IsShown, Is.True);
+            Assert.That(window.transform.Find("Panel/Top/Button_Close").gameObject.activeSelf, Is.False);
+
+            window.SetClosable(true);
+            _back.Presses.OnNext(Unit.Default);
+            Assert.That(window.IsShown, Is.False);
+        }
+
+        [Test]
         public void BackButton_ClosesTheTopWindowOnly()
         {
             Open<SettingsPresenter>();

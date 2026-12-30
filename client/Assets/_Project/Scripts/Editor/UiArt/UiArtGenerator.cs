@@ -22,7 +22,7 @@ namespace Durak.Client.Editor.UiArt
         private const string IconsSourceFolder = SvgSourceRoot + "/Icons";
         private const string SuitsSourceFolder = SvgSourceRoot + "/Suits";
         private const string AtlasPath = ArtRoot + "/UI_Common.spriteatlasv2";
-        private const string FeltPath = TexturesFolder + "/felt.png";
+        private const string ClothPath = TexturesFolder + "/cloth.png";
         private const string ThemeFolder = "Assets/_Project/Configs/UI";
         private const string ThemePath = ThemeFolder + "/UiTheme.asset";
         private const int IconTextureSize = 128;
@@ -39,7 +39,7 @@ namespace Durak.Client.Editor.UiArt
                 WritePng(SpritePath(style), style.TextureWidth, style.TextureHeight, ShapeRasterizer.Rasterize(style));
             }
 
-            WritePng(FeltPath, FeltTextures.FeltWidth, FeltTextures.FeltHeight, FeltTextures.Background());
+            WriteFelts();
             var vectorSprites = new List<string>(RasterizeSvgs(IconsSourceFolder, IconsFolder));
             vectorSprites.AddRange(RasterizeSvgs(SuitsSourceFolder, SuitsFolder));
             AssetDatabase.Refresh();
@@ -53,7 +53,12 @@ namespace Durak.Client.Editor.UiArt
                     ConfigureSprite(SpritePath(style), style.SpriteBorder);
                 }
 
-                ConfigureFelt();
+                foreach (var felt in FeltTextures.ColorsFromTheLightOut.Keys)
+                {
+                    ConfigureFelt(FeltPath(felt));
+                    ConfigureSprite(SwatchPath(felt), Vector4.zero);
+                }
+
                 foreach (var path in vectorSprites)
                 {
                     ConfigureSprite(path, Vector4.zero);
@@ -70,6 +75,28 @@ namespace Durak.Client.Editor.UiArt
         }
 
         private static string SpritePath(ShapeStyle style) => $"{SpritesFolder}/{style.Name}.png";
+
+        private static string FeltPath(string felt) => $"{TexturesFolder}/felt_{felt}.png";
+
+        private static string SwatchPath(string felt) => $"{SpritesFolder}/swatch_felt_{felt}.png";
+
+        private static void WriteFelts()
+        {
+            var cloth = new Texture2D(2, 2);
+            try
+            {
+                cloth.LoadImage(File.ReadAllBytes(ClothPath));
+                foreach (var (felt, colors) in FeltTextures.ColorsFromTheLightOut)
+                {
+                    WritePng(FeltPath(felt), FeltTextures.FeltWidth, FeltTextures.FeltHeight, FeltTextures.Background(colors));
+                    WritePng(SwatchPath(felt), FeltTextures.SwatchWidth, FeltTextures.SwatchHeight, FeltTextures.Swatch(colors, cloth));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(cloth);
+            }
+        }
 
         private static void WritePng(string path, int width, int height, Color[] pixels)
         {
@@ -109,9 +136,9 @@ namespace Durak.Client.Editor.UiArt
             importer.SaveAndReimport();
         }
 
-        private static void ConfigureFelt()
+        private static void ConfigureFelt(string path)
         {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(FeltPath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType = TextureImporterType.Default;
             importer.mipmapEnabled = false;
             importer.wrapMode = TextureWrapMode.Clamp;
