@@ -57,8 +57,6 @@ internal sealed class TestServer : IDisposable
 
     public PlayerStore Players => _factory.Services.GetRequiredService<PlayerStore>();
 
-    public ShopStore Shop => _factory.Services.GetRequiredService<ShopStore>();
-
     public MatchStore Matches => _factory.Services.GetRequiredService<MatchStore>();
 
     public IMatchLog Log => _factory.Services.GetRequiredService<IMatchLog>();

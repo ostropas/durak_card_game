@@ -11,20 +11,7 @@ namespace Durak.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<long>(
-                name: "crystals",
-                table: "wallets",
-                type: "bigint",
-                nullable: false,
-                defaultValue: 0L);
-
-            migrationBuilder.AddColumn<long>(
-                name: "crystals",
-                table: "reward_grants",
-                type: "bigint",
-                nullable: false,
-                defaultValue: 0L);
-
+            // Players first: the running server locks a player before the wallet and the grants, and the other order could deadlock with it.
             migrationBuilder.AddColumn<string>(
                 name: "card_back",
                 table: "players",
@@ -38,6 +25,20 @@ namespace Durak.Persistence.Migrations
                 type: "text",
                 nullable: false,
                 defaultValue: "GreenFelt");
+
+            migrationBuilder.AddColumn<long>(
+                name: "crystals",
+                table: "wallets",
+                type: "bigint",
+                nullable: false,
+                defaultValue: 0L);
+
+            migrationBuilder.AddColumn<long>(
+                name: "crystals",
+                table: "reward_grants",
+                type: "bigint",
+                nullable: false,
+                defaultValue: 0L);
 
             migrationBuilder.CreateTable(
                 name: "offers",
