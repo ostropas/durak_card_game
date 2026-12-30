@@ -16,6 +16,10 @@ internal sealed class TestServer : IDisposable
 {
     public const string DatabaseSetting = "ConnectionStrings:Durak";
 
+    public const int FreeTable = 1;
+
+    public static readonly MatchTable FreeMatchTable = new(FreeTable, TimeSpan.FromSeconds(30));
+
     private readonly WebApplicationFactory<Program> _factory;
     private readonly OpenRequests _requests = new();
 
@@ -71,6 +75,15 @@ internal sealed class TestServer : IDisposable
     public DurakDbContext OpenDatabase()
     {
         return _factory.Services.GetRequiredService<IDbContextFactory<DurakDbContext>>().CreateDbContext();
+    }
+
+    public async Task<int> AddTableAsync(long entry, long prize, int? minRating = null, int turnSeconds = 30, DateTimeOffset? opensAt = null, DateTimeOffset? closesAt = null)
+    {
+        await using var database = OpenDatabase();
+        var id = await database.Tables.MaxAsync(table => (int?)table.Id) + 1 ?? 1;
+        database.Tables.Add(new Table { Id = id, Entry = entry, Prize = prize, MinRating = minRating, TurnSeconds = turnSeconds, OpensAt = opensAt, ClosesAt = closesAt });
+        await database.SaveChangesAsync();
+        return id;
     }
 
     public void Stop()

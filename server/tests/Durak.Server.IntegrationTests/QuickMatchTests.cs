@@ -14,7 +14,9 @@ public sealed class QuickMatchTests
 
     private static readonly (string, string) DealtOnlyToSeatedPlayers = ("Matches:SeatingTime", "01:00:00");
 
-    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin()));
+    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TestServer.FreeTable)));
+
+    private static readonly Envelope ReturnToTheMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TableId: null)));
 
     [Fact]
     public async Task Player_PlaysAWholeMatchAgainstABot()
@@ -52,7 +54,7 @@ public sealed class QuickMatchTests
 
         var (client, second) = await server.ReceiveWelcomeAsync("alice");
         using var _1 = client;
-        await client.SendAsync(QuickMatch);
+        await client.SendAsync(ReturnToTheMatch);
 
         Assert.Null(first.ActiveMatchId);
         Assert.Equal(before, second.ActiveMatchId);
@@ -100,9 +102,14 @@ public sealed class QuickMatchTests
         var (bob, _) = await server.SignInAsync("bob");
         using var _1 = bob;
         await bob.SendAsync(QuickMatch);
-        await bob.SendAsync(new Envelope(MessageType.Ping, 1, []));
+        var found = bob.ReceiveAsync<MatchFound>(MessageType.MatchFound);
+        while (!found.IsCompleted)
+        {
+            server.Time.Advance(TimeSpan.FromMilliseconds(100));
+            await Task.Delay(10);
+        }
 
-        Assert.Equal(MessageType.Pong, (await bob.ReceiveAsync()).Type);
+        Assert.Contains(new MatchSeat(IsBot: true), (await found).Seats);
         alice.Dispose();
     }
 
@@ -133,7 +140,7 @@ public sealed class QuickMatchTests
 
         var (returned, welcome) = await server.ReceiveWelcomeAsync("alice");
         using var _3 = returned;
-        await returned.SendAsync(QuickMatch);
+        await returned.SendAsync(ReturnToTheMatch);
 
         Assert.Equal(match, welcome.ActiveMatchId);
         Assert.Equal(SeatStatus.Connected, await ReceiveStatusAsync(bob));

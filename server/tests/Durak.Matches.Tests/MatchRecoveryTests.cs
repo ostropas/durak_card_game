@@ -11,10 +11,13 @@ namespace Durak.Matches.Tests;
 
 public sealed class MatchRecoveryTests : IDisposable
 {
+    private const int OpenTable = 3;
+
     private readonly Inboxes _inboxes = new();
     private readonly StubMatchLogs _logs = new();
     private readonly StubMatchResults _results = new();
     private readonly FakeTimeProvider _time = new();
+    private readonly StubTables _tables = new(new TableTerms(new MatchTable(OpenTable, TurnTime), Entry: 0, MinRating: null));
     private readonly MatchRegistry _matches;
 
     public MatchRecoveryTests()
@@ -50,8 +53,10 @@ public sealed class MatchRecoveryTests : IDisposable
         await _matches.RestoreAsync(Alice, CancellationToken.None);
         _time.Advance(ReturnTime / 2);
         _matches.TryRejoin(new Participant(Alice, _inboxes));
+        var found = await NextAsync<MatchFound>(Alice, MessageType.MatchFound);
         var snapshot = await SnapshotAsync(Alice);
 
+        Assert.Equal(Table.Id, found.TableId);
         Assert.Equal([4], log.Takeovers);
         Assert.Equal((MatchId, MatchId), (_matches.FindMatch(Alice), _matches.FindMatch(Bob)));
         Assert.Equal(4, snapshot.StateVersion);
@@ -120,7 +125,7 @@ public sealed class MatchRecoveryTests : IDisposable
     public async Task MatchFinishedInItsLog_IsOnlyRecorded()
     {
         var (log, _) = await StoreAsync(moves: 3);
-        _matches.Start(new Participant(Alice, _inboxes));
+        _matches.Start(Table, new Participant(Alice, _inboxes));
         await log.AppendAsync(MatchId, 4, 0, new GameCommand.Concede(), CancellationToken.None);
 
         await _matches.RestoreAsync(Bob, CancellationToken.None);
@@ -179,10 +184,23 @@ public sealed class MatchRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task VoidMatch_TellsItsPlayersWhatCameBack()
+    {
+        var (log, _) = await StoreAsync(moves: 3);
+        log.RulesVersion = DurakGame.RulesVersion + 1;
+        log.Refunded = [new ChangedProfile(Alice, new PlayerProfile("Alice", 1100, 990, 4)), new ChangedProfile(Bob, new PlayerProfile("Bob", 700, 1010, 9))];
+
+        await _matches.RestoreAsync(Alice, CancellationToken.None);
+
+        Assert.Equal(new ProfileChanged("Alice", 1100, 990, 4), await NextAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
+        Assert.Equal(new ProfileChanged("Bob", 700, 1010, 9), await NextAsync<ProfileChanged>(Bob, MessageType.ProfileChanged));
+    }
+
+    [Fact]
     public async Task PlayerInAnotherMatch_StaysInItAndTheOldOneIsVoid()
     {
         var (log, _) = await StoreAsync(moves: 3);
-        _matches.Start(new Participant(Alice, _inboxes));
+        _matches.Start(Table, new Participant(Alice, _inboxes));
         var running = _matches.FindMatch(Alice);
 
         await _matches.RestoreAsync(Alice, CancellationToken.None);
@@ -200,7 +218,7 @@ public sealed class MatchRecoveryTests : IDisposable
         log.AfterTakeover = () =>
         {
             log.AfterTakeover = () => Task.CompletedTask;
-            _matches.Start(new Participant(Alice, _inboxes));
+            _matches.Start(Table, new Participant(Alice, _inboxes));
             return Task.CompletedTask;
         };
 
@@ -255,8 +273,8 @@ public sealed class MatchRecoveryTests : IDisposable
     public async Task SearchingPlayerWhoseMatchIsRestored_ReturnsToItInsteadOfABot()
     {
         await StoreAsync(moves: 3);
-        var matchmaker = new Matchmaker(_matches, _time, Options);
-        matchmaker.Join(Alice, _inboxes);
+        var matchmaker = new Matchmaker(_matches, _tables, new StubProfiles(), _time, Options);
+        await matchmaker.JoinAsync(Alice, _inboxes, OpenTable, CancellationToken.None);
 
         await _matches.RestoreAsync(Bob, CancellationToken.None);
         _time.Advance(Options.BotDelay);
@@ -270,11 +288,11 @@ public sealed class MatchRecoveryTests : IDisposable
     {
         var carol = new PlayerId(new Guid(3, 0, 0, new byte[8]));
         await StoreAsync(moves: 3);
-        var matchmaker = new Matchmaker(_matches, _time, Options);
-        matchmaker.Join(Alice, _inboxes);
+        var matchmaker = new Matchmaker(_matches, _tables, new StubProfiles(), _time, Options);
+        await matchmaker.JoinAsync(Alice, _inboxes, OpenTable, CancellationToken.None);
 
         await _matches.RestoreAsync(Bob, CancellationToken.None);
-        matchmaker.Join(carol, _inboxes);
+        await matchmaker.JoinAsync(carol, _inboxes, OpenTable, CancellationToken.None);
 
         Assert.Equal(MatchId, (await NextAsync<MatchFound>(Alice, MessageType.MatchFound)).MatchId);
         Assert.Null(_matches.FindMatch(carol));
@@ -301,7 +319,7 @@ public sealed class MatchRecoveryTests : IDisposable
             log.Add(move);
         }
 
-        return (new MatchHeader(MatchId, seed, DateTimeOffset.UnixEpoch, [Alice, Bob]), game, log);
+        return (new MatchHeader(MatchId, seed, DateTimeOffset.UnixEpoch, [Alice, Bob], Table), game, log);
     }
 
     private static List<StoredMove> NextMoves(DurakGame game)

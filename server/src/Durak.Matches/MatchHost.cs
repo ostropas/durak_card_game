@@ -14,6 +14,7 @@ public sealed class MatchHost
 
     private readonly Channel<Post> _mailbox = Channel.CreateUnbounded<Post>(new UnboundedChannelOptions { SingleReader = true });
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly MatchTable _table;
     private readonly DurakGame _game;
     private readonly byte[] _seed;
     private readonly ImmutableArray<Seat> _seats;
@@ -30,8 +31,9 @@ public sealed class MatchHost
     private ITimer? _turnTimer;
     private ITimer? _botTimer;
 
-    public MatchHost(Guid id, DurakGame game, byte[] seed, IReadOnlyCollection<Participant> participants, IPlayerMessenger messenger, IMatchLog log, TimeProvider time, MatchOptions options, IRandomSource botPace)
+    public MatchHost(Guid id, MatchTable table, DurakGame game, byte[] seed, IReadOnlyCollection<Participant> participants, IPlayerMessenger messenger, IMatchLog log, TimeProvider time, MatchOptions options, IRandomSource botPace)
     {
+        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(seed);
         ArgumentNullException.ThrowIfNull(participants);
@@ -42,6 +44,7 @@ public sealed class MatchHost
         ArgumentNullException.ThrowIfNull(botPace);
 
         Id = id;
+        _table = table;
         _game = game;
         _seed = seed;
         _seats = [.. game.Seats.Select(player => new Seat(player, participants.SingleOrDefault(participant => participant.Player == player)))];
@@ -209,7 +212,7 @@ public sealed class MatchHost
     {
         MatchSeat[] seats = [.. _seats.Select(seat => new MatchSeat(seat.IsBot))];
 
-        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats));
+        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats, _table.Id));
         if (_isDealt)
         {
             SendSnapshot(player);
@@ -249,11 +252,17 @@ public sealed class MatchHost
             return;
         }
 
-        var header = new MatchHeader(Id, _seed, _time.GetUtcNow(), HumansBySeat());
-        await WriteAsync(limit => _log.OpenAsync(header, limit));
+        var header = new MatchHeader(Id, _seed, _time.GetUtcNow(), HumansBySeat(), _table);
+        IReadOnlyList<ChangedProfile> charged = [];
+        await WriteAsync(async limit => charged = await _log.OpenAsync(header, limit));
         _isDealt = true;
         _seatingTimer?.Dispose();
         StartTurn();
+        foreach (var (player, profile) in charged)
+        {
+            _messenger.Send(player, profile.ToEnvelope());
+        }
+
         foreach (var seat in _humans)
         {
             SendSnapshot(seat.Player);
@@ -447,7 +456,7 @@ public sealed class MatchHost
         var version = StateVersion;
         _turnTimer?.Dispose();
         _turnStartedAt = _time.GetTimestamp();
-        _turnTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.TurnExpired(version)), null, _options.TurnTime, Timeout.InfiniteTimeSpan);
+        _turnTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.TurnExpired(version)), null, _table.TurnTime, Timeout.InfiniteTimeSpan);
 
         StopBotTurn();
         EnsureBotTurn();
@@ -515,13 +524,13 @@ public sealed class MatchHost
 
     private SeatClock[] Clocks()
     {
-        var left = _options.TurnTime - _time.GetElapsedTime(_turnStartedAt);
+        var left = _table.TurnTime - _time.GetElapsedTime(_turnStartedAt);
         var remaining = (int)Math.Max(left.TotalMilliseconds, 0);
         return
         [
             .. _humans
                 .Where(seat => seat.Status != SeatStatus.PlayedByBot && IdleMoveOf(seat.Player) is not null)
-                .Select(seat => new SeatClock(_seats.IndexOf(seat), remaining, (int)_options.TurnTime.TotalMilliseconds)),
+                .Select(seat => new SeatClock(_seats.IndexOf(seat), remaining, (int)_table.TurnTime.TotalMilliseconds)),
         ];
     }
 

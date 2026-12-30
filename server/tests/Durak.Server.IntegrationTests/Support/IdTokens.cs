@@ -39,22 +39,37 @@ internal sealed class IdTokens : IDisposable
         });
     }
 
-    public string IssueWithForeignKey(string uid)
+    private string IssueWithForeignKey(string uid)
     {
         return Issue(uid, signedWith: new SigningCredentials(new RsaSecurityKey(_foreignRsa) { KeyId = "test" }, SecurityAlgorithms.RsaSha256));
     }
 
     // The public key is known to everyone, so it must not be accepted as a shared secret.
-    public string IssueSignedWithThePublicKey(string uid)
+    private string IssueSignedWithThePublicKey(string uid)
     {
         var secret = new SymmetricSecurityKey(_rsa.ExportSubjectPublicKeyInfo()) { KeyId = "test" };
         return Issue(uid, signedWith: new SigningCredentials(secret, SecurityAlgorithms.HmacSha256));
     }
 
-    public static string IssueUnsigned(string uid)
+    private static string IssueUnsigned(string uid)
     {
         var claims = $$"""{"iss":"{{Issuer}}","aud":"{{ProjectId}}","sub":"{{uid}}","exp":{{DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds()}}}""";
         return $"{Base64UrlEncoder.Encode("""{"alg":"none"}""")}.{Base64UrlEncoder.Encode(claims)}.";
+    }
+
+    public string IssueBad(string kind, string uid)
+    {
+        return kind switch
+        {
+            "garbage" => "not-a-token",
+            "expired" => Issue(uid, expiresIn: TimeSpan.FromMinutes(-10)),
+            "another project" => Issue(uid, audience: "another-project"),
+            "another issuer" => Issue(uid, issuer: "https://securetoken.google.com/another-project"),
+            "foreign key" => IssueWithForeignKey(uid),
+            "public key as a secret" => IssueSignedWithThePublicKey(uid),
+            "unsigned" => IssueUnsigned(uid),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
     }
 
     public void Dispose()

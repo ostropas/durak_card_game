@@ -4,7 +4,7 @@ namespace Durak.Matches;
 
 public interface IMatchLog
 {
-    Task OpenAsync(MatchHeader header, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ChangedProfile>> OpenAsync(MatchHeader header, CancellationToken cancellationToken);
 
     Task AppendAsync(Guid matchId, int sequence, int seat, GameCommand command, CancellationToken cancellationToken);
 
@@ -14,5 +14,5 @@ public interface IMatchLog
 
     Task<bool> TryTakeOverAsync(Guid matchId, int sequence, CancellationToken cancellationToken);
 
-    Task<bool> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ChangedProfile>?> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken);
 }

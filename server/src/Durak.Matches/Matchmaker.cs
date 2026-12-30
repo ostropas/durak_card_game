@@ -1,30 +1,56 @@
+using Durak.Contracts;
 using Durak.Domain;
 
 namespace Durak.Matches;
 
-public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOptions options)
+public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPlayerProfiles players, TimeProvider time, MatchOptions options)
 {
     private readonly Lock _gate = new();
-    private Search? _waiting;
+    private readonly Dictionary<PlayerId, Search> _searches = [];
 
-    public void Join(PlayerId player, object connection)
+    public async Task<QueueRefusalReason?> JoinAsync(PlayerId player, object connection, int? tableId, CancellationToken cancellationToken)
     {
+        var participant = new Participant(player, connection);
+        var join = new Search(participant, waitsAt: null);
         lock (_gate)
         {
-            if (matches.TryRejoin(new Participant(player, connection)))
+            Stop(player);
+            if (matches.TryRejoin(participant))
             {
-                return;
+                return null;
             }
 
-            var waiting = _waiting;
-            StopWaiting();
-            if (waiting is null || waiting.Participant.Player == player || matches.TryRejoin(waiting.Participant))
+            if (tableId is null)
             {
-                Wait(new Participant(player, connection));
-                return;
+                return QueueRefusalReason.NoRunningMatch;
             }
 
-            matches.Start(waiting.Participant, new Participant(player, connection));
+            _searches[player] = join;
+        }
+
+        var terms = await tables.FindOpenAsync(tableId.Value, cancellationToken);
+        var refusal = terms is null ? QueueRefusalReason.TableClosed : terms.RefusalFor(await ReadProfileAsync(player, cancellationToken));
+
+        lock (_gate)
+        {
+            if (IsAbandoned(join))
+            {
+                return null;
+            }
+
+            Stop(player);
+            if (matches.TryRejoin(participant))
+            {
+                return null;
+            }
+
+            if (terms is null || refusal is not null)
+            {
+                return refusal;
+            }
+
+            Seat(participant, terms.Table);
+            return null;
         }
     }
 
@@ -32,44 +58,79 @@ public sealed class Matchmaker(MatchRegistry matches, TimeProvider time, MatchOp
     {
         lock (_gate)
         {
-            if (_waiting?.Participant.Connection == connection)
+            if (_searches.Values.FirstOrDefault(search => search.Participant.Connection == connection) is { } search)
             {
-                StopWaiting();
+                Stop(search.Participant.Player);
             }
         }
     }
 
-    private void Wait(Participant participant)
+    private async Task<PlayerProfile> ReadProfileAsync(PlayerId player, CancellationToken cancellationToken)
     {
-        var search = new Search(participant);
-        _waiting = search;
-        search.BotTimer = time.CreateTimer(_ => PlayAgainstBot(search), null, options.BotDelay, Timeout.InfiniteTimeSpan);
+        return await players.FindProfileAsync(player, cancellationToken) ?? throw new InvalidOperationException($"Player {player.Value} has no profile.");
     }
 
-    private void PlayAgainstBot(Search search)
+    private void Seat(Participant participant, MatchTable table)
+    {
+        var waiting = _searches.Values.FirstOrDefault(search => search.WaitsAt?.Id == table.Id);
+        if (waiting is null)
+        {
+            Wait(participant, table);
+            return;
+        }
+
+        Stop(waiting.Participant.Player);
+        if (matches.TryRejoin(waiting.Participant))
+        {
+            Wait(participant, table);
+            return;
+        }
+
+        matches.Start(table, waiting.Participant, participant);
+    }
+
+    private void Wait(Participant participant, MatchTable table)
+    {
+        var search = new Search(participant, table);
+        _searches[participant.Player] = search;
+        search.BotTimer = time.CreateTimer(_ => PlayAgainstBot(search, table), null, options.BotDelay, Timeout.InfiniteTimeSpan);
+    }
+
+    private void PlayAgainstBot(Search search, MatchTable table)
     {
         lock (_gate)
         {
-            if (_waiting == search)
+            if (IsAbandoned(search))
             {
-                StopWaiting();
-                if (!matches.TryRejoin(search.Participant))
-                {
-                    matches.Start(search.Participant);
-                }
+                return;
+            }
+
+            Stop(search.Participant.Player);
+            if (!matches.TryRejoin(search.Participant))
+            {
+                matches.Start(table, search.Participant);
             }
         }
     }
 
-    private void StopWaiting()
+    private bool IsAbandoned(Search search)
     {
-        _waiting?.BotTimer?.Dispose();
-        _waiting = null;
+        return _searches.GetValueOrDefault(search.Participant.Player) != search;
     }
 
-    private sealed class Search(Participant participant)
+    private void Stop(PlayerId player)
+    {
+        if (_searches.Remove(player, out var search))
+        {
+            search.BotTimer?.Dispose();
+        }
+    }
+
+    private sealed class Search(Participant participant, MatchTable? waitsAt)
     {
         public Participant Participant { get; } = participant;
+
+        public MatchTable? WaitsAt { get; } = waitsAt;
 
         public ITimer? BotTimer { get; set; }
     }

@@ -25,9 +25,10 @@ internal sealed class HostedDuel
 
     public static readonly TimeSpan SeatingTime = TimeSpan.FromSeconds(8);
 
+    public static readonly MatchTable Table = new(7, TurnTime);
+
     public static readonly MatchOptions Options = new()
     {
-        TurnTime = TurnTime,
         ReturnTime = ReturnTime,
         MinBotThinkTime = TimeSpan.FromSeconds(1),
         MaxBotThinkTime = TimeSpan.FromSeconds(2),
@@ -47,7 +48,7 @@ internal sealed class HostedDuel
     private HostedDuel(DurakGame game, PlayerId[] bots, IRandomSource? botPace = null, bool seated = true)
     {
         _connections = game.Seats.Except(bots).ToDictionary(player => player, _ => new object());
-        _host = new MatchHost(MatchId, game, Seed, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Log, Time, Options, botPace ?? BotPace);
+        _host = new MatchHost(MatchId, Table, game, Seed, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Log, Time, Options, botPace ?? BotPace);
         Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
         if (seated)
         {

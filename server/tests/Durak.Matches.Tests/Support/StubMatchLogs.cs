@@ -12,7 +12,7 @@ internal sealed class StubMatchLogs : IMatchLog
         return _logs.GetOrAdd(matchId, static _ => new MemoryMatchLog());
     }
 
-    public Task OpenAsync(MatchHeader header, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ChangedProfile>> OpenAsync(MatchHeader header, CancellationToken cancellationToken)
     {
         return Of(header.MatchId).OpenAsync(header, cancellationToken);
     }
@@ -38,7 +38,7 @@ internal sealed class StubMatchLogs : IMatchLog
         return Of(matchId).TryTakeOverAsync(matchId, sequence, cancellationToken);
     }
 
-    public Task<bool> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ChangedProfile>?> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
     {
         return Of(matchId).TryVoidAsync(matchId, sequence, cancellationToken);
     }

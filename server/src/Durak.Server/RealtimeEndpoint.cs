@@ -171,8 +171,8 @@ internal sealed partial class RealtimeEndpoint(
                 break;
 
             case MessageType.QueueJoin:
-                _ = ProtocolSerializer.Deserialize<QueueJoin>(envelope.Payload);
-                matchmaker.Join(player, connection);
+                var join = ProtocolSerializer.Deserialize<QueueJoin>(envelope.Payload);
+                _ = JoinAsync(player, connection, envelope.RequestId, join.TableId);
                 break;
 
             case MessageType.QueueLeave:
@@ -195,6 +195,26 @@ internal sealed partial class RealtimeEndpoint(
                 break;
         }
     }
+
+    private async Task JoinAsync(PlayerId player, PlayerConnection connection, uint requestId, int? tableId)
+    {
+        using var limit = new CancellationTokenSource(_options.HelloDeadline, time);
+        try
+        {
+            if (await matchmaker.JoinAsync(player, connection, tableId, limit.Token) is { } reason)
+            {
+                connection.Send(new Envelope(MessageType.QueueRefused, requestId, ProtocolSerializer.Serialize(new QueueRefused(reason))));
+            }
+        }
+        catch (Exception exception)
+        {
+            LogNoCheck(exception, player.Value, tableId);
+            connection.Close(WebSocketCloseStatus.InternalServerError);
+        }
+    }
+
+    [LoggerMessage(LogLevel.Error, "The join of player {PlayerId} at table {TableId} cannot be checked")]
+    private partial void LogNoCheck(Exception exception, Guid playerId, int? tableId);
 
     [LoggerMessage(LogLevel.Error, "The profile or the match of player {PlayerId} is not available")]
     private partial void LogNoProfile(Exception exception, Guid playerId);

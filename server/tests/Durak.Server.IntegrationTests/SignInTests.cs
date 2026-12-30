@@ -48,19 +48,8 @@ public sealed class SignInTests
     {
         using var server = new TestServer();
         using var client = await server.ConnectAsync();
-        var token = kind switch
-        {
-            "garbage" => "not-a-token",
-            "expired" => server.Tokens.Issue("alice", expiresIn: TimeSpan.FromMinutes(-10)),
-            "another project" => server.Tokens.Issue("alice", audience: "another-project"),
-            "another issuer" => server.Tokens.Issue("alice", issuer: "https://securetoken.google.com/another-project"),
-            "foreign key" => server.Tokens.IssueWithForeignKey("alice"),
-            "public key as a secret" => server.Tokens.IssueSignedWithThePublicKey("alice"),
-            "unsigned" => IdTokens.IssueUnsigned("alice"),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-        };
 
-        await client.SendHelloAsync(token);
+        await client.SendHelloAsync(server.Tokens.IssueBad(kind, "alice"));
 
         Assert.Equal(WebSocketCloseStatus.PolicyViolation, await client.ReceiveCloseAsync());
     }
@@ -105,16 +94,16 @@ public sealed class SignInTests
     }
 
     [Fact]
-    public async Task ClientFromBeforeTheTransfer_IsToldToUpdate()
+    public async Task ClientFromBeforeTheTables_IsToldToUpdate()
     {
         using var server = new TestServer();
         using var client = await server.ConnectAsync();
 
-        await client.SendHelloAsync(server.Tokens.Issue("alice"), protocolVersion: 1);
+        await client.SendHelloAsync(server.Tokens.Issue("alice"), protocolVersion: 2);
 
         var refusal = await client.ReceiveAsync();
         Assert.Equal(MessageType.UpdateRequired, refusal.Type);
-        Assert.Equal(new UpdateRequired(2), ProtocolSerializer.Deserialize<UpdateRequired>(refusal.Payload));
+        Assert.Equal(new UpdateRequired(3), ProtocolSerializer.Deserialize<UpdateRequired>(refusal.Payload));
     }
 
     [Fact]

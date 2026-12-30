@@ -1,3 +1,5 @@
+using Durak.Matches;
+
 namespace Durak.Persistence;
 
 public sealed class Player
@@ -15,4 +17,9 @@ public sealed class Player
     public required Wallet Wallet { get; init; }
 
     public required PlayerStats Stats { get; init; }
+
+    public PlayerProfile ToProfile()
+    {
+        return new PlayerProfile(Nickname, Wallet.Coins, Stats.Rating, Version);
+    }
 }

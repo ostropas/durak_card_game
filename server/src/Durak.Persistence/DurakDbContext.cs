@@ -6,6 +6,8 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
 {
     public DbSet<Player> Players => Set<Player>();
 
+    public DbSet<Table> Tables => Set<Table>();
+
     public DbSet<Match> Matches => Set<Match>();
 
     public DbSet<MatchParticipant> MatchParticipants => Set<MatchParticipant>();
@@ -26,6 +28,17 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
             .ToDictionaryAsync(player => player.Id, cancellationToken);
     }
 
+    internal void Grant(Player player, GrantSource source, string sourceId, long coins, DateTimeOffset grantedAt)
+    {
+        if (coins == 0)
+        {
+            return;
+        }
+
+        player.Wallet.Coins += coins;
+        RewardGrants.Add(new RewardGrant { SourceType = source, SourceId = sourceId, PlayerId = player.Id, Coins = coins, GrantedAt = grantedAt });
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -38,7 +51,21 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
         });
         modelBuilder.Entity<Wallet>().ToTable("wallets").HasKey(wallet => wallet.PlayerId);
         modelBuilder.Entity<PlayerStats>().ToTable("player_stats").HasKey(stats => stats.PlayerId);
-        modelBuilder.Entity<Match>().HasMany(match => match.Participants).WithOne().HasForeignKey(participant => participant.MatchId);
+        modelBuilder.Entity<Table>(table =>
+        {
+            table.Property(row => row.Id).ValueGeneratedNever();
+            table.ToTable(rows =>
+            {
+                rows.HasCheckConstraint("ck_tables_stake", "entry >= 0 AND prize > entry AND (entry = 0 OR prize < 2 * entry)");
+                rows.HasCheckConstraint("ck_tables_turn_seconds", "turn_seconds > 0");
+                rows.HasCheckConstraint("ck_tables_window", "opens_at < closes_at");
+            });
+        });
+        modelBuilder.Entity<Match>(match =>
+        {
+            match.HasMany(row => row.Participants).WithOne().HasForeignKey(participant => participant.MatchId);
+            match.HasOne(row => row.Table).WithMany().HasForeignKey(row => row.TableId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<MatchParticipant>(participant =>
         {
             participant.HasKey(row => new { row.MatchId, row.Seat });

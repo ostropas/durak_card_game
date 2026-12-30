@@ -88,3 +88,10 @@ Harder:
 - A take-back that is not paid for is a rejected command, so it is not logged.
 - `RulesVersion` stays: a match without take-backs replays as it did before them.
 - Voiding a match does not return the price of its take-backs. A stake is returned because the match it was put on did not count; a take-back was used at once.
+
+2026-12-29, when tables got stakes:
+
+- The header row also holds the table, the entry and the prize, and the entries are charged in its transaction. A match exists in the database exactly when its players have paid for it, so a deal that failed or timed out needs no compensation: either both were written, and the match is rebuilt for its players, or neither was.
+- A player whose coins no longer cover the entry fails the deal like any other failed write. The database is not left with a match that one side has not paid for, and the players look for a new one.
+- Voiding returns the entries in the transaction that sets `ended_at`, and only if it was unset. A result that is stored at the same moment therefore wins or loses as a whole: a match is paid out or refunded, never both.
+- The unfinished matches from before the tables belong to the free table, so voiding one returns nothing.

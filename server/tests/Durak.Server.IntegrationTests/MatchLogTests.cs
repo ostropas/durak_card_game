@@ -12,7 +12,7 @@ public sealed class MatchLogTests
 {
     private const int Seed = 1;
 
-    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin()));
+    private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TestServer.FreeTable)));
 
     [Fact]
     public async Task StoredMatch_ReplaysToTheEndThePlayerSaw()
@@ -53,7 +53,7 @@ public sealed class MatchLogTests
         var (client, player) = await server.SignInAsync("alice");
         using var _1 = client;
         var match = Guid.NewGuid();
-        await server.Log.OpenAsync(new Matches.MatchHeader(match, [1, 2, 3], DateTimeOffset.UnixEpoch, [new PlayerId(player), null]), CancellationToken.None);
+        await server.Log.OpenAsync(new Matches.MatchHeader(match, [1, 2, 3], DateTimeOffset.UnixEpoch, [new PlayerId(player), null], TestServer.FreeMatchTable), CancellationToken.None);
         GameCommand[] commands =
         [
             new GameCommand.Attack(new(Domain.Rank.Ten, Domain.Suit.Hearts)),
@@ -81,7 +81,7 @@ public sealed class MatchLogTests
         var (client, player) = await server.SignInAsync("alice");
         using var _1 = client;
         var match = Guid.NewGuid();
-        await server.Log.OpenAsync(new Matches.MatchHeader(match, [1, 2, 3], DateTimeOffset.UnixEpoch, [new PlayerId(player), null]), CancellationToken.None);
+        await server.Log.OpenAsync(new Matches.MatchHeader(match, [1, 2, 3], DateTimeOffset.UnixEpoch, [new PlayerId(player), null], TestServer.FreeMatchTable), CancellationToken.None);
         await server.Log.AppendAsync(match, 1, 0, new GameCommand.Take(), CancellationToken.None);
 
         await Assert.ThrowsAsync<DbUpdateException>(() => server.Log.AppendAsync(match, 1, 1, new GameCommand.Done(), CancellationToken.None));

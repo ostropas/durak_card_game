@@ -75,7 +75,7 @@ public sealed class SeatingTests
     }
 
     [Fact]
-    public async Task PlayerWhoLeavesBeforeTheDeal_DoesNotHoldItUp()
+    public async Task PlayerWhoLeavesBeforeTheDeal_IsDealtInWithoutHoldingItUp()
     {
         var duel = DealBeforeThePlayersSit(AliceHand, BobHand, Stock);
         await duel.ReceiveAsync<MatchFound>(Alice, MessageType.MatchFound);
@@ -86,6 +86,7 @@ public sealed class SeatingTests
         Assert.Equal(new SeatStatusChanged(1, SeatStatus.PlayedByBot), await duel.StatusAsync(Alice));
         var dealt = await duel.ReceiveAsync<MatchSnapshot>(Alice, MessageType.MatchSnapshot);
         Assert.Equal([SeatStatus.Connected, SeatStatus.PlayedByBot], dealt.Statuses);
+        Assert.Equal([Alice, Bob], duel.Log.Header.Seats);
     }
 
     [Fact]

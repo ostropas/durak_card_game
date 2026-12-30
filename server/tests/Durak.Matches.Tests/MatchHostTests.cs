@@ -230,13 +230,13 @@ public sealed class MatchHostTests
     }
 
     [Fact]
-    public async Task MatchFound_TellsWhichSeatIsABot()
+    public async Task MatchFound_NamesTheTableAndTellsWhichSeatIsABot()
     {
         var duel = Deal(AliceHand, BobHand, stock: "7♥ 8♥ A♦", bots: Bob);
 
         var match = await duel.ReceiveAsync<MatchFound>(Alice, MessageType.MatchFound);
 
-        Assert.Equal(MatchId, match.MatchId);
+        Assert.Equal((MatchId, Table.Id), (match.MatchId, match.TableId));
         Assert.Equal([new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)], match.Seats);
     }
 
@@ -345,7 +345,7 @@ public sealed class MatchHostTests
                 time.Advance(TurnTime);
             }
         };
-        var host = new MatchHost(MatchId, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), Seed, [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, new MemoryMatchLog(), time, Options, BotPace);
+        var host = new MatchHost(MatchId, Table, DurakGame.Create([Alice, Bob], new StubRandomSource(0)), Seed, [new Participant(Alice, _phone), new Participant(Bob, _phone)], inboxes, new MemoryMatchLog(), time, Options, BotPace);
         _ = host.RunAsync();
         host.TakeSeat(new Participant(Alice, _phone));
         host.TakeSeat(new Participant(Bob, _phone));
@@ -412,7 +412,7 @@ public sealed class MatchHostTests
     public async Task FailedMatch_TakesNoMoreCommands()
     {
         var game = DurakGame.Create([Alice, Bob], new StubRandomSource(0));
-        var host = new MatchHost(MatchId, game, Seed, [new Participant(Alice, _phone), new Participant(Bob, _phone)], new BrokenMessenger(), new MemoryMatchLog(), new FakeTimeProvider(), Options, BotPace);
+        var host = new MatchHost(MatchId, Table, game, Seed, [new Participant(Alice, _phone), new Participant(Bob, _phone)], new BrokenMessenger(), new MemoryMatchLog(), new FakeTimeProvider(), Options, BotPace);
 
         await Assert.ThrowsAsync<IOException>(host.RunAsync);
 

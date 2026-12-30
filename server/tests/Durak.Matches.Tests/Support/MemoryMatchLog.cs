@@ -25,16 +25,21 @@ internal sealed class MemoryMatchLog : IMatchLog
 
     public bool IsVoid { get; private set; }
 
+    public IReadOnlyList<ChangedProfile> ChargedAtTheDeal { get; set; } = [];
+
+    public IReadOnlyList<ChangedProfile> Refunded { get; set; } = [];
+
     public PlayerProfile Payer { get; set; } = new("Payer", long.MaxValue, 1000, 1);
 
     public IReadOnlyList<(int Seq, PlayerId Player, long Price)> Charges => _charges;
 
     private int StateVersion => _commands.Count + _takeovers.Count;
 
-    public async Task OpenAsync(MatchHeader header, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChangedProfile>> OpenAsync(MatchHeader header, CancellationToken cancellationToken)
     {
         await BeforeWrite(cancellationToken);
         _headers.Add(header);
+        return ChargedAtTheDeal;
     }
 
     public async Task AppendAsync(Guid matchId, int sequence, int seat, GameCommand command, CancellationToken cancellationToken)
@@ -77,8 +82,9 @@ internal sealed class MemoryMatchLog : IMatchLog
         return true;
     }
 
-    public async Task<bool> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChangedProfile>?> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
     {
-        return IsVoid = await TryTakeOverAsync(matchId, sequence, cancellationToken);
+        IsVoid = await TryTakeOverAsync(matchId, sequence, cancellationToken);
+        return IsVoid ? Refunded : null;
     }
 }
