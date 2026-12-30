@@ -1098,7 +1098,7 @@ Crystals are paid for in a store: Google Play and later perhaps the App Store. T
 1. The client asks the store to pay for an offer. The store shows its own window and returns a proof.
 2. The client sends the proof to `POST /v1/shop/payments` with the name of the store. The verifier of that store says which transaction it proves, for which offer and for which player: the client gave the store the player's id.
 3. In one transaction the server writes the payment and grants the crystals. The payment's key is the store and its transaction, so a proof pays once, however often and by whomever it is sent.
-4. Only after the server's answer does the client tell the store that the payment is finished. A store returns an unfinished payment again, so one cut off by a lost connection is sent the next time the menu opens. The test store does the same.
+4. Only after the server says that the crystals are in the wallet does the client tell the store that the payment is finished. A store returns an unfinished payment again, so one cut off by a lost connection is sent the next time the menu opens. The test store does the same.
 
 - **A store is a pair:** its adapter in the client and its verifier on the server. Google Play is another pair; the offers, the grant and the shop stay as they are. The id of an offer paid for with money is also its product id in every store. It keeps to [Google's rules](https://support.google.com/googleplay/android-developer/answer/1153481) (lowercase letters, digits, `_` and `.`), because an id cannot be changed there later.
 - **The price on the button is the store's,** in the player's currency. `offers.price` of such an offer is in euro cents, and only the test store shows it.
