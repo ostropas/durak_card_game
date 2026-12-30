@@ -10,7 +10,7 @@ using R3;
 
 namespace Durak.Client.Infrastructure.Network.Recording
 {
-    public sealed class RecordedMatchClient : IInitializationStep, IConnectionStatusModel, IRealtimeClient, IDisposable
+    public sealed class RecordedMatchClient : IInitializationStep, IConnectionStatusModel, IRealtimeClient, IApiClient, IDisposable
     {
         private readonly ReactiveProperty<ConnectionStatus> _status = new(ConnectionStatus.Connected);
         private readonly Subject<Envelope> _received = new();
@@ -19,6 +19,7 @@ namespace Durak.Client.Infrastructure.Network.Recording
         private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
         private int _position;
+        private uint _lastRequestId;
 
         public RecordedMatchClient(IReadOnlyList<RecordedMessage> recording, TimeProvider time, IScopeLifetime lifetime)
         {
@@ -40,6 +41,8 @@ namespace Durak.Client.Infrastructure.Network.Recording
             return UniTask.CompletedTask;
         }
 
+        public uint NextRequestId() => ++_lastRequestId;
+
         public void SendIfConnected<T>(MessageType type, T message, uint requestId = 0)
         {
             switch (type)
@@ -54,6 +57,9 @@ namespace Durak.Client.Infrastructure.Network.Recording
                     break;
             }
         }
+
+        // There is no server to ask, so the menu waits for its tables.
+        public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation) => UniTask.Never<TablesResponse>(cancellation);
 
         public void Dispose()
         {

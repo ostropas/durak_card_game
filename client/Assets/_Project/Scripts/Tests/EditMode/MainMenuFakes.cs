@@ -116,19 +116,22 @@ namespace Durak.Client.Tests.EditMode
     {
         public readonly Subject<int> Requests = new();
         public readonly Subject<Unit> Play = new();
-        public readonly Dictionary<int, (int Prize, bool Locked)> Tables = new();
+        public readonly Dictionary<int, (long Prize, bool Locked)> Tables = new();
         public readonly List<int> TurnedTo = new();
 
         public Observable<int> TableRequested => Requests;
         public Observable<Unit> PlayClicked => Play;
 
+        public int TableCount = -1;
         public int OpenedAt = -1;
         public bool Available;
         public string Entry;
         public string Reason;
         public string Detail;
 
-        public void ShowTable(int index, int prize, bool locked) => Tables[index] = (prize, locked);
+        public void SetTableCount(int count) => TableCount = count;
+
+        public void ShowTable(int index, long prize, bool locked) => Tables[index] = (prize, locked);
 
         public void OpenAt(int index) => OpenedAt = index;
 
@@ -160,6 +163,8 @@ namespace Durak.Client.Tests.EditMode
         public void ShowLooking() => Shown.Add("looking");
 
         public void ShowOpponent(string opponentName) => Shown.Add(opponentName);
+
+        public void ShowRefusal(string reason, string leave) => Shown.Add($"{reason} [{leave}]");
     }
 
     internal sealed class RecordingLogHandler : ILogHandler

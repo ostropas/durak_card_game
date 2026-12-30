@@ -7,16 +7,16 @@ using VContainer.Unity;
 
 namespace Durak.Client.Infrastructure.Network
 {
-    public static class RealtimeClientRegistration
+    public static class ServerClientsRegistration
     {
-        public static void RegisterRealtimeClient(this IContainerBuilder builder)
+        public static void RegisterServerClients(this IContainerBuilder builder)
         {
 #if UNITY_EDITOR
             if (EditorMatchRecordings.PlayedFile.Length > 0)
             {
                 builder.Register<RecordedMatchClient>(Lifetime.Singleton)
                     .WithParameter(MatchRecordingFile.Read(EditorMatchRecordings.PlayedFile))
-                    .As<IInitializationStep, IConnectionStatusModel, IRealtimeClient>();
+                    .As<IInitializationStep, IConnectionStatusModel, IRealtimeClient, IApiClient>();
                 return;
             }
 
@@ -26,6 +26,7 @@ namespace Durak.Client.Infrastructure.Network
             }
 #endif
             builder.Register<RealtimeClient>(Lifetime.Singleton).As<IInitializationStep, IConnectionStatusModel, IRealtimeClient>();
+            builder.Register<ApiClient>(Lifetime.Singleton).As<IApiClient>();
         }
     }
 }

@@ -12,7 +12,6 @@ namespace Durak.Client.MainMenu.Home
     public sealed class HomeView : MonoBehaviour, IHomeView
     {
         [SerializeField] private TableCarousel _carousel;
-        [SerializeField] private TablePage[] _tables;
         [SerializeField] private UiButton _play;
         [SerializeField] private TMP_Text _entry;
         [SerializeField] private GameObject _unavailable;
@@ -32,14 +31,20 @@ namespace Durak.Client.MainMenu.Home
             _scheduler = scheduler;
         }
 
-        public void ShowTable(int index, int prize, bool locked) => _tables[index].Show(prize, locked);
+        public void SetTableCount(int count)
+        {
+            _carousel.SetCount(count);
+            _carousel.gameObject.SetActive(count > 0);
+        }
+
+        public void ShowTable(int index, long prize, bool locked) => _carousel.PageOf(index).Show(prize, locked);
 
         public void OpenAt(int index)
         {
             _carousel.Place(index);
             if (!_settings.PerformanceMode.CurrentValue)
             {
-                _tables[index].PlayOpening(_scheduler);
+                _carousel.PageOf(index).PlayOpening(_scheduler);
             }
         }
 

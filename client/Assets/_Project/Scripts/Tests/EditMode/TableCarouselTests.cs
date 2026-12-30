@@ -15,12 +15,12 @@ namespace Durak.Client.Tests.EditMode
     public sealed class TableCarouselTests
     {
         private const float Width = 1000f;
+        private const int Last = 3;
 
         private readonly List<int> _requested = new();
 
         private GameObject _canvas;
         private TableCarousel _carousel;
-        private int _last;
 
         [SetUp]
         public void SetUp()
@@ -34,7 +34,7 @@ namespace Durak.Client.Tests.EditMode
             viewport.anchorMin = Vector2.zero;
             viewport.anchorMax = Vector2.one;
             viewport.sizeDelta = Vector2.zero;
-            _last = _carousel.GetComponentsInChildren<TablePage>(true).Length - 1;
+            _carousel.SetCount(Last + 1);
             _requested.Clear();
         }
 
@@ -61,10 +61,10 @@ namespace Durak.Client.Tests.EditMode
 
             _carousel.Place(0);
             Swipe(0.9f);
-            _carousel.Place(_last);
+            _carousel.Place(Last);
             Swipe(-0.9f);
 
-            Assert.That(_requested, Is.EqualTo(new[] { 0, _last }));
+            Assert.That(_requested, Is.EqualTo(new[] { 0, Last }));
         }
 
         [TestCase(-0.3f, 2, TestName = "Swiped on during a glide")]
@@ -139,9 +139,25 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_requested, Is.EqualTo(new[] { 0, 2 }));
             _carousel.Place(0);
             Assert.That(previous.gameObject.activeSelf, Is.False);
-            _carousel.Place(_last);
+            _carousel.Place(Last);
             Assert.That(previous.gameObject.activeSelf, Is.True);
             Assert.That(next.gameObject.activeSelf, Is.False);
+        }
+
+        [TestCase(1)]
+        [TestCase(6)]
+        public void AfterTheNumberOfTablesChanges_ThereIsAPageAndADotForEachAndTheLastEndsTheTrack(int count)
+        {
+            _carousel.SetCount(count);
+            _carousel.Place(count - 1);
+
+            Assert.That(_carousel.GetComponentsInChildren<TablePage>().Length, Is.EqualTo(count));
+            Assert.That(_carousel.transform.Find("Dots").Cast<Transform>().Count(dot => dot.gameObject.activeSelf), Is.EqualTo(count));
+            Assert.That(MiddleOf(count - 1), Is.EqualTo(0f).Within(1f));
+            Assert.That(Arrow("Button_Next").gameObject.activeSelf, Is.False);
+            using var subscription = _carousel.Requested.Subscribe(_requested.Add);
+            Swipe(-0.9f);
+            Assert.That(_requested, Is.EqualTo(new[] { count - 1 }));
         }
 
         [Test]
@@ -162,7 +178,7 @@ namespace Durak.Client.Tests.EditMode
 
         private float MiddleOf(int table)
         {
-            var page = (RectTransform)_carousel.GetComponentsInChildren<TablePage>(true)[table].transform;
+            var page = (RectTransform)_carousel.PageOf(table).transform;
             return _carousel.transform.InverseTransformPoint(page.TransformPoint(page.rect.center)).x;
         }
 

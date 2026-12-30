@@ -108,6 +108,19 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void RequestIds_AreNotRepeatedAfterAReconnect()
+        {
+            Start();
+            Welcome();
+            var before = _client.NextRequestId();
+            _transport.Last.Close(WebSocketCloseStatus.EndpointUnavailable);
+            Seconds(1);
+            Welcome();
+
+            Assert.That(new[] { 0u, before, _client.NextRequestId() }, Is.Unique);
+        }
+
+        [Test]
         public void SlowSend_HoldsBackTheNextMessage()
         {
             Start();

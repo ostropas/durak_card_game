@@ -13,6 +13,8 @@ namespace Durak.Client.Tests.EditMode
 {
     public sealed class OpponentSearchTests
     {
+        private const int Table = 5;
+
         private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(1);
         private static readonly Guid Player = new("0a1b2c3d-0000-0000-0000-000000000001");
         private static readonly Guid Match = new("0a1b2c3d-0000-0000-0000-000000000002");
@@ -52,10 +54,10 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Shown, Is.EqualTo(new[] { "hidden" }));
             Assert.That(_client.Sent, Is.Empty);
 
-            _search.Start();
-            _search.Start();
+            _search.Start(Table);
+            _search.Start(Table);
 
-            Assert.That(SentTypes(), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(Table)) }));
             Assert.That(_view.Shown.Last(), Is.EqualTo("looking"));
         }
 
@@ -63,7 +65,7 @@ namespace Durak.Client.Tests.EditMode
         [TestCase(false, TextId.Opponent)]
         public void FoundOpponent_IsShownBeforeTheTableOpens(bool againstBot, TextId expected)
         {
-            _search.Start();
+            _search.Start(Table);
 
             Found(againstBot);
 
@@ -77,7 +79,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void MatchThatIsAlreadyRunning_OpensTheTableAtOnce()
         {
-            _search.Start();
+            _search.Start(Table);
             Found(againstBot: true);
 
             _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(3, Matches.View(), Array.Empty<MatchAction>()));
@@ -91,7 +93,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void Cancel_LeavesTheQueueAndHidesThePanel()
         {
-            _search.Start();
+            _search.Start(Table);
             _client.Sent.Clear();
 
             _view.Cancel.OnNext(Unit.Default);
@@ -107,7 +109,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void Cancel_AfterTheOpponentIsFound_KeepsTheSeat()
         {
-            _search.Start();
+            _search.Start(Table);
             Found(againstBot: false);
             _client.Sent.Clear();
 
@@ -121,19 +123,64 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void Reconnect_WhileLooking_AsksAgain()
         {
-            _search.Start();
+            _search.Start(Table);
             _client.Sent.Clear();
 
             _client.Receive(MessageType.Welcome, new Welcome(Player, null));
 
-            Assert.That(SentTypes(), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(Table)) }));
+            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+        }
+
+        [TestCase(QueueRefusalReason.TableClosed, TextId.TableClosed)]
+        [TestCase(QueueRefusalReason.RatingTooLow, TextId.RatingTooLow)]
+        [TestCase(QueueRefusalReason.NotEnoughCoins, TextId.NotEnoughGold)]
+        public void Refusal_EndsTheSearchAndSaysWhyUntilItIsClosed(QueueRefusalReason reason, TextId expected)
+        {
+            _search.Start(Table);
+
+            Refuse(reason, _client.LastRequestId);
+
+            Assert.That(_view.Shown.Last(), Is.EqualTo($"{Text(expected)} [{Text(TextId.Close)}]"));
+            _client.Sent.Clear();
+            _client.Receive(MessageType.Welcome, new Welcome(Player, null));
+            _view.Cancel.OnNext(Unit.Default);
+            Assert.That(_client.Sent, Is.Empty, "The search is over");
+            Assert.That(_view.Shown.Last(), Is.EqualTo("hidden"));
+
+            _search.Start(Table + 1);
+
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(Table + 1)) }));
+        }
+
+        [Test]
+        public void RefusalOfARequestOfTheTableBefore_DoesNotEndTheSearch()
+        {
+            var requestOfTheTable = _client.NextRequestId();
+            _search.Start(Table);
+
+            Refuse(QueueRefusalReason.NoRunningMatch, requestOfTheTable);
+
+            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+        }
+
+        [Test]
+        public void RefusalOfACancelledSearch_DoesNotEndTheNextOne()
+        {
+            _search.Start(Table);
+            var cancelled = _client.LastRequestId;
+            _view.Cancel.OnNext(Unit.Default);
+            _search.Start(Table + 1);
+
+            Refuse(QueueRefusalReason.RatingTooLow, cancelled);
+
             Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
         }
 
         [Test]
         public void Reconnect_ToAMatchFoundWhileOffline_OpensTheTable()
         {
-            _search.Start();
+            _search.Start(Table);
             _client.Sent.Clear();
 
             _client.Receive(MessageType.Welcome, new Welcome(Player, Match));
@@ -158,7 +205,7 @@ namespace Durak.Client.Tests.EditMode
         [TestCase(ConnectionStatus.SignedInElsewhere)]
         public void ConnectionThatWillNotComeBack_StopsTheSearch(ConnectionStatus status)
         {
-            _search.Start();
+            _search.Start(Table);
 
             _connection.Value.Value = status;
 
@@ -169,7 +216,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void LostConnection_KeepsLooking()
         {
-            _search.Start();
+            _search.Start(Table);
 
             _connection.Value.Value = ConnectionStatus.Retrying;
 
@@ -179,7 +226,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void ClosingTheMenu_LeavesTheQueueOnlyWhileLooking([Values] bool found)
         {
-            _search.Start();
+            _search.Start(Table);
             if (found)
             {
                 Found(againstBot: false);
@@ -193,6 +240,9 @@ namespace Durak.Client.Tests.EditMode
         }
 
         private MessageType[] SentTypes() => _client.Sent.Select(sent => sent.Type).ToArray();
+
+        private void Refuse(QueueRefusalReason reason, uint requestId) =>
+            _client.Receive(MessageType.QueueRefused, new QueueRefused(reason), requestId);
 
         private void Found(bool againstBot) =>
             _client.Receive(MessageType.MatchFound, new MatchFound(Match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }));

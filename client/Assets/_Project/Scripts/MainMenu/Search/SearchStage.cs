@@ -6,6 +6,9 @@ namespace Durak.Client.MainMenu.Search
         Looking,
         FoundPlayer,
         FoundBot,
-        FoundWhileOffline
+        FoundWhileOffline,
+        TableClosed,
+        RatingTooLow,
+        NotEnoughCoins
     }
 }

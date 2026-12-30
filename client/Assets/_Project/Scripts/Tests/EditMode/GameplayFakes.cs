@@ -25,8 +25,11 @@ namespace Durak.Client.Tests.EditMode
         public uint LastRequestId;
 
         private readonly Subject<Envelope> _received = new();
+        private uint _issuedRequestId;
 
         public Observable<Envelope> Received => _received;
+
+        public uint NextRequestId() => ++_issuedRequestId;
 
         public void SendIfConnected<T>(MessageType type, T message, uint requestId = 0)
         {

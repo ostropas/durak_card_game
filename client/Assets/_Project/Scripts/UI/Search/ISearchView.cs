@@ -8,5 +8,6 @@ namespace Durak.Client.UI.Search
         void Hide();
         void ShowLooking();
         void ShowOpponent(string opponentName);
+        void ShowRefusal(string reason, string leave);
     }
 }

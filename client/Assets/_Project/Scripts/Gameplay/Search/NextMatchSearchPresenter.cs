@@ -53,9 +53,20 @@ namespace Durak.Client.Gameplay.Search
                 case NextMatchStage.FoundBot:
                     _view.ShowOpponent(_texts.Get(TextId.Bot));
                     break;
+                case NextMatchStage.TableClosed:
+                    ShowRefusal(TextId.TableClosed);
+                    break;
+                case NextMatchStage.RatingTooLow:
+                    ShowRefusal(TextId.RatingTooLow);
+                    break;
+                case NextMatchStage.NotEnoughCoins:
+                    ShowRefusal(TextId.NotEnoughGold);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(search), search, null);
             }
         }
+
+        private void ShowRefusal(TextId reason) => _view.ShowRefusal(_texts.Get(reason), _texts.Get(TextId.MainMenu));
     }
 }

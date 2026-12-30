@@ -4,7 +4,7 @@
 
 Server-authoritative multiplayer Durak for Android: a thin Unity client and a .NET game server on Google Cloud, with Firebase.
 
-> Work in progress. A 1v1 match against a player or a bot runs through the server on Google Cloud: the player's rating and coins are kept there, and a match in progress survives a restart of the server. Tables with stakes are next. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the design, what is built so far and the roadmap.
+> Work in progress. A 1v1 match against a player or a bot runs through the server on Google Cloud, at a table with an entry and a prize from the server's catalog. The player's rating and coins are kept there, and a match in progress survives a restart of the server. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the design, what is built so far and the roadmap.
 
 ## Repository Layout
 
