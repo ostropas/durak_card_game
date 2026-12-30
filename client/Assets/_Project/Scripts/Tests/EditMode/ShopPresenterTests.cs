@@ -123,7 +123,7 @@ namespace Durak.Client.Tests.EditMode
 
             _api.AnswerShop(new ShopResponse(new[] { unknownLook, unknownCurrency, nothing, SmallPack, Frost }, new[] { (LookId)199 }));
 
-            Assert.That(_view.ShownPacks, Has.Count.EqualTo(1));
+            Assert.That(_view.ShownPacks.Select(pack => pack.Crystals), Is.EqualTo(new[] { SmallPack.Crystals.Value }));
             Assert.That(_view.CardBacks.Select(look => look.Look), Is.EqualTo(new[] { LookId.FrostBack }));
             Assert.That(_view.Felts, Is.Empty);
         }
