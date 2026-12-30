@@ -149,10 +149,9 @@ namespace Durak.Client.MainMenu.Events
             }
         }
 
-        // Rounded up like the seconds of the server, so 0:00 means that the event is over.
         private string Text(TimeSpan timeLeft)
         {
-            var left = TimeSpan.FromSeconds(Math.Ceiling(timeLeft.TotalSeconds));
+            var left = RoundedUpToSeconds(timeLeft);
             if (left.Days > 0)
             {
                 return _texts.Get(TextId.DaysLeft, left.Days, left.Hours);
@@ -162,5 +161,7 @@ namespace Durak.Client.MainMenu.Events
                 ? _texts.Get(TextId.HoursLeft, left.Hours, left.Minutes)
                 : _texts.Get(TextId.TimeLeft, $"{left.Minutes}:{left.Seconds:00}");
         }
+
+        private static TimeSpan RoundedUpToSeconds(TimeSpan time) => TimeSpan.FromSeconds(Math.Ceiling(time.TotalSeconds));
     }
 }
