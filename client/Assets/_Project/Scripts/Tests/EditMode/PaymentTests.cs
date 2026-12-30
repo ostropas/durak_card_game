@@ -23,6 +23,7 @@ namespace Durak.Client.Tests.EditMode
         private FakePaymentStore _store;
         private FakeWindowService _windows;
         private FakePaymentView _view;
+        private FakeTimeProvider _time;
         private PaymentService _payments;
         private CompositeDisposable _untilClosed;
 
@@ -35,7 +36,8 @@ namespace Durak.Client.Tests.EditMode
             _store = new FakePaymentStore();
             _windows = new FakeWindowService();
             _view = new FakePaymentView();
-            _payments = new PaymentService(_store, _api, _connection, _windows, new Logger(new RecordingLogHandler()), _lifetime);
+            _time = new FakeTimeProvider();
+            _payments = new PaymentService(_store, _api, _connection, _windows, _time, new Logger(new RecordingLogHandler()), _lifetime);
             _untilClosed = new CompositeDisposable();
         }
 
@@ -64,20 +66,53 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void APaymentWithoutAnAnswer_StaysUnfinishedAndIsSentAgainWithTheConnection()
+        public void APaymentCutOffByALostConnection_StaysUnfinishedAndIsSentWhenItIsBack()
+        {
+            _payments.Initialize();
+            Pay();
+
+            _connection.Value.Value = ConnectionStatus.Retrying;
+            _api.LoseOrder();
+            Assert.That(_store.Finished, Is.Empty);
+            Assert.That(_api.Payments, Is.EqualTo(new[] { Paid }));
+            Assert.That((_view.Shown.Title, _view.Shown.Message), Is.EqualTo((Text(TextId.PaymentSaved), Text(TextId.PaymentSavedHint))));
+
+            _connection.Value.Value = ConnectionStatus.Connected;
+            Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid }));
+            _api.AcceptOrder();
+            Assert.That(_store.Finished, Is.EqualTo(new[] { Paid }));
+        }
+
+        [Test]
+        public void APaymentWithoutAnAnswer_IsRepeatedWhileTheConnectionStaysUp()
         {
             _payments.Initialize();
             Pay();
 
             _api.LoseOrder();
-            Assert.That(_store.Finished, Is.Empty);
-            Assert.That((_view.Shown.Title, _view.Shown.Message), Is.EqualTo((Text(TextId.PaymentSaved), Text(TextId.PaymentSavedHint))));
-
-            _connection.Value.Value = ConnectionStatus.Retrying;
-            _connection.Value.Value = ConnectionStatus.Connected;
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid }));
+            _api.LoseOrder();
+            Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid }));
+            _time.Advance(PaymentService.RetryDelay);
+            Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid, Paid }));
             _api.AcceptOrder();
+            _time.Advance(PaymentService.RetryDelay);
+
             Assert.That(_store.Finished, Is.EqualTo(new[] { Paid }));
+            Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid, Paid }));
+        }
+
+        [Test]
+        public void ARefusedPayment_IsNotRepeatedWithTheUnansweredOnes()
+        {
+            _store.Unfinished.AddRange(new[] { Paid, PaidEarlier });
+            _payments.Initialize();
+            _api.RefuseOrder();
+            _api.LoseOrder();
+
+            _time.Advance(PaymentService.RetryDelay);
+
+            Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, PaidEarlier, PaidEarlier }));
         }
 
         [Test]

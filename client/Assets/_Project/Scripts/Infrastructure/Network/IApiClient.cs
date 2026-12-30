@@ -4,7 +4,6 @@ using Durak.Contracts;
 
 namespace Durak.Client.Infrastructure.Network
 {
-    // An answer with a status of 4xx is thrown as an ApiRefusalException, a request without an answer as any other exception.
     public interface IApiClient
     {
         UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation);

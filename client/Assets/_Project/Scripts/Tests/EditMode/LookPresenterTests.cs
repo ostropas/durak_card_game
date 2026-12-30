@@ -221,6 +221,31 @@ namespace Durak.Client.Tests.EditMode
             Assert.That((_view.Shown.Kind, _view.Shown.Title), Is.EqualTo((LookActionKind.None, Text(reason))));
         }
 
+        [Test]
+        public void AConnectionLostDuringAPurchase_IsNamedOnTheButton()
+        {
+            Open(LookId.WalnutBack);
+            _view.Action.OnNext(Unit.Default);
+            _api.AcceptOrder();
+
+            _connection.Value.Value = ConnectionStatus.SignedInElsewhere;
+
+            Assert.That(_view.Shown, Is.EqualTo(new LookAction(LookActionKind.None, Text(TextId.SignedInElsewhere))));
+        }
+
+        [Test]
+        public void APurchase_OutlivesTheWindowThatMadeIt()
+        {
+            Open(LookId.WalnutBack);
+            var requests = _api.ShopRequests;
+            _view.Action.OnNext(Unit.Default);
+            _untilClosed.Dispose();
+
+            _api.AcceptOrder();
+
+            Assert.That(_api.ShopRequests, Is.EqualTo(requests + 1));
+        }
+
         private void Open(LookId look)
         {
             _selection.Select(look);

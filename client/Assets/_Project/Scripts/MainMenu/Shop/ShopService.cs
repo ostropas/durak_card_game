@@ -77,13 +77,11 @@ namespace Durak.Client.MainMenu.Shop
 
         public void Reload() => _reloads.OnNext(Unit.Default);
 
-        public UniTask<bool> TryBuyAsync(ShopOffer offer) => TryRequestAsync(_api.PostPurchaseAsync(new ShopPurchase(offer.Id), _lifetime.Token));
+        public UniTask<RequestOutcome> BuyAsync(ShopOffer offer) => RequestAsync(_api.PostPurchaseAsync(new ShopPurchase(offer.Id), _lifetime.Token));
 
-        public UniTask<bool> TryUseAsync(LookId look) => TryRequestAsync(_api.PutLookAsync(new ChosenLook(look), _lifetime.Token));
+        public UniTask<RequestOutcome> UseAsync(LookId look) => RequestAsync(_api.PutLookAsync(new ChosenLook(look), _lifetime.Token));
 
-        // The request outlives the window that made it. What came of it, a refusal included, is in the shop that is loaded after it;
-        // false says that there was no answer.
-        private async UniTask<bool> TryRequestAsync(UniTask request)
+        private async UniTask<RequestOutcome> RequestAsync(UniTask request)
         {
             _isRequesting.Value = true;
             try
@@ -98,12 +96,12 @@ namespace Durak.Client.MainMenu.Shop
             {
                 _logger.LogWarning(Tag, $"The server did not answer: {exception.Message}");
                 _isRequesting.Value = false;
-                return false;
+                return RequestOutcome.Unanswered;
             }
 
             await ReloadAsync();
             _isRequesting.Value = false;
-            return true;
+            return RequestOutcome.Answered;
         }
 
         private async UniTask ReloadAsync()

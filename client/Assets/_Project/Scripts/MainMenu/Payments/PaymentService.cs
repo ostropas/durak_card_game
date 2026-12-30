@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Lifetime;
+using Durak.Client.Core.Timing;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.UI.Windows;
 using Durak.Contracts;
@@ -13,13 +15,17 @@ namespace Durak.Client.MainMenu.Payments
 {
     public sealed class PaymentService : IInitializable, IDisposable
     {
+        public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+
         private const string Tag = "Payments";
 
         private readonly ReactiveProperty<PaymentState> _stateOrNull = new();
+        private readonly Subject<Unit> _leftUnanswered = new();
         private readonly IPaymentStore _store;
         private readonly IApiClient _api;
         private readonly IConnectionStatusModel _connection;
         private readonly IWindowService _windows;
+        private readonly TimeProvider _time;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
@@ -28,6 +34,7 @@ namespace Durak.Client.MainMenu.Payments
             IApiClient api,
             IConnectionStatusModel connection,
             IWindowService windows,
+            TimeProvider time,
             ILogger logger,
             IScopeLifetime lifetime)
         {
@@ -35,6 +42,7 @@ namespace Durak.Client.MainMenu.Payments
             _api = api;
             _connection = connection;
             _windows = windows;
+            _time = time;
             _logger = logger;
             _lifetime = lifetime;
         }
@@ -45,18 +53,23 @@ namespace Durak.Client.MainMenu.Payments
             _connection.Status
                 .Select(static status => status == ConnectionStatus.Connected)
                 .DistinctUntilChanged()
+                .CombineLatest(_leftUnanswered.Prepend(Unit.Default), static (isConnected, _) => isConnected)
                 .SubscribeAwait(
                     async (isConnected, cancellation) =>
                     {
                         if (isConnected)
                         {
-                            await SendUnfinishedAsync(cancellation);
+                            await SendUntilAnsweredAsync(cancellation);
                         }
                     },
                     AwaitOperation.Switch)
                 .AddTo(_lifetime);
 
-        public void Dispose() => _stateOrNull.Dispose();
+        public void Dispose()
+        {
+            _stateOrNull.Dispose();
+            _leftUnanswered.Dispose();
+        }
 
         public async UniTask PayAsync(ShopOffer pack)
         {
@@ -70,7 +83,13 @@ namespace Durak.Client.MainMenu.Payments
                 var crystals = pack.Crystals.Value;
                 _stateOrNull.Value = new PaymentState(PaymentStage.Checking, crystals);
                 var windowOpens = _windows.OpenAsync<PaymentPresenter>(_lifetime.Token);
-                _stateOrNull.Value = new PaymentState(await SendAsync(payment, _lifetime.Token), crystals);
+                var stage = await SendAsync(payment, _lifetime.Token);
+                _stateOrNull.Value = new PaymentState(stage, crystals);
+                if (stage == PaymentStage.Saved)
+                {
+                    _leftUnanswered.OnNext(Unit.Default);
+                }
+
                 await windowOpens;
             }
             catch (Exception exception) when (!_lifetime.Token.IsCancellationRequested)
@@ -79,12 +98,28 @@ namespace Durak.Client.MainMenu.Payments
             }
         }
 
-        private async UniTask SendUnfinishedAsync(CancellationToken cancellation)
+        private async UniTask SendUntilAnsweredAsync(CancellationToken cancellation)
         {
-            foreach (var payment in await _store.GetUnfinishedAsync(cancellation))
+            var unanswered = await SendAsync(await _store.GetUnfinishedAsync(cancellation), cancellation);
+            while (unanswered.Count > 0)
             {
-                await SendAsync(payment, cancellation);
+                await _time.DelayAsync(RetryDelay, cancellation);
+                unanswered = await SendAsync(unanswered, cancellation);
             }
+        }
+
+        private async UniTask<IReadOnlyList<StorePayment>> SendAsync(IReadOnlyList<StorePayment> payments, CancellationToken cancellation)
+        {
+            var unanswered = new List<StorePayment>();
+            foreach (var payment in payments)
+            {
+                if (await SendAsync(payment, cancellation) == PaymentStage.Saved)
+                {
+                    unanswered.Add(payment);
+                }
+            }
+
+            return unanswered;
         }
 
         private async UniTask<PaymentStage> SendAsync(StorePayment payment, CancellationToken cancellation)

@@ -1126,7 +1126,7 @@ MonoBehaviour:
         m_KeyId: 325970388107295
         m_Metadata:
           m_Items: []
-        m_Value: No connection. The crystals arrive as soon as it is back.
+        m_Value: The server did not answer. The crystals arrive as soon as it does.
     - rid: 2655961172587577602
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:

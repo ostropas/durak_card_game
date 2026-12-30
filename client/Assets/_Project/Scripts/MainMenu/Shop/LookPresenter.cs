@@ -76,8 +76,9 @@ namespace Durak.Client.MainMenu.Shop
                     _connection.Status,
                     _shop.IsRequesting,
                     isUnanswered,
-                    static (_, _, _, _, _, isRequesting, unanswered) => (IsRequesting: isRequesting, IsUnanswered: unanswered))
-                .Scan((LookAction)null, (shown, now) => now.IsRequesting && shown != null ? shown : ActionOn(look, now.IsUnanswered))
+                    static (_, _, _, _, status, isRequesting, unanswered) =>
+                        (IsWaiting: isRequesting && status == ConnectionStatus.Connected, IsUnanswered: unanswered))
+                .Scan((LookAction)null, (shown, now) => now.IsWaiting && shown != null ? shown : ActionOn(look, now.IsUnanswered))
                 .ToReadOnlyReactiveProperty()
                 .AddTo(untilClosed);
             action
@@ -173,12 +174,12 @@ namespace Durak.Client.MainMenu.Shop
             {
                 case LookActionKind.Use:
                     isUnanswered.Value = false;
-                    isUnanswered.Value = !await _shop.TryUseAsync(look).AttachExternalCancellation(closed);
+                    isUnanswered.Value = await _shop.UseAsync(look).AttachExternalCancellation(closed) == RequestOutcome.Unanswered;
                     break;
                 case LookActionKind.Buy:
                     isUnanswered.Value = false;
                     var offer = _shop.ContentOrNull.CurrentValue.FindOrNull(look).OfferOrNull;
-                    isUnanswered.Value = !await _shop.TryBuyAsync(offer).AttachExternalCancellation(closed);
+                    isUnanswered.Value = await _shop.BuyAsync(offer).AttachExternalCancellation(closed) == RequestOutcome.Unanswered;
                     break;
                 case LookActionKind.GetCrystals:
                     _windows.Close<LookPresenter>();

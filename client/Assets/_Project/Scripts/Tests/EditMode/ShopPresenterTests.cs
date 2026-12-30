@@ -49,7 +49,7 @@ namespace Durak.Client.Tests.EditMode
             var logger = new Logger(new RecordingLogHandler());
             _shop = new ShopService(_api, _connection, _pictures, _time, logger, _lifetime);
             _shop.Initialize();
-            _payments = new PaymentService(_store, _api, _connection, _windows, logger, _lifetime);
+            _payments = new PaymentService(_store, _api, _connection, _windows, _time, logger, _lifetime);
             new ShopPresenter(
                 _view, _shop, _payments, _store, _pictures, _selection, _profile, _connection, _navigation, _windows, new FakeTexts(), logger, _lifetime).Initialize();
         }

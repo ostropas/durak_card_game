@@ -13,6 +13,7 @@ namespace Durak.Client.MainMenu.Payments
         private readonly TestStore _store;
         private readonly IWindowService _windows;
         private readonly ITexts _texts;
+        private bool _pays;
 
         public TestPaymentPresenter(ITestPaymentView view, TestStore store, IWindowService windows, ITexts texts)
         {
@@ -32,16 +33,16 @@ namespace Durak.Client.MainMenu.Payments
                 _texts.Get(TextId.TestPaymentCosts, price),
                 price);
 
-            var pays = false;
+            _pays = false;
             _view.PayClicked
-                .Subscribe(_ => pays = true)
+                .Subscribe(this, static (_, presenter) => presenter._pays = true)
                 .AddTo(untilClosed);
 
             _view.PayClicked.Merge(_view.CancelClicked)
                 .Subscribe(_windows, static (_, windows) => windows.Close<TestPaymentPresenter>())
                 .AddTo(untilClosed);
 
-            Disposable.Create(() => _store.Answer(pays)).AddTo(untilClosed);
+            Disposable.Create(this, static presenter => presenter._store.Answer(presenter._pays)).AddTo(untilClosed);
         }
     }
 }

@@ -1126,7 +1126,7 @@ MonoBehaviour:
         m_KeyId: 325970388107295
         m_Metadata:
           m_Items: []
-        m_Value: Keine Verbindung. Die Kristalle kommen, sobald sie wieder da ist.
+        m_Value: Der Server hat nicht geantwortet. Die Kristalle kommen, sobald er antwortet.
     - rid: 2655961172587577566
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
