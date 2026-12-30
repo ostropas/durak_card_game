@@ -58,11 +58,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseWebSockets();
 app.MapGet("/health", () => Results.Ok(new { Status = "ok", ProtocolVersion = ProtocolVersion.Current }));
-app.MapGet("/v1/tables", async (TableStore tables, CancellationToken aborted) =>
-{
-    var open = await tables.ListOpenAsync(aborted);
-    return new TablesResponse([.. open.Select(table => new CatalogTable(table.Id, table.Entry, table.Prize, table.MinRating))], []);
-}).RequireAuthorization();
+app.MapGet("/v1/tables", TablesEndpoint.GetAsync).RequireAuthorization();
 app.MapPut("/v1/profile", ProfileEndpoint.PutAsync).RequireAuthorization();
 app.MapGet("/ws", (HttpContext context, RealtimeEndpoint endpoint) => endpoint.HandleAsync(context));
 

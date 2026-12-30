@@ -61,6 +61,10 @@ namespace Durak.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("entry");
 
+                    b.Property<int?>("EventId")
+                        .HasColumnType("integer")
+                        .HasColumnName("event_id");
+
                     b.Property<long>("Prize")
                         .HasColumnType("bigint")
                         .HasColumnName("prize");
@@ -84,6 +88,9 @@ namespace Durak.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_matches");
+
+                    b.HasIndex("EventId")
+                        .HasDatabaseName("ix_matches_event_id");
 
                     b.HasIndex("TableId")
                         .HasDatabaseName("ix_matches_table_id");
@@ -211,6 +218,50 @@ namespace Durak.Persistence.Migrations
                     b.ToTable("reward_grants", (string)null);
                 });
 
+            modelBuilder.Entity("Durak.Persistence.ScheduledEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<long?>("BoostPrize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("boost_prize");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<int>("TableId")
+                        .HasColumnType("integer")
+                        .HasColumnName("table_id");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("theme");
+
+                    b.HasKey("Id")
+                        .HasName("pk_events");
+
+                    b.HasIndex("TableId")
+                        .HasDatabaseName("ix_events_table_id");
+
+                    b.ToTable("events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_events_period", "starts_at < ends_at");
+
+                            t.HasCheckConstraint("ck_events_theme", "theme IN ('Special', 'Weekend', 'Blitz', 'HappyHour')");
+                        });
+                });
+
             modelBuilder.Entity("Durak.Persistence.Table", b =>
                 {
                     b.Property<int>("Id")
@@ -224,6 +275,12 @@ namespace Durak.Persistence.Migrations
                     b.Property<long>("Entry")
                         .HasColumnType("bigint")
                         .HasColumnName("entry");
+
+                    b.Property<bool>("EventOnly")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("event_only");
 
                     b.Property<int?>("MinRating")
                         .HasColumnType("integer")
@@ -282,6 +339,12 @@ namespace Durak.Persistence.Migrations
 
             modelBuilder.Entity("Durak.Persistence.Match", b =>
                 {
+                    b.HasOne("Durak.Persistence.ScheduledEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_matches_events_event_id");
+
                     b.HasOne("Durak.Persistence.Table", "Table")
                         .WithMany()
                         .HasForeignKey("TableId")
@@ -325,6 +388,16 @@ namespace Durak.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_reward_grants_players_player_id");
+                });
+
+            modelBuilder.Entity("Durak.Persistence.ScheduledEvent", b =>
+                {
+                    b.HasOne("Durak.Persistence.Table", null)
+                        .WithMany()
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_events_tables_table_id");
                 });
 
             modelBuilder.Entity("Durak.Persistence.Wallet", b =>

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Durak.Contracts;
 using Durak.Domain;
 using Durak.Persistence;
@@ -9,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using static Durak.Server.IntegrationTests.Support.TestCatalog;
 
 namespace Durak.Server.IntegrationTests;
 
@@ -19,7 +19,7 @@ public sealed class TableCatalogTests
     {
         using var server = new TestServer();
 
-        Assert.Contains(await ReadCatalogAsync(server), table => table is { Entry: 0, MinRating: null });
+        Assert.Contains((await ReadCatalogAsync(server)).Tables, table => table is { Entry: 0, MinRating: null });
     }
 
     [Fact]
@@ -35,9 +35,9 @@ public sealed class TableCatalogTests
         await server.AddTableAsync(0, 40, closesAt: now);
         var free = await server.AddTableAsync(0, 60);
 
-        var before = await ReadCatalogAsync(server);
+        var before = (await ReadCatalogAsync(server)).Tables;
         server.Time.Advance(hour);
-        var after = await ReadCatalogAsync(server);
+        var after = (await ReadCatalogAsync(server)).Tables;
 
         Assert.Equal([new CatalogTable(free, 0, 60, null), new CatalogTable(closesLater, 200, 300, null), new CatalogTable(dear, 700, 1300, 9000)], before);
         Assert.Equal([free, opensLater, dear], after.Select(table => table.Id));
@@ -107,7 +107,7 @@ public sealed class TableCatalogTests
 
         var table = await server.AddTableAsync(entry, prize);
 
-        Assert.Contains(new CatalogTable(table, entry, prize, null), await ReadCatalogAsync(server));
+        Assert.Contains(new CatalogTable(table, entry, prize, null), (await ReadCatalogAsync(server)).Tables);
     }
 
     [Theory]
@@ -205,20 +205,5 @@ public sealed class TableCatalogTests
     {
         await using var database = server.OpenDatabase();
         await database.Tables.ExecuteDeleteAsync();
-    }
-
-    private static async Task<CatalogTable[]> ReadCatalogAsync(TestServer server)
-    {
-        using var response = await RequestCatalogAsync(server);
-        var catalog = await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<TablesResponse>();
-        Assert.NotNull(catalog);
-        return catalog.Tables;
-    }
-
-    private static async Task<HttpResponseMessage> RequestCatalogAsync(TestServer server)
-    {
-        using var http = server.CreateHttpClient();
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", server.Tokens.Issue("alice"));
-        return await http.GetAsync(new Uri("/v1/tables", UriKind.Relative));
     }
 }

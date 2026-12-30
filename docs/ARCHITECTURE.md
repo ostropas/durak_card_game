@@ -2,7 +2,7 @@
 
 > A multiplayer Durak card game for Android (APK): a thin Unity client, a server-authoritative .NET backend, Google Cloud and Firebase infrastructure.
 > The project shows a production approach to a client-server mobile game: server-side game logic, a realtime protocol,
-> player progress sync, live ops (a table catalog on the server, timed events), tests and CI/CD.
+> player progress sync, live ops (a table catalog and a schedule of events on the server), tests and CI/CD.
 
 **Status.** This document is the target design: it describes how the finished project works, not only what exists today.
 
@@ -52,7 +52,7 @@ Durak is a skill game: the outcome depends on decisions, which makes it a good f
 | **Server-side game logic** | The whole rules engine runs on the server; a match is one in-memory object whose commands run one at a time, and it survives a restart through its command log |
 | **GCP** | Cloud Run, Cloud SQL, Artifact Registry, Secret Manager, Workload Identity Federation for CI; a cluster on GKE is the later scale-out step (§14) |
 | **Firebase** | Auth (the server verifies ID tokens), Crashlytics, Analytics, Remote Config |
-| Live ops, release management | A table catalog on the server, so stakes change without a client release; timed tables and prize windows; a daily reward; Remote Config, feature flags, protocol-version force update, semantic versions and a changelog |
+| Live ops, release management | A table catalog on the server, so stakes change without a client release; events scheduled ahead: timed tables and raised prizes; a daily reward; Remote Config, feature flags, protocol-version force update, semantic versions and a changelog |
 | Game AI | Server-side Durak bots (lobby fill, replacing a player who left): heuristic → Monte Carlo over sampled deals |
 | UI/UX, animation, audio, tools | Card animations, haptics, sound; an Editor tool that plays a recorded match, a debug console |
 | AI-assisted development | A README section on how AI tools were used, how their output was reviewed, and which tests guard it (see `AGENTS.md` and the code-review agent) |
@@ -187,7 +187,8 @@ durak/
 │  └─ unity-check.sh                # Compiles the client in the open Editor, prints the errors, runs EditMode tests on request
 ├─ infra/
 │  ├─ setup-gcp.sh                  # gcloud setup script for the cloud resources; Terraform later (§9.2)
-│  └─ tables.sql                    # Edits the table catalog by hand (§7.4)
+│  ├─ tables.sql                    # Edits the table catalog by hand (§7.4)
+│  └─ events.sql                    # Edits the schedule of events by hand (§8.2)
 ├─ docs/
 │  ├─ ARCHITECTURE.md
 │  ├─ PROTOCOL.md                   # (planned)
@@ -1003,8 +1004,9 @@ Authentication is the standard `JwtBearer` with the issuer `https://securetoken.
 players(id, firebase_uid, nickname, avatar, created_at, version)  -- version: of the whole profile
 wallets(player_id, coins)
 player_stats(player_id, games, wins, durak_count, rating)
-tables(id, entry, prize, min_rating, turn_seconds, opens_at, closes_at, boost_prize, boost_from, boost_until)  -- the catalog, §7.4; the boost_* columns come with the happy hour, §8.2
-matches(id, table_id, entry, prize, rules_version, seed, started_at, ended_at, result_json)
+tables(id, entry, prize, min_rating, turn_seconds, opens_at, closes_at, event_only)  -- the catalog, §7.4
+events(id, theme, table_id, starts_at, ends_at, boost_prize)  -- the schedule, §8.2
+matches(id, table_id, event_id, entry, prize, rules_version, seed, started_at, ended_at, result_json)
 match_commands(match_id, seq, seat, command)  -- PRIMARY KEY(match_id, seq); a seat, because a bot has no player id; ADR 0005
 match_participants(match_id, seat, player_id, outcome, rating_delta)  -- player_id is null for a bot
 reward_grants(source_type, source_id, player_id, coins, granted_at)  -- PRIMARY KEY(source_type, source_id, player_id)
@@ -1014,7 +1016,7 @@ A player's rows are created at their first sign-in, with a guest name, 1,000 coi
 
 A row of `reward_grants` is one change of a wallet, in either direction: the entry of a match and the price of a take-back are grants with a negative amount. The primary key guarantees that an entry or a take-back is charged once and that a prize, a refund or a daily reward is granted once, even on a retry. A change that moves no wallet has no row here; what guards a match's result as a whole is in §7.3.
 
-A match keeps the entry and the prize it was dealt with, so a later change of its table's row does not reach them. The rating of its bot is not kept: it is the table's `min_rating` at the moment the result is stored. A row that matches were played at cannot be deleted. The matches from before the tables belong to the free table, with its stake of that time.
+A match keeps the entry, the prize and the event it was dealt with, so a later change of its table's row or of the schedule does not reach them. `event_id` is null when no event was running at the table; through it the matches of one run of an event can be counted. The rating of its bot is not kept: it is the table's `min_rating` at the moment the result is stored. A table or an event that matches were played at cannot be deleted. The matches from before the tables belong to the free table, with its stake of that time.
 
 The ids of `tables` are chosen by hand, and the database refuses a row that breaks the rules of a stake (§7.4). The migration inserts the first four tables once; from then on the rows belong to whoever edits the catalog (`infra/tables.sql`), and no deploy resets them.
 
@@ -1040,13 +1042,13 @@ Rating is Elo with K = 32 for two-player matches, updated after every game; a dr
 
 ### 7.4 Tables and Stakes
 
-A table is a row of the catalog: the entry, the prize, the rating it opens at, the turn time and, for a timed table, the window it exists in. Coins and rating are the whole of a player's progress; rating opens tables, and coins pay for a seat at them.
+A table is a row of the catalog: the entry, the prize, the rating it opens at, the turn time and, if it has one, the window it is open in. A table marked `event_only` is open only while one of its events runs (§8.2). Coins and rating are the whole of a player's progress; rating opens tables, and coins pay for a seat at them.
 
-- **The server owns the catalog.** The client shows what `GET /v1/tables` returns and decides nothing: when a player joins a table's queue, the server checks the table's window against its own clock, the player's rating against the threshold and the wallet against the entry, and refuses the join otherwise.
-- **The catalog is rows in the database,** so the tables on offer change without a client release and without a deploy. A row's entry is never edited: a table with another entry is a new row, and the old one is closed by its window. The entry a wallet was checked against at the join is therefore the entry the deal charges. A row's prize may change; the deal reads it, not the join.
+- **The server owns the catalog.** The client shows what `GET /v1/tables` returns and decides nothing: when a player joins a table's queue, the server checks by its own clock that the table is open, the player's rating against the threshold and the wallet against the entry, and refuses the join otherwise.
+- **The catalog is rows in the database,** so the tables on offer change without a client release and without a deploy. A row's entry is never edited: a table with another entry is a new row, and the old one is closed by its window. The entry a wallet was checked against at the join is therefore the entry the deal charges. The prize may change, by an edit of the row or by an event (§8.2); the deal reads it, not the join.
 - **The entry is charged when the match is dealt,** in the transaction that writes the match with its stake, to every seat a player took at `MatchFound`. A player who leaves between `MatchFound` and the deal pays too: a bot holds the seat and the player may return to it (§5.3), so the seat is still theirs. Before `MatchFound` nothing is charged, so a search cancelled before a match is found is free. A cancel that crosses `MatchFound` on the wire is a leave like any other: the match is dealt, the entry is charged, and the player may return to the seat. That is accepted.
 - **Coins that no longer cover the entry at the deal.** A player has one search or one match at a time and the join checked the wallet, so this takes two processes at once, for example during a deploy. The deal then fails as a whole: no match is stored, nobody is charged, and the players' connections are closed as after any failed write (ADR 0005), so they look for a new match. A wallet never goes below zero.
-- **At a table with an entry, the prize is smaller than the entries together.** The difference leaves the economy: it is the sink that balances the free table and the daily reward. A drawn match refunds each entry, and so does a match that is voided (ADR 0005).
+- **At a table with an entry, the prize is smaller than the entries together,** also while an event raises it. The difference leaves the economy: it is the sink that balances the free table and the daily reward. A drawn match refunds each entry, and so does a match that is voided (ADR 0005).
 - **One table is free:** no entry, a small prize, no threshold, no window. A player without coins always has a game, and with the daily reward (§7.5) it is where coins come from.
 - **A bot's seat pays nothing and wins nothing.** The player against it pays the entry and plays for the same prize. The bot plays at the rating its table opens at, and at the starting rating, 1,000, at a table without a threshold. The player's rating changes as against a player of that rating, so Elo itself bounds the rating that can be won from a bot: the further a rating is above the table's, the less a win adds. Coins are not bounded that way: the bot's seat pays no entry, so a player who beats `EasyBot` often enough gains coins at every table their rating opens. This is a known limit of a demo in which most seats are bots.
 - **Each table has its own queue,** and the players in it are dealt in even if the table closes while they wait (§8.2). The turn time is the one the table had at the join; a match rebuilt after a restart takes the current one.
@@ -1065,30 +1067,34 @@ One claim per server day (UTC). The amount is a setting of the server (§8.3), a
 |---|---|---|
 | The minimum client version | Server configuration (`MinProtocolVersion`); an older client gets `UpdateRequired` (§5.6) | Built |
 | The tables on offer: stakes, rating thresholds, turn times, opening and closing | The table catalog (§7.4), edited with `infra/tables.sql` | Built |
-| Prize windows, countdowns of timed tables | Windows on the catalog's rows (§8.2) | Later |
+| Events: their dates, their tables, a raised prize | The schedule of events (§8.2), edited with `infra/events.sql` | Built |
 | The daily reward's amount | Server configuration (§8.3) | Later |
 | Client flags, the active theme | Firebase Remote Config (§8.3) | Later |
 
 ### 8.2 Events
 
-An event is a row of the table catalog with a window, not a system of its own.
+An event is a row of the schedule: a period in which a table is worth coming to. The table says how it is played (the entry, the prize, the turn time), the event says when, under which name and, if it raises the prize, what the table pays meanwhile. The queue, the entry, the rating and the way back to a match are those of any table (§7.4).
 
-| Event | What it is |
-|---|---|
-| **Timed table** | A table that exists from `opens_at` to `closes_at`; its card in the menu counts down |
-| **Happy hour** | A window (`boost_from` to `boost_until`) in which a table pays `boost_prize` instead of its prize |
-| **Blitz table** | A table with a short `turn_seconds`, usually a timed one |
+| Event | Its table | Its row |
+|---|---|---|
+| **Timed table** | `event_only`: open only while one of its events runs | The period |
+| **Blitz table** | `event_only`, with a short `turn_seconds` | The period |
+| **Happy hour** | An ordinary one, such as the free table | The period and `boost_prize`, paid instead of the table's prize |
 
-- Besides the reading of the catalog, each window is compared with the server's clock at one moment: a table's own window (`opens_at`, `closes_at`) at the join, the prize window (`boost_from`, `boost_until`) at the deal. Nothing runs at the end of a window: the server sleeps while nobody is connected (§9.1), so nothing can depend on a job that fires then.
-- A player who joined before a table closed is still dealt in, and a search that outlasts a happy hour is dealt at the table's own prize. A match runs to its end at the stake it was dealt with (§7.2).
-- The client only displays: a countdown from the window it was sent. Whether the table is open is the server's answer to the join.
+- **Weeks are scheduled ahead** by adding rows. An event that comes back is another row with the same table, so every run has its own id, and a match keeps the id of the run it was dealt in (§7.2).
+- **The database refuses a broken schedule:** a period that ends before it starts, two events of one table at the same time, and a `boost_prize` that is not above the table's prize or breaks the rule of its stake (§7.4). The prize is checked when the event is written, not when the table's own prize is edited later.
+- **Nothing runs when an event starts or ends.** The server sleeps while nobody is connected (§9.1), so nothing can depend on a job that fires then. The period is compared with the server's clock when it matters: when the client asks for the tables, at the join of an `event_only` table, and at the deal, which reads the prize.
+- **A search that outlasts an event** is still dealt, at the table's own prize and as a match of no event. A match runs to its end at the stake it was dealt with.
+- **An event does not open a table its own window has closed,** and when that window closes during an event, the time left is counted to that moment.
+- **The client only displays.** It counts down the time the server sent; whether the table is open is the server's answer to the join. `theme` chooses a name and a picture that ship in the APK, so an event nobody planned for takes the theme `Special`.
+- Only running events are shown; one that has not started is not announced.
 
-A mission with a player's own progress in it ("win five games this weekend") and a themed event (§8.3) are not rows of the catalog and come later, if at all (§14).
+A mission with a player's own progress in it ("win five games this weekend") needs counters and rewards of its own, and a themed event (§8.3) changes the look of the game. Neither is a row of the schedule; both come later, if at all (§14).
 
 ### 8.3 Config and Content
 
 - **Remote Config (Firebase):** client flags, `min_client_version`, texts, the active theme id. A/B tests through Firebase A/B Testing on top of Remote Config.
-- **Server configuration:** the table catalog, the daily reward's amount, the minimum protocol version. The catalog is stored in the database and read when asked for, so a change applies without a restart; it is edited with SQL until the LiveOps console exists (§8.5). The amount and the minimum version are settings of the service, so changing one is a new revision of the server and still no client release.
+- **Server configuration:** the table catalog and the schedule of events, the daily reward's amount, the minimum protocol version. The catalog and the schedule are stored in the database and read when asked for, so a change applies without a restart; they are edited with SQL until the LiveOps console exists (§8.5). The amount and the minimum version are settings of the service, so changing one is a new revision of the server and still no client release.
 - **Content:** the event theme ships in the APK in the Addressables `Events` group and is switched on by a Remote Config flag.
 
 ### 8.4 Analytics
@@ -1107,7 +1113,7 @@ Durak.Server ──► structured log lines ──► Cloud Logging ──log si
 
 ### 8.5 LiveOps Console (stretch goal)
 
-A small Blazor app on **Cloud Run** behind **Identity-Aware Proxy**: edit the table catalog, see who's online and which matches are running, open a match replay.
+A small Blazor app on **Cloud Run** behind **Identity-Aware Proxy**: edit the table catalog and the schedule of events, see who's online and which matches are running, open a match replay.
 
 ---
 
