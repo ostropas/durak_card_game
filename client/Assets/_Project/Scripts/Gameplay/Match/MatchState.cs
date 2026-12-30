@@ -13,14 +13,14 @@ namespace Durak.Client.Gameplay.Match
             MatchView view,
             IReadOnlyList<MatchAction> availableActions,
             SeatClock clock,
-            bool isOpponentBot)
+            MatchSeat opponent)
         {
             Version = version;
             EventsSincePrevious = eventsSincePrevious;
             View = view;
             AvailableActions = availableActions;
             Clock = clock;
-            IsOpponentBot = isOpponentBot;
+            Opponent = opponent;
         }
 
         public int Version { get; }
@@ -28,14 +28,15 @@ namespace Durak.Client.Gameplay.Match
         public MatchView View { get; }
         public IReadOnlyList<MatchAction> AvailableActions { get; }
         public SeatClock Clock { get; }
-        public bool IsOpponentBot { get; }
+        public MatchSeat Opponent { get; }
 
+        public bool IsOpponentBot => Opponent.IsBot;
         public bool IsFinished => View.Phase == MatchPhase.Finished;
         public bool IsConceded => EventsSincePrevious.Any(static played => played.Kind == MatchEventKind.Conceded);
         public bool IsTransferred => EventsSincePrevious.Any(static played => played.Kind == MatchEventKind.CardTransferred);
         public bool IsDefending => View.Defender == View.Seat;
         public int OpponentSeat => 1 - View.Seat;
 
-        public MatchState UnplayableStep(MatchView view) => new(Version, EventsSincePrevious, view, Array.Empty<MatchAction>(), null, IsOpponentBot);
+        public MatchState UnplayableStep(MatchView view) => new(Version, EventsSincePrevious, view, Array.Empty<MatchAction>(), null, Opponent);
     }
 }

@@ -72,7 +72,7 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.TableReady, new TableReady(Match)) }));
             Assert.That(_service.IsMatchFound.CurrentValue, Is.True);
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.NotSearching));
             Assert.That(State, Is.Null);
         }
 
@@ -98,7 +98,7 @@ namespace Durak.Client.Tests.EditMode
             _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(3, View(), Array.Empty<MatchAction>(), new[] { clock }));
 
             Assert.That(State.Clock, Is.EqualTo(clock));
-            Assert.That(State.IsOpponentBot, Is.EqualTo(againstBot));
+            Assert.That(State.Opponent, Is.EqualTo(Seats(againstBot)[0]));
 
             clock = new SeatClock(1, 30_000, 30_000);
             _client.Receive(
@@ -106,7 +106,7 @@ namespace Durak.Client.Tests.EditMode
                 new MatchUpdate(4, Array.Empty<MatchEvent>(), View(), Array.Empty<MatchAction>(), new[] { clock }));
 
             Assert.That(State.Clock, Is.EqualTo(clock));
-            Assert.That(State.IsOpponentBot, Is.EqualTo(againstBot));
+            Assert.That(State.Opponent, Is.EqualTo(Seats(againstBot)[0]));
         }
 
         [Test]
@@ -494,20 +494,24 @@ namespace Durak.Client.Tests.EditMode
         {
             Found(Match);
             Finish(8);
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.NotSearching));
 
             _service.PlayAgain();
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.Looking));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.Looking));
             _client.Sent.Clear();
 
             Found(OtherMatch, againstBot);
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(againstBot ? NextMatchStage.FoundBot : NextMatchStage.FoundPlayer));
+            Assert.That(
+                _service.NextMatchSearch.CurrentValue,
+                Is.EqualTo(againstBot
+                    ? new NextMatchSearchState(NextMatchStage.FoundBot)
+                    : new NextMatchSearchState(NextMatchStage.FoundPlayer, new PublicProfile("Bob", AvatarId.Captain))));
             _time.Advance(MatchService.OpponentShownFor - TimeSpan.FromMilliseconds(1));
             Assert.That(_client.Sent, Is.Empty);
 
             _time.Advance(TimeSpan.FromMilliseconds(1));
             Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.TableReady, new TableReady(OtherMatch)) }));
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.NotSearching));
             Assert.That(State, Is.Null);
         }
 
@@ -526,11 +530,11 @@ namespace Durak.Client.Tests.EditMode
             Found(OtherMatch, againstBot: false);
             _time.Advance(half);
             Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.FoundPlayer));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.FoundPlayer));
 
             _time.Advance(half);
             Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin, MessageType.TableReady }));
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.NotSearching));
         }
 
         [Test]
@@ -545,7 +549,7 @@ namespace Durak.Client.Tests.EditMode
             Snapshot(0, TenOfClubs);
             _time.Advance(MatchService.OpponentShownFor);
 
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.NotSearching));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.NotSearching));
             Assert.That(_client.Sent, Is.Empty);
         }
 
@@ -600,7 +604,7 @@ namespace Durak.Client.Tests.EditMode
             Refuse(reason, join);
             Welcome(null);
 
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(expected));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(expected));
             Assert.That(_client.Sent, Is.Empty);
             Assert.That(_navigation.Opened, Is.Empty);
         }
@@ -645,7 +649,7 @@ namespace Durak.Client.Tests.EditMode
 
             Refuse(QueueRefusalReason.TableClosed, earlier);
 
-            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.Looking));
+            Assert.That(_service.NextMatchSearch.CurrentValue.Stage, Is.EqualTo(NextMatchStage.Looking));
         }
 
         [Test]
@@ -729,7 +733,7 @@ namespace Durak.Client.Tests.EditMode
         private void Welcome(Guid? activeMatch) => _client.Receive(MessageType.Welcome, new Welcome(Player, activeMatch));
 
         private void Found(Guid match, bool againstBot = true, int? tableId = null) =>
-            _client.Receive(MessageType.MatchFound, new MatchFound(match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }, tableId));
+            _client.Receive(MessageType.MatchFound, new MatchFound(match, Seats(againstBot), tableId, Seat: 1));
 
         private void Refuse(QueueRefusalReason reason, uint requestId) =>
             _client.Receive(MessageType.QueueRefused, new QueueRefused(reason), requestId);

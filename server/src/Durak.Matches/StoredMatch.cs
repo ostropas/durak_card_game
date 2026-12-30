@@ -1,8 +1,9 @@
+using Durak.Contracts;
 using Durak.Domain;
 
 namespace Durak.Matches;
 
-public sealed record StoredMatch(MatchHeader Header, int RulesVersion, int StateVersion, IReadOnlyList<StoredMove> Moves, bool IsSuperseded)
+public sealed record StoredMatch(MatchHeader Header, int RulesVersion, int StateVersion, IReadOnlyList<StoredMove> Moves, IReadOnlyDictionary<PlayerId, PublicProfile> Profiles, bool IsSuperseded)
 {
     public DurakGame? Replay()
     {

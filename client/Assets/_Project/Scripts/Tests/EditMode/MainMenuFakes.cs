@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
+using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
@@ -53,10 +54,16 @@ namespace Durak.Client.Tests.EditMode
 
     internal sealed class FakePlayerHeaderView : IPlayerHeaderView
     {
+        public readonly Subject<Unit> Clicks = new();
         public string Name;
+        public AvatarId? Avatar;
         public int Rating = -1;
 
+        public Observable<Unit> Clicked => Clicks;
+
         public void SetName(string playerName) => Name = playerName;
+
+        public void SetAvatar(AvatarId avatar) => Avatar = avatar;
 
         public void SetRating(int rating) => Rating = rating;
     }
@@ -155,16 +162,47 @@ namespace Durak.Client.Tests.EditMode
     {
         public readonly Subject<Unit> Cancel = new();
         public readonly List<string> Shown = new();
+        public AvatarId? Player;
+        public AvatarId? Opponent;
 
         public Observable<Unit> CancelClicked => Cancel;
+
+        public void SetPlayer(AvatarId avatar) => Player = avatar;
 
         public void Hide() => Shown.Add("hidden");
 
         public void ShowLooking() => Shown.Add("looking");
 
-        public void ShowOpponent(string opponentName) => Shown.Add(opponentName);
+        public void ShowOpponent(string opponentName, AvatarId? avatarOrNullForBot)
+        {
+            Shown.Add(opponentName);
+            Opponent = avatarOrNullForBot;
+        }
 
         public void ShowRefusal(string reason, string leave) => Shown.Add($"{reason} [{leave}]");
+    }
+
+    internal sealed class FakeProfileView : IProfileView
+    {
+        public readonly Subject<string> Typed = new();
+        public readonly Subject<AvatarId> Avatars = new();
+        public readonly Subject<Unit> Save = new();
+        public string Name;
+        public AvatarId? Selected;
+        public bool? SaveEnabled;
+        public bool? Failed;
+
+        public Observable<string> NameChanged => Typed;
+        public Observable<AvatarId> AvatarClicked => Avatars;
+        public Observable<Unit> SaveClicked => Save;
+
+        public void SetName(string playerName) => Name = playerName;
+
+        public void SelectAvatar(AvatarId avatar) => Selected = avatar;
+
+        public void SetSaveEnabled(bool enabled) => SaveEnabled = enabled;
+
+        public void SetFailed(bool failed) => Failed = failed;
     }
 
     internal sealed class RecordingLogHandler : ILogHandler

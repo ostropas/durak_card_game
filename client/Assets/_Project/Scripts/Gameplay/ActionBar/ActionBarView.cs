@@ -1,4 +1,5 @@
 using Durak.Client.UI.Widgets;
+using Durak.Contracts;
 using R3;
 using TMPro;
 using UnityEngine;
@@ -8,6 +9,7 @@ namespace Durak.Client.Gameplay.ActionBar
     [DisallowMultipleComponent]
     public sealed class ActionBarView : MonoBehaviour, IActionBarView
     {
+        [SerializeField] private AvatarView _avatar;
         [SerializeField] private TMP_Text _status;
         [SerializeField] private UiButton _action;
         [SerializeField] private TMP_Text _actionLabel;
@@ -17,6 +19,8 @@ namespace Durak.Client.Gameplay.ActionBar
         public Observable<Unit> ActionClicked => _action.Clicked;
 
         public Observable<Unit> TakeBackClicked => _takeBack.Clicked;
+
+        public void SetAvatar(AvatarId avatar) => _avatar.Show(avatar);
 
         public void ShowStatus(string status) => _status.text = status;
 

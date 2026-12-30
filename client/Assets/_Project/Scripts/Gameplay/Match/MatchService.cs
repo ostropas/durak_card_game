@@ -19,7 +19,7 @@ namespace Durak.Client.Gameplay.Match
         private readonly ReactiveProperty<IReadOnlyList<Card>> _cardsBeingPlayed = new(Array.Empty<Card>());
         private readonly ReactiveProperty<SeatStatus> _opponentStatus = new();
         private readonly ReactiveProperty<bool> _isMatchFound = new();
-        private readonly ReactiveProperty<NextMatchStage> _nextMatchSearch = new(NextMatchStage.NotSearching);
+        private readonly ReactiveProperty<NextMatchSearchState> _nextMatchSearch = new(new NextMatchSearchState(NextMatchStage.NotSearching));
         private readonly ReactiveProperty<MatchEnded> _reward = new();
         private readonly Subject<Unit> _takeBackRefused = new();
         private readonly SerialDisposable _takingTheSeat = new();
@@ -54,12 +54,12 @@ namespace Durak.Client.Gameplay.Match
         public ReadOnlyReactiveProperty<IReadOnlyList<Card>> CardsBeingPlayed => _cardsBeingPlayed;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => _opponentStatus;
         public ReadOnlyReactiveProperty<bool> IsMatchFound => _isMatchFound;
-        public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => _nextMatchSearch;
+        public ReadOnlyReactiveProperty<NextMatchSearchState> NextMatchSearch => _nextMatchSearch;
         public ReadOnlyReactiveProperty<MatchEnded> Reward => _reward;
         public Observable<Unit> TakeBackRefused => _takeBackRefused;
 
         private bool IsSearchRefused =>
-            _nextMatchSearch.Value is NextMatchStage.TableClosed or NextMatchStage.RatingTooLow or NextMatchStage.NotEnoughCoins;
+            _nextMatchSearch.Value.Stage is NextMatchStage.TableClosed or NextMatchStage.RatingTooLow or NextMatchStage.NotEnoughCoins;
 
         public void Initialize()
         {
@@ -92,7 +92,7 @@ namespace Durak.Client.Gameplay.Match
             _searchedTable = _match.TableId;
             _match = null;
             _isMatchFound.Value = false;
-            _nextMatchSearch.Value = NextMatchStage.Looking;
+            _nextMatchSearch.Value = new NextMatchSearchState(NextMatchStage.Looking);
             _state.Value = null;
             _reward.Value = null;
             ForgetCardPlays();
@@ -215,13 +215,13 @@ namespace Durak.Client.Gameplay.Match
 
         private void TakeTheSeatOrShowTheOpponentFirst()
         {
-            if (_nextMatchSearch.Value == NextMatchStage.NotSearching)
+            if (_nextMatchSearch.Value.Stage == NextMatchStage.NotSearching)
             {
                 TakeTheSeat();
                 return;
             }
 
-            _nextMatchSearch.Value = _match.Seats.Any(static seat => seat.IsBot) ? NextMatchStage.FoundBot : NextMatchStage.FoundPlayer;
+            _nextMatchSearch.Value = NextMatchSearchState.Found(_match.Seats[1 - _match.Seat]);
             _takingTheSeat.Disposable = Observable.Timer(OpponentShownFor, _time)
                 .Subscribe(this, static (_, match) => match.TakeTheSeatAndWaitAtTheTable());
         }
@@ -240,18 +240,18 @@ namespace Durak.Client.Gameplay.Match
                 return;
             }
 
-            _nextMatchSearch.Value = reason switch
+            _nextMatchSearch.Value = new NextMatchSearchState(reason switch
             {
                 QueueRefusalReason.RatingTooLow => NextMatchStage.RatingTooLow,
                 QueueRefusalReason.NotEnoughCoins => NextMatchStage.NotEnoughCoins,
                 _ => NextMatchStage.TableClosed
-            };
+            });
         }
 
         private void TakeTheSeatAndWaitAtTheTable()
         {
             TakeTheSeat();
-            _nextMatchSearch.Value = NextMatchStage.NotSearching;
+            _nextMatchSearch.Value = new NextMatchSearchState(NextMatchStage.NotSearching);
         }
 
         private void TakeTheSeat() => _client.SendIfConnected(MessageType.TableReady, new TableReady(_match.MatchId));
@@ -281,10 +281,9 @@ namespace Durak.Client.Gameplay.Match
         {
             if (_match != null)
             {
-                var isOpponentBot = _match.Seats[1 - view.Seat].IsBot;
-                _state.Value = new MatchState(version, events, view, availableActions, clocks?.FirstOrDefault(), isOpponentBot);
+                _state.Value = new MatchState(version, events, view, availableActions, clocks?.FirstOrDefault(), _match.Seats[1 - view.Seat]);
                 _takingTheSeat.Disposable = null;
-                _nextMatchSearch.Value = NextMatchStage.NotSearching;
+                _nextMatchSearch.Value = new NextMatchSearchState(NextMatchStage.NotSearching);
                 ForgetCardPlaysOutside(view.Hand);
             }
         }

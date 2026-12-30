@@ -1,13 +1,18 @@
+using System;
 using System.Collections.Generic;
 using Durak.Client.Gameplay.Leave;
+using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.UI.Windows;
+using Durak.Contracts;
 using NUnit.Framework;
 using R3;
+using TMPro;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace Durak.Client.Tests.EditMode
 {
@@ -44,6 +49,30 @@ namespace Durak.Client.Tests.EditMode
             Click("Button_Return");
 
             Assert.That(clicks, Is.EqualTo(new[] { "leave", "return" }));
+        }
+
+        [Test]
+        public void ProfileWindow_ShipsUnderItsAddress_WithEveryAvatarAndTheNameWired()
+        {
+            var view = Open<ProfileView>(ProfilePresenter.Address);
+            var avatars = new List<AvatarId>();
+            var saves = 0;
+            string typed = null;
+            using var chosen = view.AvatarClicked.Subscribe(avatars.Add);
+            using var saved = view.SaveClicked.Subscribe(_ => saves++);
+            using var changed = view.NameChanged.Subscribe(name => typed = name);
+
+            foreach (var option in _window.GetComponentsInChildren<AvatarOption>())
+            {
+                option.GetComponent<Button>().onClick.Invoke();
+            }
+
+            Click("Button_Save");
+            _window.GetComponentInChildren<TMP_InputField>().text = "Alice";
+
+            Assert.That(avatars, Is.EqualTo(Enum.GetValues(typeof(AvatarId))));
+            Assert.That(saves, Is.EqualTo(1));
+            Assert.That(typed, Is.EqualTo("Alice"));
         }
 
         private TView Open<TView>(string address) where TView : Component

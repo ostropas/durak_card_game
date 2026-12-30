@@ -4,6 +4,7 @@ using Durak.Client.Gameplay.ActionBar;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Infrastructure.Localization;
+using Durak.Client.Root.Player;
 using Durak.Contracts;
 using NUnit.Framework;
 using R3;
@@ -23,6 +24,7 @@ namespace Durak.Client.Tests.EditMode
         private CardPlay _play;
         private FakeTexts _texts;
         private MatchText _matchText;
+        private FakeProfileModel _profile;
         private ScopeLifetime _lifetime;
 
         [SetUp]
@@ -39,8 +41,9 @@ namespace Durak.Client.Tests.EditMode
             _play = new CardPlay(_match, _playback, _match, _lifetime);
             _play.Initialize();
             _texts = new FakeTexts();
+            _profile = new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1200));
             _matchText = new MatchText(_texts);
-            new ActionBarPresenter(_bar, _playback, _match, _match, _play, _matchText, _texts, _navigation, _time, _lifetime).Initialize();
+            new ActionBarPresenter(_bar, _playback, _match, _match, _play, _profile, _matchText, _texts, _navigation, _time, _lifetime).Initialize();
             new ResultPresenter(_result, _match, _playback, _match, _matchText, _texts, _navigation, _lifetime).Initialize();
         }
 
@@ -192,12 +195,12 @@ namespace Durak.Client.Tests.EditMode
         {
             Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Cancel)));
 
-            _match.Search.Value = NextMatchStage.Looking;
+            _match.Search.Value = new NextMatchSearchState(NextMatchStage.Looking);
 
             Assert.That(_bar.Action, Is.Null);
             Assert.That(_bar.Status, Is.EqualTo(""));
 
-            _match.Search.Value = NextMatchStage.NotSearching;
+            _match.Search.Value = new NextMatchSearchState(NextMatchStage.NotSearching);
 
             Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Cancel)));
             Assert.That(_bar.Status, Is.EqualTo(Text(TextId.LookingForOpponent)));
@@ -287,12 +290,26 @@ namespace Durak.Client.Tests.EditMode
             AssertStatus("", State(phase: MatchPhase.Finished));
         }
 
-        [TestCase(false, SeatStatus.Connected, TextId.Opponent)]
-        [TestCase(false, SeatStatus.Disconnected, TextId.Offline)]
-        [TestCase(false, SeatStatus.PlayedByBot, TextId.Bot)]
-        [TestCase(true, SeatStatus.Connected, TextId.Bot)]
-        public void OpponentName_TellsWhoIsAtTheSeat(bool againstBot, SeatStatus status, TextId expected) =>
-            Assert.That(_matchText.OpponentName(State(againstBot: againstBot), status), Is.EqualTo(Text(expected)));
+        [Test]
+        public void Opponent_IsWhoeverPlaysTheSeatNow()
+        {
+            var againstBob = State(againstBot: false);
+
+            Assert.That(_matchText.Opponent(againstBob, SeatStatus.Connected), Is.EqualTo(("Bob", (AvatarId?)AvatarId.Captain)));
+            Assert.That(_matchText.Opponent(againstBob, SeatStatus.Disconnected), Is.EqualTo((Text(TextId.Offline), (AvatarId?)AvatarId.Captain)));
+            Assert.That(_matchText.Opponent(againstBob, SeatStatus.PlayedByBot), Is.EqualTo((Text(TextId.Bot), (AvatarId?)null)));
+            Assert.That(_matchText.Opponent(State(againstBot: true), SeatStatus.Connected), Is.EqualTo((Text(TextId.Bot), (AvatarId?)null)));
+        }
+
+        [Test]
+        public void Bar_ShowsThePlayersAvatar()
+        {
+            Assert.That(_bar.Avatar, Is.EqualTo(AvatarId.Dancer));
+
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Countess, 1200);
+
+            Assert.That(_bar.Avatar, Is.EqualTo(AvatarId.Countess));
+        }
 
         [TestCase(0, true, TextId.YouWin, TextId.BotIsDurak)]
         [TestCase(0, false, TextId.YouWin, TextId.OpponentIsDurak)]

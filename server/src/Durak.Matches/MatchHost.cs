@@ -31,12 +31,12 @@ public sealed class MatchHost
     private ITimer? _turnTimer;
     private ITimer? _botTimer;
 
-    public MatchHost(Guid id, MatchTable table, DurakGame game, byte[] seed, IReadOnlyCollection<Participant> participants, IPlayerMessenger messenger, IMatchLog log, TimeProvider time, MatchOptions options, IRandomSource botPace)
+    public MatchHost(Guid id, MatchTable table, DurakGame game, byte[] seed, IReadOnlyCollection<SeatedPlayer> players, IPlayerMessenger messenger, IMatchLog log, TimeProvider time, MatchOptions options, IRandomSource botPace)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(seed);
-        ArgumentNullException.ThrowIfNull(participants);
+        ArgumentNullException.ThrowIfNull(players);
         ArgumentNullException.ThrowIfNull(messenger);
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(time);
@@ -47,7 +47,7 @@ public sealed class MatchHost
         _table = table;
         _game = game;
         _seed = seed;
-        _seats = [.. game.Seats.Select(player => new Seat(player, participants.SingleOrDefault(participant => participant.Player == player)))];
+        _seats = [.. game.Seats.Select(player => new Seat(player, players.SingleOrDefault(seated => seated.Participant.Player == player)))];
         _humans = [.. _seats.Where(seat => !seat.IsBot)];
         _messenger = messenger;
         _log = log;
@@ -210,9 +210,9 @@ public sealed class MatchHost
 
     private void Welcome(PlayerId player)
     {
-        MatchSeat[] seats = [.. _seats.Select(seat => new MatchSeat(seat.IsBot))];
+        MatchSeat[] seats = [.. _seats.Select(seat => new MatchSeat(seat.IsBot, seat.Profile))];
 
-        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats, _table.Id));
+        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats, _table.Id, _game.Seats.SeatOf(player)));
         if (_isDealt)
         {
             SendSnapshot(player);
@@ -544,13 +544,15 @@ public sealed class MatchHost
         _messenger.Send(player, new Envelope(type, requestId, ProtocolSerializer.Serialize(message)));
     }
 
-    private sealed class Seat(PlayerId player, Participant? participant)
+    private sealed class Seat(PlayerId player, SeatedPlayer? seated)
     {
         public PlayerId Player { get; } = player;
 
-        public Participant? Participant { get; set; } = participant;
+        public PublicProfile? Profile { get; } = seated?.Profile;
 
-        public SeatStatus Status { get; set; } = participant is null ? SeatStatus.PlayedByBot : SeatStatus.Connected;
+        public Participant? Participant { get; set; } = seated?.Participant;
+
+        public SeatStatus Status { get; set; } = seated is null ? SeatStatus.PlayedByBot : SeatStatus.Connected;
 
         public bool IsBot => Participant is null;
 

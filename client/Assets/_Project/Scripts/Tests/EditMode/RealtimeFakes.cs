@@ -42,7 +42,10 @@ namespace Durak.Client.Tests.EditMode
     {
         public int Requests;
 
+        public readonly List<PublicProfile> Profiles = new();
+
         private UniTaskCompletionSource<TablesResponse> _pending;
+        private UniTaskCompletionSource _pendingProfile;
 
         public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation)
         {
@@ -50,6 +53,17 @@ namespace Durak.Client.Tests.EditMode
             _pending = new UniTaskCompletionSource<TablesResponse>();
             return _pending.Task.AttachExternalCancellation(cancellation);
         }
+
+        public UniTask PutProfileAsync(PublicProfile profile, CancellationToken cancellation)
+        {
+            Profiles.Add(profile);
+            _pendingProfile = new UniTaskCompletionSource();
+            return _pendingProfile.Task.AttachExternalCancellation(cancellation);
+        }
+
+        public void AcceptProfile() => _pendingProfile.TrySetResult();
+
+        public void RefuseProfile() => _pendingProfile.TrySetException(new InvalidOperationException("no such name"));
 
         public void Answer(params CatalogTable[] tables) => _pending.TrySetResult(new TablesResponse(tables));
 

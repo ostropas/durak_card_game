@@ -11,7 +11,7 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
     public async Task<QueueRefusalReason?> JoinAsync(PlayerId player, object connection, int? tableId, CancellationToken cancellationToken)
     {
         var participant = new Participant(player, connection);
-        var join = new Search(participant, waitsAt: null);
+        var join = new Search(participant);
         lock (_gate)
         {
             Stop(player);
@@ -29,7 +29,8 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
         }
 
         var terms = await tables.FindOpenAsync(tableId.Value, cancellationToken);
-        var refusal = terms is null ? QueueRefusalReason.TableClosed : terms.RefusalFor(await ReadProfileAsync(player, cancellationToken));
+        var profile = await ReadProfileAsync(player, cancellationToken);
+        var refusal = terms is null ? QueueRefusalReason.TableClosed : terms.RefusalFor(profile);
 
         lock (_gate)
         {
@@ -49,7 +50,7 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
                 return refusal;
             }
 
-            Seat(participant, terms.Table);
+            Seat(new SeatedPlayer(participant, profile.ToPublic()), terms.Table);
             return null;
         }
     }
@@ -70,33 +71,33 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
         return await players.FindProfileAsync(player, cancellationToken) ?? throw new InvalidOperationException($"Player {player.Value} has no profile.");
     }
 
-    private void Seat(Participant participant, MatchTable table)
+    private void Seat(SeatedPlayer player, MatchTable table)
     {
-        var waiting = _searches.Values.FirstOrDefault(search => search.WaitsAt?.Id == table.Id);
+        var waiting = _searches.Values.OfType<Waiting>().FirstOrDefault(search => search.Table.Id == table.Id);
         if (waiting is null)
         {
-            Wait(participant, table);
+            Wait(player, table);
             return;
         }
 
         Stop(waiting.Participant.Player);
         if (matches.TryRejoin(waiting.Participant))
         {
-            Wait(participant, table);
+            Wait(player, table);
             return;
         }
 
-        matches.Start(table, waiting.Participant, participant);
+        matches.Start(table, waiting.Player, player);
     }
 
-    private void Wait(Participant participant, MatchTable table)
+    private void Wait(SeatedPlayer player, MatchTable table)
     {
-        var search = new Search(participant, table);
-        _searches[participant.Player] = search;
-        search.BotTimer = time.CreateTimer(_ => PlayAgainstBot(search, table), null, options.BotDelay, Timeout.InfiniteTimeSpan);
+        var search = new Waiting(player, table);
+        _searches[player.Participant.Player] = search;
+        search.BotTimer = time.CreateTimer(_ => PlayAgainstBot(search), null, options.BotDelay, Timeout.InfiniteTimeSpan);
     }
 
-    private void PlayAgainstBot(Search search, MatchTable table)
+    private void PlayAgainstBot(Waiting search)
     {
         lock (_gate)
         {
@@ -108,7 +109,7 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
             Stop(search.Participant.Player);
             if (!matches.TryRejoin(search.Participant))
             {
-                matches.Start(table, search.Participant);
+                matches.Start(search.Table, search.Player);
             }
         }
     }
@@ -120,17 +121,22 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
 
     private void Stop(PlayerId player)
     {
-        if (_searches.Remove(player, out var search))
+        if (_searches.Remove(player, out var search) && search is Waiting waiting)
         {
-            search.BotTimer?.Dispose();
+            waiting.BotTimer?.Dispose();
         }
     }
 
-    private sealed class Search(Participant participant, MatchTable? waitsAt)
+    private class Search(Participant participant)
     {
         public Participant Participant { get; } = participant;
+    }
 
-        public MatchTable? WaitsAt { get; } = waitsAt;
+    private sealed class Waiting(SeatedPlayer player, MatchTable table) : Search(player.Participant)
+    {
+        public SeatedPlayer Player { get; } = player;
+
+        public MatchTable Table { get; } = table;
 
         public ITimer? BotTimer { get; set; }
     }

@@ -31,13 +31,13 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task Match_IsPlayedToTheEndAndFollowedByANewOne()
     {
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
         var (first, end) = await Client(Alice).PlayAsync();
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
         var (second, _) = await Client(Alice).PlayAsync();
 
         Assert.Equal(MatchPhase.Finished, end.Phase);
-        Assert.Equal([new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)], first.Seats);
+        Assert.Equal([new MatchSeat(IsBot: false, TestProfiles.Alices), new MatchSeat(IsBot: true)], first.Seats);
         Assert.NotEqual(first.MatchId, second.MatchId);
     }
 
@@ -50,12 +50,12 @@ public sealed class MatchRegistryTests : IDisposable
             if (rejoined is null && envelope.Type == MessageType.MatchUpdate
                 && ProtocolSerializer.Deserialize<MatchUpdate>(envelope.Payload).View.Phase == MatchPhase.Finished)
             {
-                rejoined = _matches.TryRejoin(Join(player));
-                _matches.Start(Table, Join(player));
+                rejoined = _matches.TryRejoin(new Participant(player, _inboxes));
+                _matches.Start(Table, Seat(player));
             }
         };
 
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
         var (first, _) = await Client(Alice).PlayAsync();
         var (second, _) = await Client(Alice).PlayAsync();
 
@@ -66,10 +66,10 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task RejoiningDuringAMatch_ReturnsToIt()
     {
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
         var (first, dealt) = await ReceiveMatchAsync(Alice);
 
-        Assert.True(_matches.TryRejoin(Join(Alice)));
+        Assert.True(_matches.TryRejoin(new Participant(Alice, _inboxes)));
         var (again, now) = await ReceiveMatchAsync(Alice);
 
         Assert.Equal(first.MatchId, again.MatchId);
@@ -79,7 +79,7 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task FinishedMatch_IsNoLongerThePlayersMatch()
     {
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
         var running = _matches.FindMatch(Alice);
 
         var (match, _) = await Client(Alice).PlayAsync();
@@ -91,8 +91,8 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task EveryPlayer_HasAMatchOfTheirOwn()
     {
-        _matches.Start(Table, Join(Alice));
-        _matches.Start(Table, Join(Bob));
+        _matches.Start(Table, Seat(Alice));
+        _matches.Start(Table, Seat(Bob));
 
         var matches = await Task.WhenAll(Client(Alice).PlayAsync(), Client(Bob).PlayAsync());
 
@@ -102,12 +102,12 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task TwoPlayers_ShareOneMatchAndPlayAnother()
     {
-        _matches.Start(Table, Join(Alice), Join(Bob));
+        _matches.Start(Table, Seat(Alice), Seat(Bob));
         var first = await Task.WhenAll(Client(Alice).PlayAsync(), Client(Bob).PlayAsync());
-        _matches.Start(Table, Join(Alice), Join(Bob));
+        _matches.Start(Table, Seat(Alice), Seat(Bob));
         var second = await Task.WhenAll(Client(Alice).PlayAsync(), Client(Bob).PlayAsync());
 
-        Assert.Equal([new MatchSeat(IsBot: false), new MatchSeat(IsBot: false)], first[0].Match.Seats);
+        Assert.Equal([new MatchSeat(IsBot: false, TestProfiles.Alices), new MatchSeat(IsBot: false, TestProfiles.Bobs)], first[0].Match.Seats);
         Assert.Equal(first[0].Match.MatchId, first[1].Match.MatchId);
         Assert.Equal(second[0].Match.MatchId, second[1].Match.MatchId);
         Assert.NotEqual(first[0].Match.MatchId, second[0].Match.MatchId);
@@ -118,13 +118,13 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task SeatTakenInAnotherMatch_DoesNotDealThisOne()
     {
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
         var match = ProtocolSerializer.Deserialize<MatchFound>((await NextAsync(Alice, MessageType.MatchFound)).Payload);
 
-        _matches.TakeSeat(Join(Alice), Guid.NewGuid());
+        _matches.TakeSeat(new Participant(Alice, _inboxes), Guid.NewGuid());
         _matches.Execute(Alice, new MatchCommand(1, 0, new GameCommand.Take()));
         var answer = await _inboxes.NextAsync(Alice);
-        _matches.TakeSeat(Join(Alice), match.MatchId);
+        _matches.TakeSeat(new Participant(Alice, _inboxes), match.MatchId);
         var dealt = await _inboxes.NextAsync(Alice);
 
         Assert.Equal(MessageType.CommandReply, answer.Type);
@@ -134,7 +134,7 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task ConcededMatch_IsNoLongerThePlayersMatch()
     {
-        _matches.Start(Table, Join(Alice), Join(Bob));
+        _matches.Start(Table, Seat(Alice), Seat(Bob));
         var match = ProtocolSerializer.Deserialize<MatchFound>((await NextAsync(Alice, MessageType.MatchFound)).Payload);
 
         _matches.Concede(Alice, Guid.NewGuid());
@@ -152,7 +152,7 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task Match_IsLoggedWithTheSeedItWasDealtFrom()
     {
-        _matches.Start(Table, Join(Alice), Join(Bob));
+        _matches.Start(Table, Seat(Alice), Seat(Bob));
         var (match, dealt) = await ReceiveMatchAsync(Alice, Bob);
 
         var header = _logs.Of(match.MatchId).Header;
@@ -164,7 +164,7 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task EndedMatch_IsRecorded()
     {
-        _matches.Start(Table, Join(Alice), Join(Bob));
+        _matches.Start(Table, Seat(Alice), Seat(Bob));
         var (match, _) = await ReceiveMatchAsync(Alice, Bob);
 
         _matches.Concede(Alice, match.MatchId);
@@ -177,7 +177,7 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task MatchThatCannotBeLogged_SendsItsPlayersAwayWithoutAResult()
     {
-        _matches.Start(Table, Join(Alice), Join(Bob));
+        _matches.Start(Table, Seat(Alice), Seat(Bob));
         var (match, _) = await ReceiveMatchAsync(Alice, Bob);
         _logs.Of(match.MatchId).BeforeWrite = _ => throw new IOException();
 
@@ -192,13 +192,13 @@ public sealed class MatchRegistryTests : IDisposable
     [Fact]
     public async Task PlayerAlreadyInANewMatch_IsNotSentAwayWithTheFailedOne()
     {
-        _matches.Start(Table, Join(Alice), Join(Bob));
+        _matches.Start(Table, Seat(Alice), Seat(Bob));
         var (failing, _) = await ReceiveMatchAsync(Alice, Bob);
         var write = new TaskCompletionSource();
         _logs.Of(failing.MatchId).BeforeWrite = _ => write.Task;
         _matches.Concede(Bob, failing.MatchId);
 
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
         write.SetException(new IOException());
 
         Assert.Equal(Bob, await _inboxes.NextDisconnectedAsync());
@@ -222,10 +222,10 @@ public sealed class MatchRegistryTests : IDisposable
     public async Task FailedMatch_DoesNotKeepThePlayerFromANewOne()
     {
         _inboxes.FailNextSend();
-        _matches.Start(Table, Join(Alice));
+        _matches.Start(Table, Seat(Alice));
 
-        Assert.False(_matches.TryRejoin(Join(Alice)));
-        _matches.Start(Table, Join(Alice));
+        Assert.False(_matches.TryRejoin(new Participant(Alice, _inboxes)));
+        _matches.Start(Table, Seat(Alice));
 
         var (_, end) = await Client(Alice).PlayAsync();
         Assert.Equal(MatchPhase.Finished, end.Phase);
@@ -236,7 +236,7 @@ public sealed class MatchRegistryTests : IDisposable
         var match = ProtocolSerializer.Deserialize<MatchFound>((await NextAsync(player, MessageType.MatchFound)).Payload);
         foreach (var seated in opponents.Append(player))
         {
-            _matches.TakeSeat(Join(seated), match.MatchId);
+            _matches.TakeSeat(new Participant(seated, _inboxes), match.MatchId);
         }
 
         var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>((await NextAsync(player, MessageType.MatchSnapshot)).Payload);
@@ -255,9 +255,9 @@ public sealed class MatchRegistryTests : IDisposable
         }
     }
 
-    private Participant Join(PlayerId player)
+    private SeatedPlayer Seat(PlayerId player)
     {
-        return new Participant(player, _inboxes);
+        return TestProfiles.Seat(player, _inboxes);
     }
 
     private RandomClient Client(PlayerId player)
@@ -269,7 +269,7 @@ public sealed class MatchRegistryTests : IDisposable
     {
         if (envelope.Type == MessageType.TableReady)
         {
-            _matches.TakeSeat(Join(player), ProtocolSerializer.Deserialize<TableReady>(envelope.Payload).MatchId);
+            _matches.TakeSeat(new Participant(player, _inboxes), ProtocolSerializer.Deserialize<TableReady>(envelope.Payload).MatchId);
             return;
         }
 

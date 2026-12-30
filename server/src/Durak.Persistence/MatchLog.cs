@@ -1,3 +1,4 @@
+using Durak.Contracts;
 using Durak.Domain;
 using Durak.Matches;
 using Microsoft.EntityFrameworkCore;
@@ -76,11 +77,15 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
         var isSuperseded = await database.Matches.AnyAsync(
             row => row.StartedAt > match.StartedAt && row.Participants.Any(participant => participant.PlayerId != null && humans.Contains(participant.PlayerId.Value)),
             cancellationToken);
+        var profiles = await database.Players
+            .Where(row => humans.Contains(row.Id))
+            .ToDictionaryAsync(row => new PlayerId(row.Id), row => new PublicProfile(row.Nickname, row.Avatar), cancellationToken);
         return new StoredMatch(
             new MatchHeader(match.Id, match.Seed, match.StartedAt, [.. players.Select(id => id is { } human ? new PlayerId(human) : (PlayerId?)null)], match.Table.ToMatchTable()),
             match.RulesVersion,
             log.Count,
             [.. from row in log where row.Seat != null select new StoredMove(row.Seat!.Value, CommandText.TryRead(row.Command!))],
+            profiles,
             isSuperseded);
     }
 

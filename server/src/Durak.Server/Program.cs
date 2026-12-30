@@ -24,7 +24,11 @@ builder.Services.AddSingleton<BaseConfigurationManager>(_ => new ConfigurationMa
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<IdTokenVerifier>(services, firebaseProjectId));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<BaseConfigurationManager>((options, signingKeys) => options.TokenValidationParameters = IdTokenVerifier.ValidationOf(firebaseProjectId, signingKeys));
+    .Configure<BaseConfigurationManager>((options, signingKeys) =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = IdTokenVerifier.ValidationOf(firebaseProjectId, signingKeys);
+    });
 builder.Services.AddAuthorization();
 builder.Services.AddDbContextFactory<DurakDbContext>(options => options.UseNpgsql(databaseConnection).UseSnakeCaseNamingConvention());
 builder.Services.AddSingleton<PlayerStore>();
@@ -59,6 +63,7 @@ app.MapGet("/v1/tables", async (TableStore tables, CancellationToken aborted) =>
     var open = await tables.ListOpenAsync(aborted);
     return new TablesResponse([.. open.Select(table => new CatalogTable(table.Id, table.Entry, table.Prize, table.MinRating))]);
 }).RequireAuthorization();
+app.MapPut("/v1/profile", ProfileEndpoint.PutAsync).RequireAuthorization();
 app.MapGet("/ws", (HttpContext context, RealtimeEndpoint endpoint) => endpoint.HandleAsync(context));
 
 await app.RunAsync();

@@ -13,6 +13,8 @@ public sealed class MatchRecoveryTests : IDisposable
 {
     private const int OpenTable = 3;
 
+    private static readonly Dictionary<PlayerId, PublicProfile> NoProfiles = [];
+
     private readonly Inboxes _inboxes = new();
     private readonly StubMatchLogs _logs = new();
     private readonly StubMatchResults _results = new();
@@ -35,7 +37,7 @@ public sealed class MatchRecoveryTests : IDisposable
     {
         var (header, game, log) = Play(seed, moves.Get);
 
-        var replayed = new StoredMatch(header, DurakGame.RulesVersion, log.Count, log, IsSuperseded: false).Replay();
+        var replayed = new StoredMatch(header, DurakGame.RulesVersion, log.Count, log, NoProfiles, IsSuperseded: false).Replay();
 
         Assert.NotNull(replayed);
         foreach (var player in game.Seats)
@@ -57,6 +59,7 @@ public sealed class MatchRecoveryTests : IDisposable
         var snapshot = await SnapshotAsync(Alice);
 
         Assert.Equal(Table.Id, found.TableId);
+        Assert.Equal([TestProfiles.Alices, TestProfiles.Bobs], found.Seats.Select(seat => seat.Player));
         Assert.Equal([4], log.Takeovers);
         Assert.Equal((MatchId, MatchId), (_matches.FindMatch(Alice), _matches.FindMatch(Bob)));
         Assert.Equal(4, snapshot.StateVersion);
@@ -125,7 +128,7 @@ public sealed class MatchRecoveryTests : IDisposable
     public async Task MatchFinishedInItsLog_IsOnlyRecorded()
     {
         var (log, _) = await StoreAsync(moves: 3);
-        _matches.Start(Table, new Participant(Alice, _inboxes));
+        _matches.Start(Table, TestProfiles.Seat(Alice, _inboxes));
         await log.AppendAsync(MatchId, 4, 0, new GameCommand.Concede(), CancellationToken.None);
 
         await _matches.RestoreAsync(Bob, CancellationToken.None);
@@ -143,8 +146,8 @@ public sealed class MatchRecoveryTests : IDisposable
     {
         var (header, _, log) = Play(number: 1, moves: 3);
 
-        Assert.NotNull(new StoredMatch(header, DurakGame.RulesVersion, 3, log, IsSuperseded: false).Replay());
-        Assert.Null(new StoredMatch(header, DurakGame.RulesVersion + 1, 3, log, IsSuperseded: false).Replay());
+        Assert.NotNull(new StoredMatch(header, DurakGame.RulesVersion, 3, log, NoProfiles, IsSuperseded: false).Replay());
+        Assert.Null(new StoredMatch(header, DurakGame.RulesVersion + 1, 3, log, NoProfiles, IsSuperseded: false).Replay());
     }
 
     [Theory]
@@ -153,7 +156,7 @@ public sealed class MatchRecoveryTests : IDisposable
     {
         var (header, _, log) = Play(number: 1, moves: 3);
 
-        Assert.Null(new StoredMatch(header, DurakGame.RulesVersion, 4, [.. log, new StoredMove(seat, command)], IsSuperseded: false).Replay());
+        Assert.Null(new StoredMatch(header, DurakGame.RulesVersion, 4, [.. log, new StoredMove(seat, command)], NoProfiles, IsSuperseded: false).Replay());
     }
 
     public static TheoryData<int, GameCommand?> ImpossibleMoves()
@@ -188,19 +191,19 @@ public sealed class MatchRecoveryTests : IDisposable
     {
         var (log, _) = await StoreAsync(moves: 3);
         log.RulesVersion = DurakGame.RulesVersion + 1;
-        log.Refunded = [new ChangedProfile(Alice, new PlayerProfile("Alice", 1100, 990, 4)), new ChangedProfile(Bob, new PlayerProfile("Bob", 700, 1010, 9))];
+        log.Refunded = [new ChangedProfile(Alice, new PlayerProfile("Alice", 1100, 990, 4, AvatarId.Dancer)), new ChangedProfile(Bob, new PlayerProfile("Bob", 700, 1010, 9, AvatarId.Captain))];
 
         await _matches.RestoreAsync(Alice, CancellationToken.None);
 
-        Assert.Equal(new ProfileChanged("Alice", 1100, 990, 4), await NextAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
-        Assert.Equal(new ProfileChanged("Bob", 700, 1010, 9), await NextAsync<ProfileChanged>(Bob, MessageType.ProfileChanged));
+        Assert.Equal(new ProfileChanged("Alice", 1100, 990, 4, AvatarId.Dancer), await NextAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
+        Assert.Equal(new ProfileChanged("Bob", 700, 1010, 9, AvatarId.Captain), await NextAsync<ProfileChanged>(Bob, MessageType.ProfileChanged));
     }
 
     [Fact]
     public async Task PlayerInAnotherMatch_StaysInItAndTheOldOneIsVoid()
     {
         var (log, _) = await StoreAsync(moves: 3);
-        _matches.Start(Table, new Participant(Alice, _inboxes));
+        _matches.Start(Table, TestProfiles.Seat(Alice, _inboxes));
         var running = _matches.FindMatch(Alice);
 
         await _matches.RestoreAsync(Alice, CancellationToken.None);
@@ -218,7 +221,7 @@ public sealed class MatchRecoveryTests : IDisposable
         log.AfterTakeover = () =>
         {
             log.AfterTakeover = () => Task.CompletedTask;
-            _matches.Start(Table, new Participant(Alice, _inboxes));
+            _matches.Start(Table, TestProfiles.Seat(Alice, _inboxes));
             return Task.CompletedTask;
         };
 

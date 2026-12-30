@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Durak.Domain;
@@ -36,6 +37,11 @@ internal sealed partial class IdTokenVerifier
             ValidAudience = projectId,
             ConfigurationManager = signingKeys,
         };
+    }
+
+    public static PlayerId PlayerOf(ClaimsPrincipal user)
+    {
+        return ToPlayerId(user.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? throw new InvalidOperationException("The user has no Firebase user id."));
     }
 
     public async Task<bool> LoadKeysAsync(CancellationToken deadline, CancellationToken aborted)

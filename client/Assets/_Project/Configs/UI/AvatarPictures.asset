@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7a4102c192fc41a4876e5af3915a05a, type: 3}
+  m_Name: AvatarPictures
+  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.AvatarPictures
+  _players:
+  - {fileID: 21300000, guid: d26063861ce774b9982c473aed98eec9, type: 3}
+  - {fileID: 21300000, guid: 594d302d1705b4891b2ba2720ba304fe, type: 3}
+  - {fileID: 21300000, guid: bea751a9f84ed440eb9cc046f01a86cf, type: 3}
+  - {fileID: 21300000, guid: ec111322068f74fb68df1c77ee49e421, type: 3}
+  - {fileID: 21300000, guid: ad3ac4b5cd03a4c6c9fd66b06fa637a8, type: 3}
+  - {fileID: 21300000, guid: 56b6968d5bea3468d82e0f2c809425a1, type: 3}
+  - {fileID: 21300000, guid: 8fa85695761d447479b4628047bc378f, type: 3}
+  - {fileID: 21300000, guid: 1ad30c5f54e534d9a929c598e3014263, type: 3}
+  _bot: {fileID: 21300000, guid: b0ec694c90cb04b57a9a15a8bef3d8d7, type: 3}

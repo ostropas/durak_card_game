@@ -35,7 +35,7 @@ public sealed class QuickMatchTests
         var player = new RandomClient(client.ReceiveAsync, envelope => _ = client.SendAsync(envelope), Seed);
         var (match, end) = await player.PlayAsync();
 
-        Assert.Equal([new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)], match.Seats);
+        Assert.Equal([false, true], match.Seats.Select(seat => seat.IsBot));
         Assert.Equal(MatchPhase.Finished, end.Phase);
         var (ratingDelta, prize) = end.Loser is null ? (0, 0) : end.Loser == end.Seat ? (-16, 0) : (16, 50);
         Assert.Equal(new MatchEnded(match.MatchId, ratingDelta, prize), await client.ReceiveAsync<MatchEnded>(MessageType.MatchEnded));

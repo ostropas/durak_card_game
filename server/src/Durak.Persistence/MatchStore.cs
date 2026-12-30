@@ -80,7 +80,7 @@ public sealed class MatchStore(IDbContextFactory<DurakDbContext> databases)
                 database.RewardGrants
                     .Where(grant => grant.SourceType == GrantSource.Match && grant.SourceId == source && grant.PlayerId == player.Id)
                     .Sum(grant => grant.Coins),
-                new PlayerProfile(player.Nickname, player.Wallet.Coins, player.Stats.Rating, player.Version)))
+                new PlayerProfile(player.Nickname, player.Wallet.Coins, player.Stats.Rating, player.Version, player.Avatar)))
             .ToListAsync();
     }
 }

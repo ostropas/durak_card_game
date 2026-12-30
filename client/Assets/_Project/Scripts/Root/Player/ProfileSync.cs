@@ -49,7 +49,7 @@ namespace Durak.Client.Root.Player
 
         private void Show(ProfileChanged profile)
         {
-            _profile.Set(new PlayerProfile(profile.Nickname, profile.Rating));
+            _profile.Set(new PlayerProfile(profile.Nickname, profile.Avatar, profile.Rating));
             _wallet.Set(profile.Coins);
         }
     }

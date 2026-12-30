@@ -1,6 +1,7 @@
 using Durak.Client.Core.Lifetime;
 using System;
 using Cysharp.Threading.Tasks;
+using Durak.Client.MainMenu.Profile;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Widgets;
@@ -39,20 +40,25 @@ namespace Durak.Client.MainMenu.Header
                 .Subscribe(_view.Player, static (profile, player) =>
                 {
                     player.SetName(profile.Name);
+                    player.SetAvatar(profile.Avatar);
                     player.SetRating(profile.Rating);
                 })
                 .AddTo(_lifetime);
 
+            _view.Player.Clicked
+                .Subscribe(this, static (_, presenter) => presenter.OpenAsync<ProfilePresenter>().Forget())
+                .AddTo(_lifetime);
+
             _view.SettingsClicked
-                .Subscribe(this, static (_, presenter) => presenter.OpenSettingsAsync().Forget())
+                .Subscribe(this, static (_, presenter) => presenter.OpenAsync<SettingsPresenter>().Forget())
                 .AddTo(_lifetime);
         }
 
-        private async UniTaskVoid OpenSettingsAsync()
+        private async UniTaskVoid OpenAsync<TPresenter>() where TPresenter : IWindowPresenter
         {
             try
             {
-                await _windows.OpenAsync<SettingsPresenter>(_lifetime.Token);
+                await _windows.OpenAsync<TPresenter>(_lifetime.Token);
             }
             catch (OperationCanceledException)
             {

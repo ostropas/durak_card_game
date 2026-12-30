@@ -7,7 +7,7 @@ namespace Durak.Client.Tests.EditMode
 {
     public sealed class ProfileSyncTests
     {
-        private static readonly ProfileChanged Stored = new("Guest 1", 1250, 1080, 7);
+        private static readonly ProfileChanged Stored = new("Guest 1", 1250, 1080, 7, AvatarId.Lady);
 
         private FakeRealtimeClient _client;
         private FakeProfileStore _store;
@@ -38,17 +38,19 @@ namespace Durak.Client.Tests.EditMode
         public void Launch_ShowsTheStoredProfileBeforeTheServerAnswers()
         {
             Assert.That(Shown, Is.EqualTo(("Guest 1", 1250L, 1080)));
+            Assert.That(_profile.Profile.CurrentValue.Avatar, Is.EqualTo(AvatarId.Lady));
             Assert.That(_store.Saved, Is.Empty);
         }
 
         [Test]
         public void ServersProfile_IsShownAndStored()
         {
-            var changed = new ProfileChanged("Guest 1", 1300, 1096, 8);
+            var changed = new ProfileChanged("Alice", 1300, 1096, 8, AvatarId.Dancer);
 
             _client.Receive(MessageType.ProfileChanged, changed);
 
-            Assert.That(Shown, Is.EqualTo(("Guest 1", 1300L, 1096)));
+            Assert.That(Shown, Is.EqualTo(("Alice", 1300L, 1096)));
+            Assert.That(_profile.Profile.CurrentValue.Avatar, Is.EqualTo(AvatarId.Dancer));
             Assert.That(_store.Saved, Is.EqualTo(new[] { changed }));
         }
 

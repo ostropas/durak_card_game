@@ -1,3 +1,4 @@
+using Durak.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Durak.Persistence;
@@ -46,6 +47,7 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
         modelBuilder.Entity<Player>(player =>
         {
             player.HasIndex(row => row.FirebaseUid).IsUnique();
+            player.Property(row => row.Avatar).HasConversion<string>().HasDefaultValue(AvatarId.Gentleman);
             player.HasOne(row => row.Wallet).WithOne().HasForeignKey<Wallet>(wallet => wallet.PlayerId);
             player.HasOne(row => row.Stats).WithOne().HasForeignKey<PlayerStats>(stats => stats.PlayerId);
         });

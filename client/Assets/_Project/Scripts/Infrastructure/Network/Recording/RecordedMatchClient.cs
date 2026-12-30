@@ -61,6 +61,8 @@ namespace Durak.Client.Infrastructure.Network.Recording
         // There is no server to ask, so the menu waits for its tables.
         public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation) => UniTask.Never<TablesResponse>(cancellation);
 
+        public UniTask PutProfileAsync(PublicProfile profile, CancellationToken cancellation) => UniTask.Never(cancellation);
+
         public void Dispose()
         {
             _nextMessage.Dispose();
