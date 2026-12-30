@@ -202,6 +202,20 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void TapWhileAnotherCardIsInFingers_LeavesTheSelectionToTheCarriedOne()
+        {
+            ShowBeatAndTransfer();
+            _hand.PickUp(EightOfClubs);
+
+            _hand.Taps.OnNext(TenOfDiamonds);
+            Assert.That(_table.Transfer?.IsTarget, Is.True);
+            _hand.PutBack();
+            _hand.Taps.OnNext(TenOfDiamonds);
+
+            Assert.That(Targets(), Is.EqualTo(new[] { true }));
+        }
+
+        [Test]
         public void FlickedCard_WithOnePlay_IsPlayed()
         {
             _match.Value.Value = State(hand: new[] { SixOfClubs, TenOfClubs }, actions: new[] { Attack(SixOfClubs), Attack(TenOfClubs) });
