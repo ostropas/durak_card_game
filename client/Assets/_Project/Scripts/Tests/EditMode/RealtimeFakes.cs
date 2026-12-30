@@ -65,7 +65,7 @@ namespace Durak.Client.Tests.EditMode
 
         public void RefuseProfile() => _pendingProfile.TrySetException(new InvalidOperationException("no such name"));
 
-        public void Answer(params CatalogTable[] tables) => _pending.TrySetResult(new TablesResponse(tables));
+        public void Answer(params CatalogTable[] tables) => _pending.TrySetResult(new TablesResponse(tables, Array.Empty<CatalogEvent>()));
 
         public void Fail() => _pending.TrySetException(new InvalidOperationException("no answer"));
     }

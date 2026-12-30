@@ -973,14 +973,14 @@ One process holds every running match in memory ([ADR 0006](adr/0006-single-proc
 ### 6.4 REST API (Minimal API)
 
 ```
-GET  /v1/tables                # the tables open now: stakes and thresholds (§7.4); with M7 their windows too (§8.2)
+GET  /v1/tables                # the tables open now: stakes and thresholds (§7.4); the events running now (§8.2)
 PUT  /v1/profile               # the player's name and avatar (§7.1)
 POST /v1/rewards/daily/claim   # once per server day; a repeat changes nothing (§7.5)
 GET  /v1/matches/history
 GET  /v1/matches/{id}/replay   # event log for the replay viewer
 ```
 
-Response bodies are records of `Durak.Contracts` (`Dto/`), written as JSON with camelCase names. A body is always an object, never a bare array, so a field can be added next to a list. `GET /v1/tables` returns `TablesResponse`: every table that is open now, by entry, lowest first. The list is the same for every player, and a table above their rating or coins is in it too, because the menu shows every open table. A closed table is not in it, so the client needs no clock to hide one. `PUT /v1/profile` takes a `PublicProfile` and answers without a body: the new profile reaches the client as `ProfileChanged`, like every other change of it, so the header has one source.
+Response bodies are records of `Durak.Contracts` (`Dto/`), written as JSON with camelCase names. A body is always an object, never a bare array, so a field can be added next to a list. `GET /v1/tables` returns `TablesResponse`: every table that is open now, by entry, lowest first, and every event that is running, the one that ends first on top. Both lists are the same for every player, and a table above their rating or coins is in them too, because the menu shows every open table. A closed table is in neither, so the client needs no clock to hide one. An event carries its table and the time it has left as a duration. A table that is open only for its events is in the list of events alone; any other table with an event is in both, with the prize the event pays. `PUT /v1/profile` takes a `PublicProfile` and answers without a body: the new profile reaches the client as `ProfileChanged`, like every other change of it, so the header has one source.
 
 Authentication is the standard `JwtBearer` with the issuer `https://securetoken.google.com/<project-id>` and the audience `<project-id>`, with no password store of our own. `Hello` verifies its `IdToken` with the same issuer, audience and signing keys: both take them from one place, so the keys are downloaded once. While the keys cannot be loaded, a request is answered with 503 and not with 401: the token is not to blame, and the client tries again later. `PlayerId` is derived from the Firebase uid (the first 16 bytes of its SHA-256), so a verified token names the player without a query. The uid is stored next to it, because it cannot be computed back. Admin endpoints for the LiveOps console sit behind a separate policy: only the console's service account may call them.
 

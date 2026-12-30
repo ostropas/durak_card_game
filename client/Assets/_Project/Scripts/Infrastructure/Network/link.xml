@@ -2,6 +2,7 @@
 	<assembly fullname="Durak.Contracts">
 		<type fullname="Durak.Contracts.TablesResponse" preserve="all"/>
 		<type fullname="Durak.Contracts.CatalogTable" preserve="all"/>
+		<type fullname="Durak.Contracts.CatalogEvent" preserve="all"/>
 		<type fullname="Durak.Contracts.PublicProfile" preserve="all"/>
 	</assembly>
 </linker>
