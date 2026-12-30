@@ -175,6 +175,47 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void Table_OffersThePlaceOfATransferOnlyWhileThereIsOne()
+        {
+            ShowBeatAndTransfer();
+            Assert.That(_table.Transfer?.Rank, Is.EqualTo(Rank.Eight));
+            Assert.That(_table.Transfer?.IsTarget, Is.False);
+
+            _match.Value.Value = State(hand: new[] { EightOfClubs }, table: Table(EightOfHearts), actions: new[] { Take() }, defending: true);
+
+            Assert.That(_table.Transfer, Is.Null);
+        }
+
+        [Test]
+        public void CardInFingers_LightsThePlaceOfATransferOnlyIfItCanGoThere()
+        {
+            ShowBeatAndTransfer();
+
+            _hand.PickUp(TenOfDiamonds);
+            Assert.That(_table.Transfer?.IsTarget, Is.False);
+            _hand.PutBack();
+            _hand.PickUp(EightOfClubs);
+            Assert.That(_table.Transfer?.IsTarget, Is.True);
+            _hand.PutBack();
+
+            Assert.That(_table.Transfer?.IsTarget, Is.False);
+        }
+
+        [Test]
+        public void TapWhileAnotherCardIsInFingers_LeavesTheSelectionToTheCarriedOne()
+        {
+            ShowBeatAndTransfer();
+            _hand.PickUp(EightOfClubs);
+
+            _hand.Taps.OnNext(TenOfDiamonds);
+            Assert.That(_table.Transfer?.IsTarget, Is.True);
+            _hand.PutBack();
+            _hand.Taps.OnNext(TenOfDiamonds);
+
+            Assert.That(Targets(), Is.EqualTo(new[] { true }));
+        }
+
+        [Test]
         public void FlickedCard_WithOnePlay_IsPlayed()
         {
             _match.Value.Value = State(hand: new[] { SixOfClubs, TenOfClubs }, actions: new[] { Attack(SixOfClubs), Attack(TenOfClubs) });
@@ -458,6 +499,13 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(Poses(), Has.None.EqualTo(HandCardPose.Selected));
         }
+
+        private void ShowBeatAndTransfer() =>
+            _match.Value.Value = State(
+                hand: new[] { EightOfClubs, TenOfDiamonds },
+                table: Table(EightOfHearts),
+                actions: new[] { Defend(TenOfDiamonds, EightOfHearts), Transfer(EightOfClubs), Take() },
+                defending: true);
 
         private void ShowTwoTargets() =>
             _match.Value.Value = State(

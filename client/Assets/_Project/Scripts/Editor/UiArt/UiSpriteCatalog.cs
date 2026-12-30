@@ -21,6 +21,12 @@ namespace Durak.Client.Editor.UiArt
             var feltDoubleLine = new MetalRim(7f,
                 (1.6f, "#d9b26999"), (2.4f, "#d9b26900"), (5f, "#d9b26900"), (5.6f, "#d9b26966"), (6.2f, "#d9b26966"), (7f, "#d9b26900"));
 
+            var transferPlaceLine = new MetalRim(17f,
+                (0f, "#e2bd66cc"), (4.5f, "#e2bd66cc"), (5.5f, "#e2bd6600"), (11.5f, "#e2bd6600"), (12.5f, "#e2bd6666"), (14f, "#e2bd6666"), (15f, "#e2bd6600"));
+
+            var transferTargetLine = new MetalRim(17f,
+                (0f, "#ffd976"), (8.5f, "#ffd976"), (9.5f, "#ffd97600"), (11.5f, "#ffd97600"), (12.5f, "#ffd976cc"), (14f, "#ffd976cc"), (15f, "#ffd97600"));
+
             return new[]
             {
                 new ShapeStyle("panel", 128, 128, 39f,
@@ -86,6 +92,13 @@ namespace Durak.Client.Editor.UiArt
                 new ShapeStyle("card_highlight", 128, 128, 32f,
                     Solid("#f2c96a", 0f),
                     border: Hex.Parse("#f2c96a"), borderWidth: 9f, slice: 42),
+                new ShapeStyle("transfer_place", 128, 128, 24f,
+                    Solid("#06231a", 0.3f),
+                    rim: transferPlaceLine, slice: 42),
+                new ShapeStyle("transfer_place_target", 128, 128, 24f,
+                    Solid("#f2c96a", 0f),
+                    rim: transferTargetLine,
+                    shadow: Hex.Parse("#f2c96a", 0.14f), shadowBlur: 26, slice: 42),
                 new ShapeStyle("soft_shadow", 96, 96, 25f,
                     Solid("#000000", 0f),
                     shadow: Hex.Parse("#000000", 0.45f), shadowBlur: 24, slice: 30),

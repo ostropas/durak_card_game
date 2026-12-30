@@ -21,23 +21,21 @@ namespace Durak.Client.Gameplay.Table
         [SerializeField] private CardPool _cards;
         [SerializeField] private RectTransform _opponent;
         [SerializeField] private RectTransform _discard;
+        [SerializeField] private TransferPlaceView _transferPlace;
 
-        public void Show(IReadOnlyList<TableCard> cards, MatchMotion motion)
+        public void Show(IReadOnlyList<TableCard> cards, TransferOffer? transfer, MatchMotion motion)
         {
-            var width = cards.Count > MostFullSizeCards ? SmallCardWidth : CardWidth;
+            var slots = transfer.HasValue ? cards.Count + 1 : cards.Count;
+            var width = slots > MostFullSizeCards ? SmallCardWidth : CardWidth;
             var offset = DefenseOffset * width;
             var slot = new Vector2(width + offset.x, width * CardView.Aspect - offset.y);
-            var columns = cards.Count == 4 ? 2 : Mathf.Min(cards.Count, 3);
-            var rows = columns == 0 ? 0 : (cards.Count + columns - 1) / columns;
+            var columns = slots == 4 ? 2 : Mathf.Min(slots, 3);
+            var rows = columns == 0 ? 0 : (slots + columns - 1) / columns;
             var places = new List<CardPlace>(cards.Count * 2);
             for (var i = 0; i < cards.Count; i++)
             {
                 var card = cards[i];
-                var row = i / columns;
-                var inRow = Mathf.Min(columns, cards.Count - row * columns);
-                var center = new Vector2(
-                    (i % columns - (inRow - 1) / 2f) * (slot.x + Gap),
-                    ((rows - 1) / 2f - row) * (slot.y + Gap));
+                var center = CenterOf(i);
                 places.Add(new CardPlace(card.Attack, card.Defense == null ? center : center - offset / 2f, width, isHighlighted: card.IsTarget, tiltDegrees: FixedTiltOf(card.Attack)));
                 if (card.Defense != null)
                 {
@@ -45,7 +43,28 @@ namespace Durak.Client.Gameplay.Table
                 }
             }
 
-            _cards.Lay(CardArea.Table, transform, places, from: motion == MatchMotion.Appear ? null : _opponent, to: Exit(motion));
+            Vector2? freePlace = null;
+            if (transfer is { } offer)
+            {
+                var center = CenterOf(cards.Count);
+                _transferPlace.Show(offer, center, width);
+                freePlace = offer.IsTarget ? center : null;
+            }
+            else
+            {
+                _transferPlace.Hide();
+            }
+
+            _cards.Lay(CardArea.Table, transform, places, from: motion == MatchMotion.Appear ? null : _opponent, to: Exit(motion), freePlace);
+
+            Vector2 CenterOf(int index)
+            {
+                var row = index / columns;
+                var inRow = Mathf.Min(columns, slots - row * columns);
+                return new Vector2(
+                    (index % columns - (inRow - 1) / 2f) * (slot.x + Gap),
+                    ((rows - 1) / 2f - row) * (slot.y + Gap));
+            }
         }
 
         private static float FixedTiltOf(Card card) => ((int)card.Rank * 7 + (int)card.Suit * 3) % (MostTiltDegrees * 2 + 1) - MostTiltDegrees;

@@ -13,8 +13,11 @@ namespace Durak.Client.Gameplay.Cards
         [SerializeField, Tooltip(Order)] private Sprite[] _diamonds;
         [SerializeField, Tooltip(Order)] private Sprite[] _hearts;
         [SerializeField, Tooltip(Order)] private Sprite[] _spades;
+        [SerializeField, Tooltip(Order)] private Sprite[] _ranks;
 
         public Sprite Get(Card card) => Of(card.Suit)[card.Rank - Rank.Six];
+
+        public Sprite GetRank(Rank rank) => _ranks[rank - Rank.Six];
 
         private Sprite[] Of(Suit suit) => suit switch
         {
