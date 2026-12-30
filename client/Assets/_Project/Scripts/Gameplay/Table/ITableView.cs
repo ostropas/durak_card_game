@@ -5,6 +5,6 @@ namespace Durak.Client.Gameplay.Table
 {
     public interface ITableView
     {
-        void Show(IReadOnlyList<TableCard> cards, MatchMotion motion);
+        void Show(IReadOnlyList<TableCard> cards, TransferOffer? transfer, MatchMotion motion);
     }
 }

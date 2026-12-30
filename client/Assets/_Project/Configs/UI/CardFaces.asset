@@ -52,3 +52,13 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 67ebd50d81f97447582bf5468241315d, type: 3}
   - {fileID: 21300000, guid: 197e289b352f24d81bf7f893046c1b58, type: 3}
   - {fileID: 21300000, guid: dca3dae8f62e04a049ce0645d8d8bc68, type: 3}
+  _ranks:
+  - {fileID: 21300000, guid: 475513fd96a0b4df9bedea6edac54350, type: 3}
+  - {fileID: 21300000, guid: 09dbe94087ddb45de8cd83ee2bf839b6, type: 3}
+  - {fileID: 21300000, guid: 2ae77da05f4944e0e897b8b00ba7d771, type: 3}
+  - {fileID: 21300000, guid: f72754698a3ec4918a3fe39dc47a0f72, type: 3}
+  - {fileID: 21300000, guid: ccc920849cd5947a3bcae20dee6cae37, type: 3}
+  - {fileID: 21300000, guid: 4b3e34bb2b85c40f6aba0adb549dc702, type: 3}
+  - {fileID: 21300000, guid: 6a0ec1c6072a044c39da03f2cd177bae, type: 3}
+  - {fileID: 21300000, guid: 4143789b8b07d4ad3aaa5a492edf89d0, type: 3}
+  - {fileID: 21300000, guid: 358d041b6d1874e9ca8b4cf92da08583, type: 3}

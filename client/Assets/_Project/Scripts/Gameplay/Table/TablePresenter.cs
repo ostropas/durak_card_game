@@ -27,8 +27,11 @@ namespace Durak.Client.Gameplay.Table
         public void Initialize()
         {
             _playback.Shown
-                .CombineLatest(_playback.ActionsOnceShown, _play.Selected, static (shown, actions, selected) => (Cards: Arrange(shown, actions, selected), shown?.Motion))
-                .Subscribe(_view, static (table, view) => view.Show(table.Cards, table.Motion ?? MatchMotion.Appear))
+                .CombineLatest(_playback.ActionsOnceShown, _play.Selected, static (shown, actions, selected) => (
+                    Cards: Arrange(shown, actions, selected),
+                    Transfer: OfferTransfer(actions, selected),
+                    shown?.Motion))
+                .Subscribe(_view, static (table, view) => view.Show(table.Cards, table.Transfer, table.Motion ?? MatchMotion.Appear))
                 .AddTo(_lifetime);
         }
 
@@ -45,6 +48,14 @@ namespace Durak.Client.Gameplay.Table
 
             bool IsTarget(Card attack) =>
                 selected != null && actions.Any(action => action.Card == selected && action.AttackCard == attack);
+        }
+
+        private static TransferOffer? OfferTransfer(IReadOnlyList<MatchAction> actions, Card selected)
+        {
+            var transfers = actions.Where(static action => action.Kind == MatchActionKind.Transfer).ToArray();
+            return transfers.Length == 0
+                ? null
+                : new TransferOffer(transfers[0].Card.Rank, transfers.Any(action => action.Card == selected));
         }
     }
 }

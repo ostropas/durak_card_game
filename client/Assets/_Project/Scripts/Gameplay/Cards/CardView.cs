@@ -97,11 +97,12 @@ namespace Durak.Client.Gameplay.Cards
 
         public void Carry(Vector2 position) => MoveAtOnce(position, Width, Tilt);
 
-        public bool LiesOn(CardView other)
+        public bool LiesOn(CardView other, Vector2? freePlace = null)
         {
             var reach = (Width + other.Width) / 2f;
             var distance = transform.localPosition - other.transform.localPosition;
-            return Mathf.Abs(distance.x) < reach && Mathf.Abs(distance.y) < reach * Aspect * CoveringShareOfHeight;
+            var covers = Mathf.Abs(distance.x) < reach && Mathf.Abs(distance.y) < reach * Aspect * CoveringShareOfHeight;
+            return covers && (freePlace is not { } place || DistanceTo(other) <= Vector2.Distance(transform.localPosition, place));
         }
 
         public float DistanceTo(CardView other) => Vector2.Distance(transform.localPosition, other.transform.localPosition);
