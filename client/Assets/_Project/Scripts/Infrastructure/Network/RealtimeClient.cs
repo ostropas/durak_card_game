@@ -2,7 +2,6 @@ using System;
 using System.Net.WebSockets;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Durak.Client.Core.Randomness;
 using Durak.Client.Core.Timing;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Lifecycle;
@@ -17,8 +16,6 @@ namespace Durak.Client.Infrastructure.Network
     {
         private const string Tag = "Realtime";
         private const uint NoRequest = 0;
-        private const int FirstRetryMilliseconds = 1_000;
-        private const int LongestRetryMilliseconds = 30_000;
 
         private static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(15);
@@ -29,7 +26,7 @@ namespace Durak.Client.Infrastructure.Network
         private readonly IIdTokenSource _idTokens;
         private readonly IAppLifecycle _lifecycle;
         private readonly TimeProvider _time;
-        private readonly IRandom _random;
+        private readonly Retries _retries;
         private readonly ILogger _logger;
         private ChannelWriter<Envelope> _outgoing;
         private uint _lastRequestId = NoRequest;
@@ -39,14 +36,14 @@ namespace Durak.Client.Infrastructure.Network
             IIdTokenSource idTokens,
             IAppLifecycle lifecycle,
             TimeProvider time,
-            IRandom random,
+            Retries retries,
             ILogger logger)
         {
             _transport = transport;
             _idTokens = idTokens;
             _lifecycle = lifecycle;
             _time = time;
-            _random = random;
+            _retries = retries;
             _logger = logger;
         }
 
@@ -150,7 +147,7 @@ namespace Durak.Client.Infrastructure.Network
                 }
 
                 _status.Value = ConnectionStatus.Retrying;
-                await _time.DelayAsync(NextRetry(failures++), cancellation);
+                await _retries.PauseAsync(failures++, cancellation);
             }
         }
 
@@ -244,18 +241,6 @@ namespace Durak.Client.Infrastructure.Network
                 await _time.DelayAsync(PingInterval, cancellation);
                 outgoing.TryWrite(ping);
             }
-        }
-
-        private TimeSpan NextRetry(int failures)
-        {
-            var limit = LongestRetryMilliseconds;
-            if (failures < 5)
-            {
-                limit = FirstRetryMilliseconds << failures;
-            }
-
-            var half = limit / 2;
-            return TimeSpan.FromMilliseconds(half + _random.Next(half + 1));
         }
     }
 }

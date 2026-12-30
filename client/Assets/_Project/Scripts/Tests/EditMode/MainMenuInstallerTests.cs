@@ -219,6 +219,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance(new InterruptedMatch(_client, new ScopeLifetime()));
             builder.RegisterInstance(new SignedInPlayer(_client, new ScopeLifetime()));
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
+            builder.RegisterInstance(TestRetries.On(new FakeTimeProvider()));
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance<ITexts>(new FakeTexts());

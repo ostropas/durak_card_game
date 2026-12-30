@@ -47,9 +47,9 @@ namespace Durak.Client.Tests.EditMode
             _selection = new LookSelection();
             _view = new FakeShopView();
             var logger = new Logger(new RecordingLogHandler());
-            _shop = new ShopService(_api, _connection, _pictures, _time, logger, _lifetime);
+            _shop = new ShopService(_api, _connection, _pictures, TestRetries.On(_time), logger, _lifetime);
             _shop.Initialize();
-            _payments = new PaymentService(_store, _api, _connection, _windows, _time, logger, _lifetime);
+            _payments = new PaymentService(_store, _api, _connection, _windows, TestRetries.On(_time), logger, _lifetime);
             new ShopPresenter(
                 _view, _shop, _payments, _store, _pictures, _selection, _profile, _connection, _navigation, _windows, new FakeTexts(), logger, _lifetime).Initialize();
         }
@@ -136,7 +136,7 @@ namespace Durak.Client.Tests.EditMode
             _api.FailShop();
             Assert.That(_view.Message, Is.EqualTo(Text(TextId.ShopNotLoadedRetrying)));
 
-            _time.Advance(ShopService.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
             _connection.Value.Value = ConnectionStatus.Retrying;
             Assert.That(_view.Message, Is.EqualTo(Text(TextId.NoConnectionRetrying)));
 
@@ -151,7 +151,7 @@ namespace Durak.Client.Tests.EditMode
             _api.FailShop();
             Assert.That(_api.ShopRequests, Is.EqualTo(1));
 
-            _time.Advance(ShopService.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
 
             Assert.That(_api.ShopRequests, Is.EqualTo(2));
         }
@@ -210,6 +210,23 @@ namespace Durak.Client.Tests.EditMode
 
             _store.Cancel();
             _view.Packs.OnNext(0);
+            Assert.That(_store.AskedFor, Is.EqualTo(new[] { LargePack, SmallPack }));
+        }
+
+        [Test]
+        public void APackCanBeBought_WhileTheFirstRequestOfAPaidOneStillHangs()
+        {
+            _api.AnswerShop(Shop());
+            _payments.Initialize();
+            _view.Packs.OnNext(1);
+            _store.Pay(new StorePayment(PaymentStore.Test, "proof 1"));
+            _connection.Value.Value = ConnectionStatus.Retrying;
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _api.AcceptOrder();
+            Assert.That(_payments.StateOrNull.CurrentValue.Stage, Is.EqualTo(PaymentStage.Added));
+
+            _view.Packs.OnNext(0);
+
             Assert.That(_store.AskedFor, Is.EqualTo(new[] { LargePack, SmallPack }));
         }
     }

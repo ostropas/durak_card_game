@@ -35,7 +35,7 @@ namespace Durak.Client.Tests.EditMode
             _random = new ExtremeRandom();
             _log = new RecordingLogHandler();
             _app = new CancellationTokenSource();
-            _client = new RealtimeClient(_transport, _idTokens, _lifecycle, _time, _random, new Logger(_log));
+            _client = new RealtimeClient(_transport, _idTokens, _lifecycle, _time, new Retries(_time, _random), new Logger(_log));
         }
 
         [TearDown]

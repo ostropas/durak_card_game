@@ -15,8 +15,6 @@ namespace Durak.Client.Root.Tables
 {
     public sealed class TableCatalog : IInitializable, IDisposable
     {
-        public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
-
         private const string Tag = "Tables";
 
         private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
@@ -27,14 +25,22 @@ namespace Durak.Client.Root.Tables
         private readonly Subject<Unit> _reloads = new();
         private readonly IApiClient _api;
         private readonly IConnectionStatusModel _connection;
+        private readonly Retries _retries;
         private readonly TimeProvider _time;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
-        public TableCatalog(IApiClient api, IConnectionStatusModel connection, TimeProvider time, ILogger logger, IScopeLifetime lifetime)
+        public TableCatalog(
+            IApiClient api,
+            IConnectionStatusModel connection,
+            Retries retries,
+            TimeProvider time,
+            ILogger logger,
+            IScopeLifetime lifetime)
         {
             _api = api;
             _connection = connection;
+            _retries = retries;
             _time = time;
             _logger = logger;
             _lifetime = lifetime;
@@ -91,13 +97,7 @@ namespace Durak.Client.Root.Tables
             }
         }
 
-        private async UniTask LoadUntilAnsweredAsync(CancellationToken cancellation)
-        {
-            while (!await TryLoadAsync(cancellation))
-            {
-                await _time.DelayAsync(RetryDelay, cancellation);
-            }
-        }
+        private UniTask LoadUntilAnsweredAsync(CancellationToken cancellation) => _retries.UntilDoneAsync(TryLoadAsync, cancellation);
 
         private async UniTask<bool> TryLoadAsync(CancellationToken cancellation)
         {

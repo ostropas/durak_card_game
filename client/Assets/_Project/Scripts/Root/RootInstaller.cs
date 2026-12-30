@@ -73,6 +73,7 @@ namespace Durak.Client.Root
             builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
             builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
+            builder.Register<Retries>(Lifetime.Singleton);
             builder.RegisterServerClients();
             builder.RegisterEntryPoint<TableCatalog>().AsSelf();
 

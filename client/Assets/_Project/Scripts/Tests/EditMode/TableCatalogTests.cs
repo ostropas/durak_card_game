@@ -33,7 +33,7 @@ namespace Durak.Client.Tests.EditMode
             _time = new FakeTimeProvider();
             _log = new RecordingLogHandler();
             _lifetime = new ScopeLifetime();
-            _catalog = new TableCatalog(_api, _connection, _time, new Logger(_log), _lifetime);
+            _catalog = new TableCatalog(_api, _connection, TestRetries.On(_time), _time, new Logger(_log), _lifetime);
             _published = new List<IReadOnlyList<CatalogTable>>();
             _catalog.Tables.Skip(1).Subscribe(_published.Add).AddTo(_lifetime);
             _catalog.Initialize();
@@ -76,7 +76,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_catalog.IsFailing.CurrentValue, Is.True);
             Assert.That(_catalog.Tables.CurrentValue, Is.EqualTo(new[] { First }));
             Assert.That(_log.Messages, Has.Count.EqualTo(1));
-            _time.Advance(TableCatalog.RetryDelay - Moment);
+            _time.Advance(TestRetries.FirstPause - Moment);
             Assert.That(_api.Requests, Is.EqualTo(2));
             _time.Advance(Moment);
             Assert.That(_api.Requests, Is.EqualTo(3));
@@ -94,7 +94,7 @@ namespace Durak.Client.Tests.EditMode
             _api.Fail();
 
             _connection.Value.Value = ConnectionStatus.Retrying;
-            _time.Advance(TableCatalog.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
 
             Assert.That(_api.Requests, Is.EqualTo(1));
         }
@@ -170,7 +170,7 @@ namespace Durak.Client.Tests.EditMode
             _time.Advance(TimeSpan.FromSeconds(30));
 
             _api.Fail();
-            _time.Advance(TableCatalog.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
 
             Assert.That(_api.Requests, Is.EqualTo(3));
         }

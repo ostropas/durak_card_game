@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Lifetime;
-using Durak.Client.Core.Timing;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.UI.Looks;
 using Durak.Contracts;
@@ -14,8 +13,6 @@ namespace Durak.Client.MainMenu.Shop
 {
     public sealed class ShopService : IInitializable, IDisposable
     {
-        public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
-
         private const string Tag = "Shop";
 
         private readonly ReactiveProperty<ShopContent> _contentOrNull = new();
@@ -25,7 +22,7 @@ namespace Durak.Client.MainMenu.Shop
         private readonly IApiClient _api;
         private readonly IConnectionStatusModel _connection;
         private readonly LookPictures _pictures;
-        private readonly TimeProvider _time;
+        private readonly Retries _retries;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
@@ -33,14 +30,14 @@ namespace Durak.Client.MainMenu.Shop
             IApiClient api,
             IConnectionStatusModel connection,
             LookPictures pictures,
-            TimeProvider time,
+            Retries retries,
             ILogger logger,
             IScopeLifetime lifetime)
         {
             _api = api;
             _connection = connection;
             _pictures = pictures;
-            _time = time;
+            _retries = retries;
             _logger = logger;
             _lifetime = lifetime;
         }
@@ -61,7 +58,7 @@ namespace Durak.Client.MainMenu.Shop
                     {
                         if (isConnected)
                         {
-                            await LoadUntilAnsweredAsync(cancellation);
+                            await _retries.UntilDoneAsync(TryLoadAsync, cancellation);
                         }
                     },
                     AwaitOperation.Switch)
@@ -110,14 +107,6 @@ namespace Durak.Client.MainMenu.Shop
             using var nextContent = _contentOrNull.Skip(1).Subscribe(loaded, static (_, loaded) => loaded.TrySetResult());
             Reload();
             await loaded.Task.AttachExternalCancellation(_lifetime.Token);
-        }
-
-        private async UniTask LoadUntilAnsweredAsync(CancellationToken cancellation)
-        {
-            while (!await TryLoadAsync(cancellation))
-            {
-                await _time.DelayAsync(RetryDelay, cancellation);
-            }
         }
 
         private async UniTask<bool> TryLoadAsync(CancellationToken cancellation)
