@@ -146,8 +146,8 @@ public sealed class ProtocolSerializerTests
     {
         const string id = "00112233-4455-6677-8899-aabbccddeeff";
         AssertBytes(
-            "93" + GuidBytes(id) + "92" + "91C2" + "91C3" + "05",
-            new MatchFound(Guid.Parse(id), [new MatchSeat(IsBot: false), new MatchSeat(IsBot: true)], TableId: 5));
+            "94" + GuidBytes(id) + "92" + "92C2" + "92A5416C69636503" + "92C3C0" + "05" + "01",
+            new MatchFound(Guid.Parse(id), [new MatchSeat(IsBot: false, new PublicProfile("Alice", AvatarId.Dancer)), new MatchSeat(IsBot: true)], TableId: 5, Seat: 1));
     }
 
     [Fact]
@@ -165,15 +165,15 @@ public sealed class ProtocolSerializerTests
     [Fact]
     public void ProfileChanged_MatchesTheAgreedBytes()
     {
-        AssertBytes("94" + "A5416C696365" + "CF000000012A05F200" + "CD04D2" + "07", new ProfileChanged("Alice", 5_000_000_000, 1234, 7));
+        AssertBytes("95" + "A5416C696365" + "CF000000012A05F200" + "CD04D2" + "07" + "03", new ProfileChanged("Alice", 5_000_000_000, 1234, 7, AvatarId.Dancer));
     }
 
     [Fact]
-    public void ProfileChanged_ReadsAnOlderServersMessageWithoutAVersion()
+    public void ProfileChanged_ReadsAnOlderServersMessageWithoutAVersionAndAnAvatar()
     {
         var profile = ProtocolSerializer.Deserialize<ProfileChanged>(Convert.FromHexString("93" + "A5416C696365" + "CD03E8" + "CD04D2"));
 
-        Assert.Equal(new ProfileChanged("Alice", 1000, 1234, 0), profile);
+        Assert.Equal(new ProfileChanged("Alice", 1000, 1234, 0, AvatarId.Gentleman), profile);
     }
 
     [Fact]

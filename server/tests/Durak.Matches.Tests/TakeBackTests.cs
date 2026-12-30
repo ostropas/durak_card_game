@@ -30,14 +30,14 @@ public sealed class TakeBackTests
     public async Task TakeBack_ChargesThePlayerAndReturnsTheCard()
     {
         var duel = Deal(AliceHand, BobHand, Stock);
-        duel.Log.Payer = new PlayerProfile("Alice", 1040, 1016, 7);
+        duel.Log.Payer = new PlayerProfile("Alice", 1040, 1016, 7, AvatarId.Dancer);
         await AttackAsync(duel);
 
         duel.Send(Alice, MessageType.TakeBack, new TakeBack(1));
 
         Assert.Equal(new CommandReply(CommandOutcome.Accepted, null), await duel.ReplyAsync(Alice));
         Assert.Equal(
-            new ProfileChanged("Alice", 1040 - MatchHost.TakeBackPrice, 1016, 8),
+            new ProfileChanged("Alice", 1040 - MatchHost.TakeBackPrice, 1016, 8, AvatarId.Dancer),
             await duel.ReceiveAsync<ProfileChanged>(Alice, MessageType.ProfileChanged));
         var (alice, bob) = (await duel.UpdateAsync(Alice), await duel.UpdateAsync(Bob));
         Assert.All([alice, bob], update =>
@@ -55,7 +55,7 @@ public sealed class TakeBackTests
     public async Task PlayerWhoCannotPay_KeepsTheCardOnTheTable()
     {
         var duel = Deal(AliceHand, BobHand, Stock);
-        duel.Log.Payer = new PlayerProfile("Alice", MatchHost.TakeBackPrice - 1, 1000, 7);
+        duel.Log.Payer = new PlayerProfile("Alice", MatchHost.TakeBackPrice - 1, 1000, 7, AvatarId.Dancer);
         await AttackAsync(duel);
 
         duel.Send(Alice, MessageType.TakeBack, new TakeBack(1));

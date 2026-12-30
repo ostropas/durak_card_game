@@ -1,3 +1,4 @@
+using Durak.Contracts;
 using Durak.Domain;
 
 namespace Durak.Matches.Tests.Support;
@@ -29,7 +30,7 @@ internal sealed class MemoryMatchLog : IMatchLog
 
     public IReadOnlyList<ChangedProfile> Refunded { get; set; } = [];
 
-    public PlayerProfile Payer { get; set; } = new("Payer", long.MaxValue, 1000, 1);
+    public PlayerProfile Payer { get; set; } = new("Payer", long.MaxValue, 1000, 1, AvatarId.Gentleman);
 
     public IReadOnlyList<(int Seq, PlayerId Player, long Price)> Charges => _charges;
 
@@ -65,7 +66,7 @@ internal sealed class MemoryMatchLog : IMatchLog
     public Task<StoredMatch?> FindUnfinishedAsync(PlayerId player, CancellationToken cancellationToken)
     {
         var isUnfinished = !IsVoid && _headers.Any(header => header.Seats.Contains(player));
-        return Task.FromResult(isUnfinished ? new StoredMatch(Header, RulesVersion, StateVersion, [.. _commands.Select(row => new StoredMove(row.Seat, row.Command))], IsSuperseded) : null);
+        return Task.FromResult(isUnfinished ? new StoredMatch(Header, RulesVersion, StateVersion, [.. _commands.Select(row => new StoredMove(row.Seat, row.Command))], Header.Seats.OfType<PlayerId>().ToDictionary(human => human, TestProfiles.Of), IsSuperseded) : null);
     }
 
     public async Task<bool> TryTakeOverAsync(Guid matchId, int sequence, CancellationToken cancellationToken)

@@ -48,7 +48,7 @@ internal sealed class HostedDuel
     private HostedDuel(DurakGame game, PlayerId[] bots, IRandomSource? botPace = null, bool seated = true)
     {
         _connections = game.Seats.Except(bots).ToDictionary(player => player, _ => new object());
-        _host = new MatchHost(MatchId, Table, game, Seed, [.. _connections.Keys.Select(CurrentParticipant)], _inboxes, Log, Time, Options, botPace ?? BotPace);
+        _host = new MatchHost(MatchId, Table, game, Seed, [.. _connections.Select(seat => TestProfiles.Seat(seat.Key, seat.Value))], _inboxes, Log, Time, Options, botPace ?? BotPace);
         Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
         if (seated)
         {

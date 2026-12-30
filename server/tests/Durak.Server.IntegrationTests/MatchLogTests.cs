@@ -75,6 +75,23 @@ public sealed class MatchLogTests
     }
 
     [Fact]
+    public async Task StoredMatch_HoldsTheProfilesItsPlayersHaveNow()
+    {
+        using var server = new TestServer();
+        var alice = await TestPlayers.SignUpAsync(server, "alice");
+        var bob = await TestPlayers.SignUpAsync(server, "bob");
+        await server.Log.OpenAsync(new Matches.MatchHeader(Guid.NewGuid(), [1, 2, 3], DateTimeOffset.UnixEpoch, [bob, alice], TestServer.FreeMatchTable), CancellationToken.None);
+        PublicProfile alicesChoice = new("Alice", AvatarId.Dancer);
+        PublicProfile bobsChoice = new("Bob", AvatarId.Captain);
+        await server.Players.ChangeAsync(alice, alicesChoice, CancellationToken.None);
+        await server.Players.ChangeAsync(bob, bobsChoice, CancellationToken.None);
+
+        var stored = await server.Log.FindUnfinishedAsync(alice, CancellationToken.None);
+
+        Assert.Equal((alicesChoice, bobsChoice), (stored?.Profiles[alice], stored?.Profiles[bob]));
+    }
+
+    [Fact]
     public async Task SecondCommandWithTheSameNumber_IsRefused()
     {
         using var server = new TestServer();

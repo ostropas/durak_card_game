@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Durak.Contracts;
 using Durak.Domain;
 using Durak.Matches;
 using Microsoft.EntityFrameworkCore;
@@ -32,8 +33,27 @@ public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, Tim
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
         return await database.Players
             .Where(row => row.Id == player.Value)
-            .Select(row => new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating, row.Version))
+            .Select(row => new PlayerProfile(row.Nickname, row.Wallet.Coins, row.Stats.Rating, row.Version, row.Avatar))
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<PlayerProfile?> ChangeAsync(PlayerId player, PublicProfile chosen, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+
+        await using var database = await databases.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (!(await database.LockPlayersAsync([player.Value], cancellationToken)).TryGetValue(player.Value, out var row))
+        {
+            return null;
+        }
+
+        row.Version++;
+        row.Nickname = chosen.Nickname;
+        row.Avatar = chosen.Avatar;
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return row.ToProfile();
     }
 
     private async Task<PlayerProfile> CreateAsync(PlayerId player, string firebaseUid, CancellationToken cancellationToken)

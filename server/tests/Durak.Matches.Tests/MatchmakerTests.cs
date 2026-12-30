@@ -25,7 +25,7 @@ public sealed class MatchmakerTests : IDisposable
     private readonly StubTables _tables = new(
         new TableTerms(new MatchTable(FreeTable, TurnTime), Entry: 0, MinRating: null),
         new TableTerms(new MatchTable(DearTable, TurnTime), Entry: 500, MinRating: 1100));
-    private readonly StubProfiles _profiles = new() { Profile = new PlayerProfile("Player", Coins: 500, Rating: 1100, Version: 0) };
+    private readonly StubProfiles _profiles = new() { Profile = new PlayerProfile("Player", Coins: 500, Rating: 1100, Version: 0, AvatarId.Gentleman) };
     private readonly MatchRegistry _matches;
     private readonly Matchmaker _matchmaker;
 
@@ -50,7 +50,8 @@ public sealed class MatchmakerTests : IDisposable
         var alice = await MatchAsync(Alice);
         var bob = await MatchAsync(Bob);
         Assert.Equal(alice.MatchId, bob.MatchId);
-        Assert.DoesNotContain(new MatchSeat(IsBot: true), alice.Seats);
+        Assert.Equal((TestProfiles.Alices, TestProfiles.Bobs), (alice.Seats[alice.Seat].Player, alice.Seats[1 - alice.Seat].Player));
+        Assert.Equal((TestProfiles.Bobs, TestProfiles.Alices), (bob.Seats[bob.Seat].Player, bob.Seats[1 - bob.Seat].Player));
     }
 
     [Fact]
@@ -241,7 +242,7 @@ public sealed class MatchmakerTests : IDisposable
         _tables.BeforeAnswer = _ => answer.Task;
         var join = _matchmaker.JoinAsync(Alice, _alicesPhone, table, CancellationToken.None);
 
-        _matches.Start(Table, new Participant(Alice, _bobsPhone));
+        _matches.Start(Table, TestProfiles.Seat(Alice, _bobsPhone));
         var match = await MatchAsync(Alice);
         answer.SetResult();
 

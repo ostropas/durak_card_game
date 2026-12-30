@@ -33,13 +33,13 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
-    public void Start(MatchTable table, params Participant[] participants)
+    public void Start(MatchTable table, params SeatedPlayer[] seated)
     {
         ArgumentNullException.ThrowIfNull(table);
-        ArgumentNullException.ThrowIfNull(participants);
+        ArgumentNullException.ThrowIfNull(seated);
 
-        PlayerId[] players = [.. participants.Select(participant => participant.Player)];
-        var match = Create(table, participants, players);
+        PlayerId[] players = [.. seated.Select(player => player.Participant.Player)];
+        var match = Create(table, seated, players);
         Task[] previous;
         lock (_gate)
         {
@@ -137,16 +137,16 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
-    private MatchHost Create(MatchTable table, Participant[] participants, PlayerId[] players)
+    private MatchHost Create(MatchTable table, SeatedPlayer[] seated, PlayerId[] players)
     {
         var seed = CreateSeed();
         var bots = Enumerable.Range(players.Length, SeatsPerMatch - players.Length).Select(_ => new PlayerId(Guid.NewGuid()));
-        return Create(Guid.NewGuid(), table, DurakGame.Create([.. players, .. bots], new SeededRandomSource(seed)), seed, participants);
+        return Create(Guid.NewGuid(), table, DurakGame.Create([.. players, .. bots], new SeededRandomSource(seed)), seed, seated);
     }
 
-    private MatchHost Create(Guid id, MatchTable table, DurakGame game, byte[] seed, Participant[] participants)
+    private MatchHost Create(Guid id, MatchTable table, DurakGame game, byte[] seed, SeatedPlayer[] seated)
     {
-        return new MatchHost(id, table, game, seed, participants, messenger, log, time, options, botPace: new SeededRandomSource(CreateSeed()));
+        return new MatchHost(id, table, game, seed, seated, messenger, log, time, options, botPace: new SeededRandomSource(CreateSeed()));
     }
 
     private async Task<bool> TryRestoreAsync(StoredMatch stored, CancellationToken cancellationToken)
@@ -172,7 +172,7 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
 
         var version = stored.StateVersion + 1;
-        return await WriteAsync(token => log.TryTakeOverAsync(id, version, token), cancellationToken) && TryResume(stored.Header, players, game, version);
+        return await WriteAsync(token => log.TryTakeOverAsync(id, version, token), cancellationToken) && TryResume(stored, players, game, version);
     }
 
     private async Task VoidAsync(StoredMatch stored, string reason, CancellationToken cancellationToken)
@@ -200,9 +200,10 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         return written;
     }
 
-    private bool TryResume(MatchHeader header, PlayerId[] players, DurakGame game, int version)
+    private bool TryResume(StoredMatch stored, PlayerId[] players, DurakGame game, int version)
     {
-        var match = Create(header.MatchId, header.Table, game, header.Seed, [.. players.Select(player => new Participant(player, NoConnection))]);
+        var (id, seed, _, _, table) = stored.Header;
+        var match = Create(id, table, game, seed, [.. players.Select(player => new SeatedPlayer(new Participant(player, NoConnection), stored.Profiles[player]))]);
         lock (_gate)
         {
             if (players.Any(player => _matches.GetValueOrDefault(player) is { IsOver: false }))
