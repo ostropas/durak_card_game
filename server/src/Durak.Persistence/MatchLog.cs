@@ -14,6 +14,7 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
         await using var database = await databases.CreateDbContextAsync(cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var table = await database.Tables.SingleAsync(row => row.Id == header.Table.Id, cancellationToken);
+        var running = await database.EventsRunningAt(header.StartedAt).SingleOrDefaultAsync(row => row.TableId == table.Id, cancellationToken);
         var charged = await ChargeEntriesAsync(database, header, table.Entry, cancellationToken);
         database.Matches.Add(new Match
         {
@@ -22,8 +23,9 @@ public sealed class MatchLog(IDbContextFactory<DurakDbContext> databases, TimePr
             Seed = header.Seed,
             StartedAt = header.StartedAt,
             Table = table,
+            EventId = running?.Id,
             Entry = table.Entry,
-            Prize = table.Prize,
+            Prize = table.PrizeDuring(running),
             Participants = [.. header.Seats.Select((player, seat) => new MatchParticipant { Seat = seat, PlayerId = player?.Value })],
         });
         await database.SaveChangesAsync(cancellationToken);

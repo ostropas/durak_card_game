@@ -9,6 +9,8 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
 
     public DbSet<Table> Tables => Set<Table>();
 
+    public DbSet<ScheduledEvent> Events => Set<ScheduledEvent>();
+
     public DbSet<Match> Matches => Set<Match>();
 
     public DbSet<MatchParticipant> MatchParticipants => Set<MatchParticipant>();
@@ -16,6 +18,11 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
     public DbSet<LoggedCommand> MatchCommands => Set<LoggedCommand>();
 
     public DbSet<RewardGrant> RewardGrants => Set<RewardGrant>();
+
+    internal IQueryable<ScheduledEvent> EventsRunningAt(DateTimeOffset moment)
+    {
+        return Events.Where(row => row.StartsAt <= moment && row.EndsAt > moment);
+    }
 
     internal async Task<Dictionary<Guid, Player>> LockPlayersAsync(Guid[] ids, CancellationToken cancellationToken)
     {
@@ -56,6 +63,7 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
         modelBuilder.Entity<Table>(table =>
         {
             table.Property(row => row.Id).ValueGeneratedNever();
+            table.Property(row => row.EventOnly).HasDefaultValue(false);
             table.ToTable(rows =>
             {
                 rows.HasCheckConstraint("ck_tables_stake", "entry >= 0 AND prize > entry AND (entry = 0 OR prize < 2 * entry)");
@@ -63,10 +71,21 @@ public sealed class DurakDbContext(DbContextOptions<DurakDbContext> options) : D
                 rows.HasCheckConstraint("ck_tables_window", "opens_at < closes_at");
             });
         });
+        modelBuilder.Entity<ScheduledEvent>(scheduled =>
+        {
+            scheduled.Property(row => row.Theme).HasConversion<string>();
+            scheduled.HasOne<Table>().WithMany().HasForeignKey(row => row.TableId).OnDelete(DeleteBehavior.Restrict);
+            scheduled.ToTable(rows =>
+            {
+                rows.HasCheckConstraint("ck_events_period", "starts_at < ends_at");
+                rows.HasCheckConstraint("ck_events_theme", $"theme IN ({string.Join(", ", Enum.GetNames<EventTheme>().Select(name => $"'{name}'"))})");
+            });
+        });
         modelBuilder.Entity<Match>(match =>
         {
             match.HasMany(row => row.Participants).WithOne().HasForeignKey(participant => participant.MatchId);
             match.HasOne(row => row.Table).WithMany().HasForeignKey(row => row.TableId).OnDelete(DeleteBehavior.Restrict);
+            match.HasOne<ScheduledEvent>().WithMany().HasForeignKey(row => row.EventId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<MatchParticipant>(participant =>
         {

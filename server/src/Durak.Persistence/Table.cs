@@ -18,6 +18,13 @@ public sealed class Table
 
     public DateTimeOffset? ClosesAt { get; init; }
 
+    public bool EventOnly { get; init; }
+
+    public long PrizeDuring(ScheduledEvent? running)
+    {
+        return running?.BoostPrize ?? Prize;
+    }
+
     public MatchTable ToMatchTable()
     {
         return new MatchTable(Id, TimeSpan.FromSeconds(TurnSeconds));

@@ -77,13 +77,22 @@ internal sealed class TestServer : IDisposable
         return _factory.Services.GetRequiredService<IDbContextFactory<DurakDbContext>>().CreateDbContext();
     }
 
-    public async Task<int> AddTableAsync(long entry, long prize, int? minRating = null, int turnSeconds = 30, DateTimeOffset? opensAt = null, DateTimeOffset? closesAt = null)
+    public async Task<int> AddTableAsync(long entry, long prize, int? minRating = null, int turnSeconds = 30, DateTimeOffset? opensAt = null, DateTimeOffset? closesAt = null, bool eventOnly = false)
     {
         await using var database = OpenDatabase();
         var id = await database.Tables.MaxAsync(table => (int?)table.Id) + 1 ?? 1;
-        database.Tables.Add(new Table { Id = id, Entry = entry, Prize = prize, MinRating = minRating, TurnSeconds = turnSeconds, OpensAt = opensAt, ClosesAt = closesAt });
+        database.Tables.Add(new Table { Id = id, Entry = entry, Prize = prize, MinRating = minRating, TurnSeconds = turnSeconds, OpensAt = opensAt, ClosesAt = closesAt, EventOnly = eventOnly });
         await database.SaveChangesAsync();
         return id;
+    }
+
+    public async Task<int> AddEventAsync(int table, DateTimeOffset startsAt, DateTimeOffset endsAt, long? boostPrize = null, EventTheme theme = EventTheme.Special)
+    {
+        await using var database = OpenDatabase();
+        var added = new ScheduledEvent { Theme = theme, TableId = table, StartsAt = startsAt, EndsAt = endsAt, BoostPrize = boostPrize };
+        database.Events.Add(added);
+        await database.SaveChangesAsync();
+        return added.Id;
     }
 
     public void Stop()

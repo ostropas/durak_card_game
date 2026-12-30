@@ -4,6 +4,7 @@ using Durak.Domain;
 using Durak.Matches;
 using Durak.Server.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
+using static Durak.Server.IntegrationTests.Support.TestCatalog;
 using static Durak.Server.IntegrationTests.Support.TestPlayers;
 
 namespace Durak.Server.IntegrationTests;
@@ -65,6 +66,98 @@ public sealed class TableJoinTests
         await client.SendAsync(Join(table));
 
         Assert.Equal(table, (await client.ReceiveAsync<MatchFound>(MessageType.MatchFound)).TableId);
+    }
+
+    [Fact]
+    public async Task EventOnlyTable_LetsPlayersInOnlyDuringItsEvent()
+    {
+        using var server = new TestServer(("Matches:BotDelay", "00:00:00"));
+        var starts = server.Time.GetUtcNow().AddSeconds(5);
+        var table = await server.AddTableAsync(Entry, Prize, eventOnly: true);
+        var otherTable = await server.AddTableAsync(Entry, Prize, eventOnly: true);
+        await server.AddEventAsync(otherTable, server.Time.GetUtcNow(), starts.AddSeconds(10));
+        await server.AddEventAsync(table, starts, starts.AddSeconds(5));
+        var (alice, _) = await server.SignInAsync("alice");
+        using var _1 = alice;
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _2 = bob;
+
+        await alice.SendAsync(Join(table));
+        var before = await alice.ReceiveAsync<QueueRefused>(MessageType.QueueRefused);
+        server.Time.SetUtcNow(starts);
+        await alice.SendAsync(Join(table));
+        var found = await alice.ReceiveAsync<MatchFound>(MessageType.MatchFound);
+        server.Time.SetUtcNow(starts.AddSeconds(5));
+        await bob.SendAsync(Join(table));
+        var after = await bob.ReceiveAsync<QueueRefused>(MessageType.QueueRefused);
+
+        Assert.Equal(table, found.TableId);
+        Assert.Equal((QueueRefusalReason.TableClosed, QueueRefusalReason.TableClosed), (before.Reason, after.Reason));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EventAtATableItsOwnWindowHasClosed_DoesNotOpenIt(bool eventOnly)
+    {
+        using var server = new TestServer();
+        var now = server.Time.GetUtcNow();
+        var table = await server.AddTableAsync(Entry, Prize, closesAt: now, eventOnly: eventOnly);
+        await server.AddEventAsync(table, now, now.AddHours(1));
+        var (client, _) = await server.SignInAsync("alice");
+        using var _1 = client;
+
+        await client.SendAsync(Join(table));
+
+        Assert.Equal(new QueueRefused(QueueRefusalReason.TableClosed), await client.ReceiveAsync<QueueRefused>(MessageType.QueueRefused));
+        Assert.Empty((await ReadCatalogAsync(server)).Events);
+    }
+
+    [Fact]
+    public async Task MatchDealtInAHappyHour_PaysTheRaisedPrizeAlsoAfterIt()
+    {
+        using var server = new TestServer();
+        var ends = server.Time.GetUtcNow().AddSeconds(5);
+        var table = await server.AddTableAsync(Entry, Prize);
+        var otherTable = await server.AddTableAsync(Entry, Prize);
+        await server.AddEventAsync(otherTable, server.Time.GetUtcNow(), ends, boostPrize: Prize + 80);
+        var happyHour = await server.AddEventAsync(table, server.Time.GetUtcNow(), ends, boostPrize: Prize + 60);
+        var (alice, bob, match) = await DealAsync(server, table);
+        using var _1 = alice;
+        using var _2 = bob;
+        await ProfileAsync(alice);
+        await ProfileAsync(bob);
+
+        server.Time.SetUtcNow(ends);
+        await alice.SendAsync(Concede(match));
+
+        Assert.Equal(new MatchEnded(match, 16, Prize + 60), await bob.ReceiveAsync<MatchEnded>(MessageType.MatchEnded));
+        Assert.Equal(1000 - Entry + Prize + 60, (await ProfileAsync(bob)).Coins);
+        Assert.Equal(happyHour, await EventOfAsync(server, match));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SearchThatOutlastsTheEvent_IsDealtAtTheTablesOwnPrize(bool eventOnly)
+    {
+        using var server = new TestServer();
+        var ends = server.Time.GetUtcNow().AddSeconds(5);
+        var table = await server.AddTableAsync(Entry, Prize, eventOnly: eventOnly);
+        await server.AddEventAsync(table, server.Time.GetUtcNow(), ends, boostPrize: Prize + 60);
+        var (alice, _) = await server.SignInAsync("alice");
+        using var _1 = alice;
+        var (bob, _) = await server.SignInAsync("bob");
+        using var _2 = bob;
+        var match = await MeetAsync(alice, bob, table);
+
+        server.Time.SetUtcNow(ends);
+        await SitDownAsync(alice, bob, match);
+        await ProfileAsync(bob);
+        await alice.SendAsync(Concede(match));
+
+        Assert.Equal(new MatchEnded(match, 16, Prize), await bob.ReceiveAsync<MatchEnded>(MessageType.MatchEnded));
+        Assert.Null(await EventOfAsync(server, match));
     }
 
     [Fact]
@@ -198,6 +291,12 @@ public sealed class TableJoinTests
         var ready = new Envelope(MessageType.TableReady, 2, ProtocolSerializer.Serialize(new TableReady(match)));
         await alice.SendAsync(ready);
         await bob.SendAsync(ready);
+    }
+
+    private static async Task<int?> EventOfAsync(TestServer server, Guid match)
+    {
+        await using var database = server.OpenDatabase();
+        return (await database.Matches.SingleAsync(row => row.Id == match)).EventId;
     }
 
     private static Task<ProfileChanged> ProfileAsync(TestClient client)

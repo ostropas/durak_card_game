@@ -16,6 +16,8 @@ public sealed class Match
 
     public required Table Table { get; init; }
 
+    public int? EventId { get; init; }
+
     public required long Entry { get; init; }
 
     public required long Prize { get; init; }
