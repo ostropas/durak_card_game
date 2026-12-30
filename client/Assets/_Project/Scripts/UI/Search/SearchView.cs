@@ -1,5 +1,6 @@
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.UI.Widgets;
+using Durak.Contracts;
 using LitMotion;
 using LitMotion.Extensions;
 using R3;
@@ -19,9 +20,11 @@ namespace Durak.Client.UI.Search
         private const float PopFromScale = 0.6f;
 
         [SerializeField] private CanvasGroup _group;
+        [SerializeField] private AvatarView _playerAvatar;
         [SerializeField] private GameObject _looking;
         [SerializeField] private RectTransform _spinner;
         [SerializeField] private RectTransform _opponent;
+        [SerializeField] private AvatarView _opponentAvatar;
         [SerializeField] private TMP_Text _opponentName;
         [SerializeField] private UiButton _cancel;
         [SerializeField] private GameObject _pair;
@@ -46,6 +49,8 @@ namespace Durak.Client.UI.Search
             _settings = settings;
             _scheduler = scheduler;
         }
+
+        public void SetPlayer(AvatarId avatar) => _playerAvatar.Show(avatar);
 
         public void Hide()
         {
@@ -95,10 +100,11 @@ namespace Durak.Client.UI.Search
                 .BindToLocalEulerAnglesZ(_spinner);
         }
 
-        public void ShowOpponent(string opponentName)
+        public void ShowOpponent(string opponentName, AvatarId? avatarOrNullForBot)
         {
             StopMotion();
             _opponentName.text = opponentName;
+            _opponentAvatar.Show(avatarOrNullForBot);
             _looking.SetActive(false);
             _opponent.gameObject.SetActive(true);
             _opponent.localScale = Vector3.one;

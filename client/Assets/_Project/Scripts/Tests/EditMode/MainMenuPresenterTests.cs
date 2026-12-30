@@ -2,10 +2,12 @@ using System;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Header;
+using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Navigation;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Settings;
+using Durak.Contracts;
 using NUnit.Framework;
 using R3;
 using UnityEngine;
@@ -27,7 +29,7 @@ namespace Durak.Client.Tests.EditMode
         {
             _lifetime = new ScopeLifetime();
             _navigation = new MainMenuNavigation();
-            _profile = new FakeProfileModel(new PlayerProfile("Alice", 1480));
+            _profile = new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1480));
             _wallet = new FakeWalletModel(2350);
             _windows = new FakeWindowService();
             _log = new RecordingLogHandler();
@@ -49,6 +51,7 @@ namespace Durak.Client.Tests.EditMode
             new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
 
             Assert.That(view.PlayerView.Name, Is.EqualTo("Alice"));
+            Assert.That(view.PlayerView.Avatar, Is.EqualTo(AvatarId.Dancer));
             Assert.That(view.PlayerView.Rating, Is.EqualTo(1480));
         }
 
@@ -58,9 +61,10 @@ namespace Durak.Client.Tests.EditMode
             var view = new FakeHeaderView();
             new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
 
-            _profile.Value.Value = new PlayerProfile("Bob", 1500);
+            _profile.Value.Value = new PlayerProfile("Bob", AvatarId.Captain, 1500);
 
             Assert.That(view.PlayerView.Name, Is.EqualTo("Bob"));
+            Assert.That(view.PlayerView.Avatar, Is.EqualTo(AvatarId.Captain));
             Assert.That(view.PlayerView.Rating, Is.EqualTo(1500));
         }
 
@@ -73,6 +77,17 @@ namespace Durak.Client.Tests.EditMode
             view.Settings.OnNext(Unit.Default);
 
             Assert.That(_windows.Opened, Is.EqualTo(new[] { typeof(SettingsPresenter) }));
+        }
+
+        [Test]
+        public void Header_TapOnThePlayerOpensTheProfileWindow()
+        {
+            var view = new FakeHeaderView();
+            new HeaderPresenter(view, _profile, _windows, _logger, _lifetime).Initialize();
+
+            view.PlayerView.Clicks.OnNext(Unit.Default);
+
+            Assert.That(_windows.Opened, Is.EqualTo(new[] { typeof(ProfilePresenter) }));
         }
 
         [Test]
@@ -164,7 +179,7 @@ namespace Durak.Client.Tests.EditMode
             new ContentPresenter(content, _navigation, _lifetime).Initialize();
 
             _lifetime.Dispose();
-            _profile.Value.Value = new PlayerProfile("Bob", 1500);
+            _profile.Value.Value = new PlayerProfile("Bob", AvatarId.Captain, 1500);
             _wallet.Value.Value = 99;
             _navigation.Open(MainMenuTab.Events);
             header.Settings.OnNext(Unit.Default);

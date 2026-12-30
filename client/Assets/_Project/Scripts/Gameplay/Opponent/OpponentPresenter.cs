@@ -48,7 +48,8 @@ namespace Durak.Client.Gameplay.Opponent
 
             var state = shown.State;
             var takes = state.View.Phase == MatchPhase.Taking && !state.IsDefending;
-            _view.Show(_matchText.OpponentName(state, status), state.View.CardCounts[state.OpponentSeat], takes, isDeal: shown.Motion == MatchMotion.Deal);
+            var (name, avatarOrNullForBot) = _matchText.Opponent(state, status);
+            _view.Show(name, avatarOrNullForBot, state.View.CardCounts[state.OpponentSeat], takes, isDeal: shown.Motion == MatchMotion.Deal);
         }
     }
 }

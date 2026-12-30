@@ -28,7 +28,7 @@ namespace Durak.Client.Root.Player
             try
             {
                 var saved = JsonUtility.FromJson<SavedProfile>(File.ReadAllText(_path));
-                return saved == null ? NewPlayer : new ProfileChanged(saved.nickname, saved.coins, saved.rating);
+                return saved == null ? NewPlayer : new ProfileChanged(saved.nickname, saved.coins, saved.rating, Avatar: saved.avatar);
             }
             catch (Exception exception)
             {
@@ -39,7 +39,7 @@ namespace Durak.Client.Root.Player
 
         public void Save(ProfileChanged profile)
         {
-            var saved = new SavedProfile { nickname = profile.Nickname, coins = profile.Coins, rating = profile.Rating };
+            var saved = new SavedProfile { nickname = profile.Nickname, coins = profile.Coins, rating = profile.Rating, avatar = profile.Avatar };
             File.WriteAllText(_path, JsonUtility.ToJson(saved));
         }
 
@@ -50,6 +50,7 @@ namespace Durak.Client.Root.Player
             public string nickname;
             public long coins;
             public int rating;
+            public AvatarId avatar;
         }
     }
 }

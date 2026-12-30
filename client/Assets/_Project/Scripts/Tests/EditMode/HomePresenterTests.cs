@@ -50,7 +50,7 @@ namespace Durak.Client.Tests.EditMode
         public void SetUp()
         {
             _lifetime = new ScopeLifetime();
-            _profile = new FakeProfileModel(new PlayerProfile("Alice", 1140));
+            _profile = new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1140));
             _wallet = new FakeWalletModel(2000);
             _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
             _client = new FakeRealtimeClient();
@@ -78,7 +78,7 @@ namespace Durak.Client.Tests.EditMode
         [TestCase(1200, 199, Free)]
         public void OpensAtTheDearestTableWithinReach(int rating, int coins, int expected)
         {
-            _profile.Value.Value = new PlayerProfile("Alice", rating);
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, rating);
             _wallet.Value.Value = coins;
 
             Initialize();
@@ -94,7 +94,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Tables[Cheap], Is.EqualTo((350L, false)));
             Assert.That(_view.Tables[Rated], Is.EqualTo((2800L, true)));
 
-            _profile.Value.Value = new PlayerProfile("Alice", 1200);
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1200);
 
             Assert.That(_view.Tables[Rated], Is.EqualTo((2800L, false)));
         }
@@ -124,7 +124,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1 200")));
             Assert.That(_view.Detail, Is.EqualTo(Text(TextId.RatingToGo, "60", "1 500")));
 
-            _profile.Value.Value = new PlayerProfile("Alice", 1200);
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1200);
 
             Assert.That(_view.Available, Is.True);
         }
@@ -175,7 +175,7 @@ namespace Durak.Client.Tests.EditMode
             _connection.Value.Value = ConnectionStatus.Connected;
             Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1 200")));
 
-            _profile.Value.Value = new PlayerProfile("Alice", 1200);
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1200);
             Assert.That(_view.Reason, Is.EqualTo(Text(TextId.NotEnoughGold)));
 
             _wallet.Value.Value = 1500;
@@ -301,7 +301,7 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_view.Available, Is.True);
             Assert.That(_view.TurnedTo, Is.Empty);
-            Assert.That(_search.Stage.CurrentValue, Is.Not.EqualTo(SearchStage.Looking));
+            Assert.That(_search.State.CurrentValue.Stage, Is.Not.EqualTo(SearchStage.Looking));
         }
 
         private void Initialize()

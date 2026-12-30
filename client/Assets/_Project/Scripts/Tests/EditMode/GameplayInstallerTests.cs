@@ -21,8 +21,10 @@ using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Root.Navigation;
+using Durak.Client.Root.Player;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
+using Durak.Contracts;
 using LitMotion;
 using NUnit.Framework;
 using R3;
@@ -61,6 +63,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance<ITexts>(new FakeTexts());
+            builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1200)));
             var settings = new FakeSettings();
             builder.RegisterInstance<ISettingsModel>(settings);
             builder.RegisterInstance<ISettingsService>(settings);

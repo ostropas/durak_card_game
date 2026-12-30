@@ -2,7 +2,6 @@ namespace Durak.Client.Infrastructure.Localization
 {
     public enum TextId
     {
-        Opponent,
         Bot,
         Offline,
         LookingForOpponent,

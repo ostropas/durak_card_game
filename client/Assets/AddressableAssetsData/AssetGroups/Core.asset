@@ -69,6 +69,12 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5d49f217613d64e06b752479d3b8ce7e
+    m_Address: Window_Profile
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7257dbb1b6715415b9b1cd1b83716020
     m_Address: Sfx_CardPlayed_1
     m_ReadOnly: 0

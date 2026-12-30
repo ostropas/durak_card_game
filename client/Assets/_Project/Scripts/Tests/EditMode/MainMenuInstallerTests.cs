@@ -23,6 +23,7 @@ using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
 using LitMotion;
+using Durak.Contracts;
 using NUnit.Framework;
 using R3;
 using UnityEditor;
@@ -55,7 +56,7 @@ namespace Durak.Client.Tests.EditMode
             var errors = new List<Exception>();
             var builder = new ContainerBuilder();
             builder.RegisterEntryPointExceptionHandler(errors.Add);
-            builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", 900)));
+            builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 900)));
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Retrying));
             builder.RegisterInstance<IApiClient>(new FakeApiClient());

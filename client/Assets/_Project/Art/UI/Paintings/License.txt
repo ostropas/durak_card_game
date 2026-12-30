@@ -3,7 +3,7 @@ Generated with Ming-Image and cleaned by a script.
 
 License of the model: MIT
 
-logo_durak.png, ornament_*.png, portrait_*.png, ../Textures/cloth.png, ../Textures/menu_frame.png, ../Textures/table_rim.png
+logo_durak.png, ornament_*.png, avatar_*.png, ../Textures/cloth.png, ../Textures/menu_frame.png, ../Textures/table_rim.png
 Generated with FLUX 3 Klein by Black Forest Labs and assembled by a script. The letters of the logo are Lora Bold (SIL Open Font License 1.1), drawn as a picture.
 
 License of the model: flux-3-image-klein-license

@@ -7,5 +7,6 @@ namespace Durak.Client.Infrastructure.Network
     public interface IApiClient
     {
         UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation);
+        UniTask PutProfileAsync(PublicProfile profile, CancellationToken cancellation);
     }
 }

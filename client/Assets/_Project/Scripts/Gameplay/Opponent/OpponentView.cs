@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Infrastructure.Settings;
+using Durak.Client.UI.Widgets;
+using Durak.Contracts;
 using LitMotion;
 using TMPro;
 using UnityEngine;
@@ -19,6 +21,7 @@ namespace Durak.Client.Gameplay.Opponent
         [SerializeField] private RectTransform _fan;
         [SerializeField] private RectTransform _cardBack;
         [SerializeField] private RectTransform _deck;
+        [SerializeField] private AvatarView _avatar;
         [SerializeField] private TMP_Text _name;
         [SerializeField] private TMP_Text _cardCount;
         [SerializeField] private GameObject _takes;
@@ -34,10 +37,11 @@ namespace Durak.Client.Gameplay.Opponent
             _scheduler = scheduler;
         }
 
-        public void Show(string opponentName, int cardCount, bool takes, bool isDeal)
+        public void Show(string opponentName, AvatarId? avatarOrNullForBot, int cardCount, bool takes, bool isDeal)
         {
             gameObject.SetActive(true);
             _name.text = opponentName;
+            _avatar.Show(avatarOrNullForBot);
             _cardCount.SetText("{0}", cardCount);
             _takes.SetActive(takes);
             ShowFan(cardCount, isDeal && !_settings.PerformanceMode.CurrentValue);

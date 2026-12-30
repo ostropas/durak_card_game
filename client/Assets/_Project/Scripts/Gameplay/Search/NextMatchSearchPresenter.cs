@@ -3,6 +3,7 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Infrastructure.Localization;
+using Durak.Client.Root.Player;
 using Durak.Client.UI.Search;
 using R3;
 using VContainer.Unity;
@@ -14,20 +15,26 @@ namespace Durak.Client.Gameplay.Search
         private readonly ISearchView _view;
         private readonly IMatchModel _model;
         private readonly TableExit _exit;
+        private readonly IProfileModel _profile;
         private readonly ITexts _texts;
         private readonly IScopeLifetime _lifetime;
 
-        public NextMatchSearchPresenter(ISearchView view, IMatchModel model, TableExit exit, ITexts texts, IScopeLifetime lifetime)
+        public NextMatchSearchPresenter(ISearchView view, IMatchModel model, TableExit exit, IProfileModel profile, ITexts texts, IScopeLifetime lifetime)
         {
             _view = view;
             _model = model;
             _exit = exit;
+            _profile = profile;
             _texts = texts;
             _lifetime = lifetime;
         }
 
         public void Initialize()
         {
+            _profile.Profile
+                .Subscribe(_view, static (profile, view) => view.SetPlayer(profile.Avatar))
+                .AddTo(_lifetime);
+
             _model.NextMatchSearch
                 .Subscribe(this, static (search, presenter) => presenter.Show(search))
                 .AddTo(_lifetime);
@@ -37,9 +44,9 @@ namespace Durak.Client.Gameplay.Search
                 .AddTo(_lifetime);
         }
 
-        private void Show(NextMatchStage search)
+        private void Show(NextMatchSearchState search)
         {
-            switch (search)
+            switch (search.Stage)
             {
                 case NextMatchStage.NotSearching:
                     _view.Hide();
@@ -48,10 +55,10 @@ namespace Durak.Client.Gameplay.Search
                     _view.ShowLooking();
                     break;
                 case NextMatchStage.FoundPlayer:
-                    _view.ShowOpponent(_texts.Get(TextId.Opponent));
+                    _view.ShowOpponent(search.FoundPlayer.Nickname, search.FoundPlayer.Avatar);
                     break;
                 case NextMatchStage.FoundBot:
-                    _view.ShowOpponent(_texts.Get(TextId.Bot));
+                    _view.ShowOpponent(_texts.Get(TextId.Bot), avatarOrNullForBot: null);
                     break;
                 case NextMatchStage.TableClosed:
                     ShowRefusal(TextId.TableClosed);
@@ -63,7 +70,7 @@ namespace Durak.Client.Gameplay.Search
                     ShowRefusal(TextId.NotEnoughGold);
                     break;
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(search), search, null);
+                    throw new ArgumentOutOfRangeException(nameof(search), search.Stage, null);
             }
         }
 

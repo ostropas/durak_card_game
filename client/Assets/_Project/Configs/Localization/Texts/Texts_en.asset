@@ -17,7 +17,6 @@ MonoBehaviour:
   m_Metadata:
     m_Items: []
   m_Entries:
-  - rid: 2655961146844774529
   - rid: 2655961146844774530
   - rid: 2655961146844774531
   - rid: 2655961146844774532
@@ -107,16 +106,15 @@ MonoBehaviour:
   - rid: 2655961172587577475
   - rid: 2655961172587577476
   - rid: 2655961172587577477
+  - rid: 2655961172587577493
+  - rid: 2655961172587577494
+  - rid: 2655961172587577495
+  - rid: 2655961172587577496
+  - rid: 2655961172587577497
+  - rid: 2655961172587577498
   references:
     version: 2
     RefIds:
-    - rid: 2655961146844774529
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204447920128
-        m_Metadata:
-          m_Items: []
-        m_Value: Opponent
     - rid: 2655961146844774530
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -746,3 +744,45 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Close
+    - rid: 2655961172587577493
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 273819146174464
+        m_Metadata:
+          m_Items: []
+        m_Value: Profile
+    - rid: 2655961172587577494
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 273819150368768
+        m_Metadata:
+          m_Items: []
+        m_Value: Name
+    - rid: 2655961172587577495
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 273819150368769
+        m_Metadata:
+          m_Items: []
+        m_Value: "3\u201316 characters: Latin letters, digits, spaces and . _ -"
+    - rid: 2655961172587577496
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 273819150368770
+        m_Metadata:
+          m_Items: []
+        m_Value: Not saved. Try again
+    - rid: 2655961172587577497
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 273819150368771
+        m_Metadata:
+          m_Items: []
+        m_Value: Picture
+    - rid: 2655961172587577498
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 273819150368772
+        m_Metadata:
+          m_Items: []
+        m_Value: Save

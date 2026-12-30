@@ -72,8 +72,8 @@ namespace Durak.Client.MainMenu.Home
                 .Subscribe(this, static (_, presenter) => presenter._search.Start(presenter._tables[presenter._shown].Id))
                 .AddTo(_lifetime);
 
-            _search.Stage
-                .Where(static stage => stage is SearchStage.TableClosed or SearchStage.RatingTooLow)
+            _search.State
+                .Where(static search => search.Stage is SearchStage.TableClosed or SearchStage.RatingTooLow)
                 .Subscribe(_catalog, static (_, catalog) => catalog.Reload())
                 .AddTo(_lifetime);
 

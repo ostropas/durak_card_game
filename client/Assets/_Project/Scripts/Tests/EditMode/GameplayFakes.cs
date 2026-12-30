@@ -50,7 +50,7 @@ namespace Durak.Client.Tests.EditMode
         public readonly Subject<Unit> Refusals = new();
         public readonly List<MatchAction> Played = new();
         public readonly ReactiveProperty<IReadOnlyList<Card>> BeingPlayed = new(Array.Empty<Card>());
-        public readonly ReactiveProperty<NextMatchStage> Search = new(NextMatchStage.NotSearching);
+        public readonly ReactiveProperty<NextMatchSearchState> Search = new(new NextMatchSearchState(NextMatchStage.NotSearching));
         public int SearchesForTheNextMatch;
         public int Concessions;
         public int LeavesBeforeTheDeal;
@@ -59,7 +59,7 @@ namespace Durak.Client.Tests.EditMode
         public ReadOnlyReactiveProperty<IReadOnlyList<Card>> CardsBeingPlayed => BeingPlayed;
         public ReadOnlyReactiveProperty<SeatStatus> OpponentStatus => Status;
         public ReadOnlyReactiveProperty<bool> IsMatchFound => Found;
-        public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => Search;
+        public ReadOnlyReactiveProperty<NextMatchSearchState> NextMatchSearch => Search;
         public ReadOnlyReactiveProperty<MatchEnded> Reward => Ended;
         public Observable<Unit> TakeBackRefused => Refusals;
 
@@ -138,6 +138,7 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeActionBarView : IActionBarView
     {
         public readonly Subject<Unit> Clicks = new();
+        public AvatarId? Avatar;
         public string Status;
         public string Action;
         public readonly Subject<Unit> TakeBackClicks = new();
@@ -145,6 +146,8 @@ namespace Durak.Client.Tests.EditMode
 
         public Observable<Unit> ActionClicked => Clicks;
         public Observable<Unit> TakeBackClicked => TakeBackClicks;
+
+        public void SetAvatar(AvatarId avatar) => Avatar = avatar;
 
         public void ShowStatus(string status) => Status = status;
 
@@ -229,7 +232,14 @@ namespace Durak.Client.Tests.EditMode
             bool againstBot = false,
             int deck = 12,
             params MatchEvent[] events) =>
-            new(version, events, View(hand, table, defending, phase, loser, deck), actions ?? Array.Empty<MatchAction>(), clock, againstBot);
+            new(version, events, View(hand, table, defending, phase, loser, deck), actions ?? Array.Empty<MatchAction>(), clock, Seats(againstBot)[0]);
+
+        public static MatchSeat[] Seats(bool againstBot, int seat = 1)
+        {
+            var player = new MatchSeat(IsBot: false, new PublicProfile("Alice", AvatarId.Dancer));
+            var opponent = againstBot ? new MatchSeat(IsBot: true) : new MatchSeat(IsBot: false, new PublicProfile("Bob", AvatarId.Captain));
+            return seat == 0 ? new[] { player, opponent } : new[] { opponent, player };
+        }
 
         public static MatchView View(
             Card[] hand = null,

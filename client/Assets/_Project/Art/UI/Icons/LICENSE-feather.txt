@@ -1,4 +1,4 @@
-icon_settings.svg uses the "settings" gear path from Feather Icons (https://feathericons.com).
+icon_settings.svg uses the "settings" gear path and icon_edit.png the "edit-2" path from Feather Icons (https://feathericons.com).
 The other icons and the suit shapes were drawn for this project.
 
 The MIT License (MIT)

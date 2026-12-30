@@ -5,6 +5,7 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Root.Navigation;
+using Durak.Client.Root.Player;
 using Durak.Contracts;
 using R3;
 using VContainer.Unity;
@@ -21,6 +22,7 @@ namespace Durak.Client.Gameplay.ActionBar
         private readonly IMatchModel _model;
         private readonly IMatchService _match;
         private readonly CardPlay _play;
+        private readonly IProfileModel _profile;
         private readonly MatchText _matchText;
         private readonly ITexts _texts;
         private readonly ISceneNavigation _navigation;
@@ -36,6 +38,7 @@ namespace Durak.Client.Gameplay.ActionBar
             IMatchModel model,
             IMatchService match,
             CardPlay play,
+            IProfileModel profile,
             MatchText matchText,
             ITexts texts,
             ISceneNavigation navigation,
@@ -47,6 +50,7 @@ namespace Durak.Client.Gameplay.ActionBar
             _model = model;
             _match = match;
             _play = play;
+            _profile = profile;
             _matchText = matchText;
             _texts = texts;
             _navigation = navigation;
@@ -56,6 +60,10 @@ namespace Durak.Client.Gameplay.ActionBar
 
         public void Initialize()
         {
+            _profile.Profile
+                .Subscribe(_view, static (profile, view) => view.SetAvatar(profile.Avatar))
+                .AddTo(_lifetime);
+
             _playback.Shown
                 .CombineLatest(
                     _playback.ActionsOnceShown,
@@ -63,8 +71,8 @@ namespace Durak.Client.Gameplay.ActionBar
                     _model.IsMatchFound,
                     _model.NextMatchSearch,
                     _texts.Language,
-                    static (shown, actions, selected, found, search, _) => (shown?.State, actions, selected, found, search))
-                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.selected, match.found, match.search))
+                    static (shown, actions, selected, found, search, _) => (shown?.State, actions, selected, found, search.Stage))
+                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.selected, match.found, match.Stage))
                 .AddTo(_lifetime);
 
             _view.ActionClicked

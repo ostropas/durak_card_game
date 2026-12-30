@@ -108,9 +108,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Search.SearchView
   _group: {fileID: 5940086860879111994}
+  _playerAvatar: {fileID: 6868209253416576404}
   _looking: {fileID: 89114341220797173}
   _spinner: {fileID: 3493093367144934435}
   _opponent: {fileID: 6509840148478677574}
+  _opponentAvatar: {fileID: 8056558113343678979}
   _opponentName: {fileID: 6820406469099561818}
   _cancel: {fileID: 4565378603538439233}
   _pair: {fileID: 8222874033260077009}
@@ -927,6 +929,7 @@ GameObject:
   - component: {fileID: 8811092050289176265}
   - component: {fileID: 3483570571322169303}
   - component: {fileID: 1540961057021908201}
+  - component: {fileID: 6868209253416576404}
   m_Layer: 5
   m_Name: Avatar
   m_TagString: Untagged
@@ -993,6 +996,20 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &6868209253416576404
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8157049009261260179}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5212fe3ee2297457ca6a3b1f0edebf85, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.AvatarView
+  _pictures: {fileID: 11400000, guid: 7cbbcf4d978e74955950e3f886b6ffb8, type: 2}
+  _portrait: {fileID: 5488441076122500808}
 --- !u!1 &8222874033260077009
 GameObject:
   m_ObjectHideFlags: 0
@@ -1044,6 +1061,7 @@ GameObject:
   - component: {fileID: 5318177971793443373}
   - component: {fileID: 5529729551748272856}
   - component: {fileID: 7291754833124656570}
+  - component: {fileID: 8056558113343678979}
   m_Layer: 5
   m_Name: Avatar
   m_TagString: Untagged
@@ -1110,6 +1128,20 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8056558113343678979
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8277726350537919800}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5212fe3ee2297457ca6a3b1f0edebf85, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Widgets.AvatarView
+  _pictures: {fileID: 11400000, guid: 7cbbcf4d978e74955950e3f886b6ffb8, type: 2}
+  _portrait: {fileID: 5711485975474314589}
 --- !u!1 &8452959717954383452
 GameObject:
   m_ObjectHideFlags: 0
@@ -2036,6 +2068,26 @@ PrefabInstance:
     - target: {fileID: 7239681087298397090, guid: 2b78deb7963184aa782f4bbde537053d, type: 3}
       propertyPath: m_text
       value: Opponent
+      objectReference: {fileID: 0}
+    - target: {fileID: 7239681087298397090, guid: 2b78deb7963184aa782f4bbde537053d, type: 3}
+      propertyPath: m_fontStyle
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7239681087298397090, guid: 2b78deb7963184aa782f4bbde537053d, type: 3}
+      propertyPath: m_fontSizeMax
+      value: 39
+      objectReference: {fileID: 0}
+    - target: {fileID: 7239681087298397090, guid: 2b78deb7963184aa782f4bbde537053d, type: 3}
+      propertyPath: m_fontSizeMin
+      value: 20
+      objectReference: {fileID: 0}
+    - target: {fileID: 7239681087298397090, guid: 2b78deb7963184aa782f4bbde537053d, type: 3}
+      propertyPath: m_overflowMode
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7239681087298397090, guid: 2b78deb7963184aa782f4bbde537053d, type: 3}
+      propertyPath: m_enableAutoSizing
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7239681087298397090, guid: 2b78deb7963184aa782f4bbde537053d, type: 3}
       propertyPath: m_HorizontalAlignment

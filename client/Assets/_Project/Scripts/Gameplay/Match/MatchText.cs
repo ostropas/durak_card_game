@@ -15,12 +15,14 @@ namespace Durak.Client.Gameplay.Match
 
         public string NotEnoughCoins => _texts.Get(TextId.NotEnoughCoins);
 
-        public string OpponentName(MatchState state, SeatStatus status) => _texts.Get(status switch
+        public (string Name, AvatarId? AvatarOrNullForBot) Opponent(MatchState state, SeatStatus status)
         {
-            SeatStatus.Disconnected => TextId.Offline,
-            SeatStatus.PlayedByBot => TextId.Bot,
-            _ => AboutOpponent(state, TextId.Opponent, TextId.Bot)
-        });
+            var playerOrNullForBot = status == SeatStatus.PlayedByBot ? null : state.Opponent.Player;
+            var name = status == SeatStatus.Disconnected
+                ? _texts.Get(TextId.Offline)
+                : playerOrNullForBot?.Nickname ?? _texts.Get(TextId.Bot);
+            return (name, playerOrNullForBot?.Avatar);
+        }
 
         public string Status(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound)
         {

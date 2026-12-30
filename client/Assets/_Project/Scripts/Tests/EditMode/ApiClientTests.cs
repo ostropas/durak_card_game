@@ -24,6 +24,10 @@ namespace Durak.Client.Tests.EditMode
             }));
         }
 
+        [Test]
+        public void PublicProfile_WritesTheAgreedJson() =>
+            Assert.That(ApiJson.Write(new PublicProfile("Alice", AvatarId.Dancer)), Is.EqualTo("{\"nickname\":\"Alice\",\"avatar\":3}"));
+
         [TestCase(false, "http://localhost:5211/v1/tables")]
         [TestCase(true, "https://cloud.example/v1/tables")]
         public void ApiUrl_LeadsToTheServerOfTheMatches(bool usesCloud, string expected)

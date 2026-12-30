@@ -4,6 +4,7 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Search;
+using Durak.Client.Root.Player;
 using Durak.Contracts;
 using NUnit.Framework;
 using R3;
@@ -24,6 +25,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeSceneNavigation _scenes;
         private FakeTimeProvider _time;
         private FakeSearchView _view;
+        private FakeProfileModel _profile;
         private ScopeLifetime _lifetime;
         private OpponentSearch _search;
 
@@ -38,7 +40,8 @@ namespace Durak.Client.Tests.EditMode
             _lifetime = new ScopeLifetime();
             _search = new OpponentSearch(_client, _connection, _scenes, _time, _lifetime);
             _search.Initialize();
-            new SearchPresenter(_view, _search, new FakeTexts(), _lifetime).Initialize();
+            _profile = new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1200));
+            new SearchPresenter(_view, _search, _profile, new FakeTexts(), _lifetime).Initialize();
         }
 
         [TearDown]
@@ -61,15 +64,25 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Shown.Last(), Is.EqualTo("looking"));
         }
 
-        [TestCase(true, TextId.Bot)]
-        [TestCase(false, TextId.Opponent)]
-        public void FoundOpponent_IsShownBeforeTheTableOpens(bool againstBot, TextId expected)
+        [Test]
+        public void Player_IsShownWithTheirOwnAvatar()
+        {
+            Assert.That(_view.Player, Is.EqualTo(AvatarId.Dancer));
+
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Countess, 1200);
+
+            Assert.That(_view.Player, Is.EqualTo(AvatarId.Countess));
+        }
+
+        [Test]
+        public void FoundOpponent_IsShownBeforeTheTableOpens([Values] bool againstBot, [Values(0, 1)] int seat)
         {
             _search.Start(Table);
 
-            Found(againstBot);
+            Found(againstBot, seat);
 
-            Assert.That(_view.Shown.Last(), Is.EqualTo(Text(expected)));
+            Assert.That(_view.Shown.Last(), Is.EqualTo(againstBot ? Text(TextId.Bot) : "Bob"));
+            Assert.That(_view.Opponent, Is.EqualTo(againstBot ? null : AvatarId.Captain));
             _time.Advance(OpponentSearch.OpponentShownFor - Moment);
             Assert.That(_scenes.Opened, Is.Empty);
             _time.Advance(Moment);
@@ -129,7 +142,7 @@ namespace Durak.Client.Tests.EditMode
             _client.Receive(MessageType.Welcome, new Welcome(Player, null));
 
             Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(Table)) }));
-            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+            Assert.That(_search.State.CurrentValue.Stage, Is.EqualTo(SearchStage.Looking));
         }
 
         [TestCase(QueueRefusalReason.TableClosed, TextId.TableClosed)]
@@ -161,7 +174,7 @@ namespace Durak.Client.Tests.EditMode
 
             Refuse(QueueRefusalReason.NoRunningMatch, requestOfTheTable);
 
-            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+            Assert.That(_search.State.CurrentValue.Stage, Is.EqualTo(SearchStage.Looking));
         }
 
         [Test]
@@ -174,7 +187,7 @@ namespace Durak.Client.Tests.EditMode
 
             Refuse(QueueRefusalReason.RatingTooLow, cancelled);
 
-            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+            Assert.That(_search.State.CurrentValue.Stage, Is.EqualTo(SearchStage.Looking));
         }
 
         [Test]
@@ -209,7 +222,7 @@ namespace Durak.Client.Tests.EditMode
 
             _connection.Value.Value = status;
 
-            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Idle));
+            Assert.That(_search.State.CurrentValue.Stage, Is.EqualTo(SearchStage.Idle));
             Assert.That(_view.Shown.Last(), Is.EqualTo("hidden"));
         }
 
@@ -220,7 +233,7 @@ namespace Durak.Client.Tests.EditMode
 
             _connection.Value.Value = ConnectionStatus.Retrying;
 
-            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+            Assert.That(_search.State.CurrentValue.Stage, Is.EqualTo(SearchStage.Looking));
         }
 
         [Test]
@@ -244,7 +257,7 @@ namespace Durak.Client.Tests.EditMode
         private void Refuse(QueueRefusalReason reason, uint requestId) =>
             _client.Receive(MessageType.QueueRefused, new QueueRefused(reason), requestId);
 
-        private void Found(bool againstBot) =>
-            _client.Receive(MessageType.MatchFound, new MatchFound(Match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }));
+        private void Found(bool againstBot, int seat = 1) =>
+            _client.Receive(MessageType.MatchFound, new MatchFound(Match, Matches.Seats(againstBot, seat), Seat: seat));
     }
 }
