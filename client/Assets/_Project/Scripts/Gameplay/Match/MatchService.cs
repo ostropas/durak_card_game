@@ -31,7 +31,8 @@ namespace Durak.Client.Gameplay.Match
         private readonly IScopeLifetime _lifetime;
         private readonly Dictionary<uint, (MatchAction Action, bool IsRepeat)> _cardPlays = new();
         private MatchFound _match;
-        private uint _lastRequestId;
+        private int? _searchedTable;
+        private uint _lastJoin;
 
         public MatchService(
             IRealtimeClient client,
@@ -56,6 +57,9 @@ namespace Durak.Client.Gameplay.Match
         public ReadOnlyReactiveProperty<NextMatchStage> NextMatchSearch => _nextMatchSearch;
         public ReadOnlyReactiveProperty<MatchEnded> Reward => _reward;
         public Observable<Unit> TakeBackRefused => _takeBackRefused;
+
+        private bool IsSearchRefused =>
+            _nextMatchSearch.Value is NextMatchStage.TableClosed or NextMatchStage.RatingTooLow or NextMatchStage.NotEnoughCoins;
 
         public void Initialize()
         {
@@ -85,6 +89,7 @@ namespace Durak.Client.Gameplay.Match
 
         public void PlayAgain()
         {
+            _searchedTable = _match.TableId;
             _match = null;
             _isMatchFound.Value = false;
             _nextMatchSearch.Value = NextMatchStage.Looking;
@@ -114,7 +119,7 @@ namespace Durak.Client.Gameplay.Match
 
         private void Send(MatchAction action, bool isRepeat)
         {
-            var requestId = ++_lastRequestId;
+            var requestId = _client.NextRequestId();
             if (action.Card != null)
             {
                 _cardPlays.Add(requestId, (action, isRepeat));
@@ -147,7 +152,11 @@ namespace Durak.Client.Gameplay.Match
             }
         }
 
-        private void AskForMatch() => _client.SendIfConnected(MessageType.QueueJoin, new QueueJoin());
+        private void AskForMatch()
+        {
+            _lastJoin = _client.NextRequestId();
+            _client.SendIfConnected(MessageType.QueueJoin, new QueueJoin(_searchedTable), _lastJoin);
+        }
 
         private void Handle(Envelope envelope)
         {
@@ -158,8 +167,12 @@ namespace Durak.Client.Gameplay.Match
                     break;
                 case MessageType.MatchFound:
                     _match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
+                    _searchedTable = null;
                     _isMatchFound.Value = true;
                     TakeTheSeatOrShowTheOpponentFirst();
+                    break;
+                case MessageType.QueueRefused when envelope.RequestId == _lastJoin:
+                    EndTheSearchOrLeave(ProtocolSerializer.Deserialize<QueueRefused>(envelope.Payload).Reason);
                     break;
                 case MessageType.MatchSnapshot:
                     var snapshot = ProtocolSerializer.Deserialize<MatchSnapshot>(envelope.Payload);
@@ -213,6 +226,28 @@ namespace Durak.Client.Gameplay.Match
                 .Subscribe(this, static (_, match) => match.TakeTheSeatAndWaitAtTheTable());
         }
 
+        private void EndTheSearchOrLeave(QueueRefusalReason reason)
+        {
+            // The match can end while the request to return to it is on its way; its result stays on screen.
+            if (_state.Value is { IsFinished: true })
+            {
+                return;
+            }
+
+            if (reason == QueueRefusalReason.NoRunningMatch)
+            {
+                _navigation.OpenMainMenu();
+                return;
+            }
+
+            _nextMatchSearch.Value = reason switch
+            {
+                QueueRefusalReason.RatingTooLow => NextMatchStage.RatingTooLow,
+                QueueRefusalReason.NotEnoughCoins => NextMatchStage.NotEnoughCoins,
+                _ => NextMatchStage.TableClosed
+            };
+        }
+
         private void TakeTheSeatAndWaitAtTheTable()
         {
             TakeTheSeat();
@@ -223,7 +258,7 @@ namespace Durak.Client.Gameplay.Match
 
         private void ReturnToMatchOrLeave(Guid? activeMatchId)
         {
-            if (_state.Value is { IsFinished: true })
+            if (_state.Value is { IsFinished: true } || IsSearchRefused)
             {
                 return;
             }

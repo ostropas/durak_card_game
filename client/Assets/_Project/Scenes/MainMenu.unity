@@ -1130,11 +1130,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Home.HomeView
   _carousel: {fileID: 2090904277319772973}
-  _tables:
-  - {fileID: 2090904277319772972}
-  - {fileID: 2090904277319772971}
-  - {fileID: 2090904277319772970}
-  - {fileID: 2090904277319772969}
   _play: {fileID: 614977902}
   _entry: {fileID: 760535966}
   _unavailable: {fileID: 1043173080}
@@ -2859,50 +2854,6 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7636493252383849580, guid: 12297f91a06d9461aa2e9971d7ef89f9, type: 3}
   m_PrefabInstance: {fileID: 2090904277319772967}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &2090904277319772969 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7551271497510441984, guid: 12297f91a06d9461aa2e9971d7ef89f9, type: 3}
-  m_PrefabInstance: {fileID: 2090904277319772967}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8e422e67c7f694276afb033608370eb0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Home.TablePage
---- !u!114 &2090904277319772970 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8255362827739973870, guid: 12297f91a06d9461aa2e9971d7ef89f9, type: 3}
-  m_PrefabInstance: {fileID: 2090904277319772967}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8e422e67c7f694276afb033608370eb0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Home.TablePage
---- !u!114 &2090904277319772971 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1422867236144698166, guid: 12297f91a06d9461aa2e9971d7ef89f9, type: 3}
-  m_PrefabInstance: {fileID: 2090904277319772967}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8e422e67c7f694276afb033608370eb0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Home.TablePage
---- !u!114 &2090904277319772972 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6485185900490568488, guid: 12297f91a06d9461aa2e9971d7ef89f9, type: 3}
-  m_PrefabInstance: {fileID: 2090904277319772967}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8e422e67c7f694276afb033608370eb0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Home.TablePage
 --- !u!114 &2090904277319772973 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 3550465607008275514, guid: 12297f91a06d9461aa2e9971d7ef89f9, type: 3}

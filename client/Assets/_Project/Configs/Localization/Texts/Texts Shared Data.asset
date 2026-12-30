@@ -437,6 +437,36 @@ MonoBehaviour:
     m_Flags: 1
     m_Metadata:
       m_Items: []
+  - m_Id: 101865059565568
+    m_Key: LoadingTables
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 101865059565569
+    m_Key: NoTablesRetrying
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 101865059565570
+    m_Key: TableClosed
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 101865059565571
+    m_Key: RatingTooLow
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 101865059565572
+    m_Key: ChooseAnotherTable
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 101865059565573
+    m_Key: Close
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   references:

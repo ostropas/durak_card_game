@@ -24,6 +24,11 @@ namespace Durak.Client.UI.Search
         [SerializeField] private RectTransform _opponent;
         [SerializeField] private TMP_Text _opponentName;
         [SerializeField] private UiButton _cancel;
+        [SerializeField] private GameObject _pair;
+        [SerializeField] private GameObject _refusal;
+        [SerializeField] private TMP_Text _refusalReason;
+        [SerializeField] private UiButton _leave;
+        [SerializeField] private TMP_Text _leaveLabel;
 
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
@@ -31,7 +36,7 @@ namespace Durak.Client.UI.Search
         private MotionHandle _spin;
         private MotionHandle _pop;
 
-        public Observable<Unit> CancelClicked => _cancel.Clicked;
+        public Observable<Unit> CancelClicked => Observable.Merge(_cancel.Clicked, _leave.Clicked);
 
         private bool IsAnimated => !_settings.PerformanceMode.CurrentValue;
 
@@ -70,6 +75,8 @@ namespace Durak.Client.UI.Search
         public void ShowLooking()
         {
             StopMotion();
+            _pair.SetActive(true);
+            _refusal.SetActive(false);
             _looking.SetActive(true);
             _opponent.gameObject.SetActive(false);
             _cancel.gameObject.SetActive(true);
@@ -106,6 +113,19 @@ namespace Durak.Client.UI.Search
                     .WithScheduler(_scheduler)
                     .BindToLocalScale(_opponent);
             }
+        }
+
+        public void ShowRefusal(string reason, string leave)
+        {
+            StopMotion();
+            _refusalReason.text = reason;
+            _leaveLabel.text = leave;
+            _pair.SetActive(false);
+            _refusal.SetActive(true);
+            _cancel.gameObject.SetActive(false);
+            _group.alpha = 1f;
+            _group.blocksRaycasts = true;
+            gameObject.SetActive(true);
         }
 
         private void StopMotion()

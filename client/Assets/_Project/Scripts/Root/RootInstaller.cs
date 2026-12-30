@@ -16,6 +16,7 @@ using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Infrastructure.Text;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tables;
 using LitMotion;
 using R3;
 using UnityEngine;
@@ -71,7 +72,8 @@ namespace Durak.Client.Root
             builder.RegisterInstance(server);
             builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
             builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
-            builder.RegisterRealtimeClient();
+            builder.RegisterServerClients();
+            builder.RegisterEntryPoint<TableCatalog>().AsSelf();
 
             builder.Register<PlayerPrefsSettingsStore>(Lifetime.Singleton).As<ISettingsStore>();
             builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsModel, ISettingsService>();

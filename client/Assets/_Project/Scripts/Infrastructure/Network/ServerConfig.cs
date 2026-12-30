@@ -16,5 +16,12 @@ namespace Durak.Client.Infrastructure.Network
 #else
         private static bool UsesCloud => !Debug.isDebugBuild;
 #endif
+
+        public Uri ApiUrl(string path)
+        {
+            var realtime = RealtimeUrl;
+            var scheme = realtime.Scheme == "wss" ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
+            return new Uri($"{scheme}://{realtime.Authority}{path}");
+        }
     }
 }

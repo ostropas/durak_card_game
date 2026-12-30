@@ -612,6 +612,31 @@ MonoBehaviour:
   - {fileID: 744899618740786677}
   _cardBack: {fileID: 21300000, guid: c969ae8d90a734d72b56a17b87323e9b, type: 3}
   _lock: {fileID: 32234712019741058}
+  _handsByEntry:
+  - Cards:
+    - {fileID: 21300000, guid: 305759cbf88994176a061f90405f27b2, type: 3}
+    - {fileID: 21300000, guid: 3709c3af8216b45ae90bdb147ae1a5cb, type: 3}
+    - {fileID: 21300000, guid: f790ec9e65b5349c8a0a6cf473af0a58, type: 3}
+    - {fileID: 21300000, guid: e9d6d8e50a7f04e37bad6bb7a62e8588, type: 3}
+    - {fileID: 21300000, guid: 349bb1765f36c48b5baf283f126473a5, type: 3}
+  - Cards:
+    - {fileID: 21300000, guid: 88af59a569294447f880a679c6ad8511, type: 3}
+    - {fileID: 21300000, guid: e6e0b96b05fb24d4b87bf30b3df42617, type: 3}
+    - {fileID: 21300000, guid: 0b9b8817504e44e39819fd721db2cbdc, type: 3}
+    - {fileID: 21300000, guid: fa90fb99182f94318987d6f1e0c9a96a, type: 3}
+    - {fileID: 21300000, guid: dca3dae8f62e04a049ce0645d8d8bc68, type: 3}
+  - Cards:
+    - {fileID: 21300000, guid: f4dfe1637966c457891d4df4b9602792, type: 3}
+    - {fileID: 21300000, guid: a468d0b521f3e40de8ebb167ec73a7f9, type: 3}
+    - {fileID: 21300000, guid: 67ebd50d81f97447582bf5468241315d, type: 3}
+    - {fileID: 21300000, guid: e4be0f7b40e514ae8af3e6387b8f1620, type: 3}
+    - {fileID: 21300000, guid: 57280193a6c434b8db8263de79088177, type: 3}
+  - Cards:
+    - {fileID: 21300000, guid: a468d0b521f3e40de8ebb167ec73a7f9, type: 3}
+    - {fileID: 21300000, guid: dc9a0c94a7d0f4912967fe318a612fff, type: 3}
+    - {fileID: 21300000, guid: 69dd80f0b91044e40a87718aaee55941, type: 3}
+    - {fileID: 21300000, guid: 80f13dacfa6c54f62b64ac1378e91ede, type: 3}
+    - {fileID: 21300000, guid: dca3dae8f62e04a049ce0645d8d8bc68, type: 3}
 --- !u!1 &6602267745289904592
 GameObject:
   m_ObjectHideFlags: 0

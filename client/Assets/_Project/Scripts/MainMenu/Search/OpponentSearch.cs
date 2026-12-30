@@ -20,6 +20,8 @@ namespace Durak.Client.MainMenu.Search
         private readonly ISceneNavigation _navigation;
         private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
+        private int _tableId;
+        private uint _lastJoin;
 
         public OpponentSearch(
             IRealtimeClient client,
@@ -60,13 +62,14 @@ namespace Durak.Client.MainMenu.Search
             _stage.Dispose();
         }
 
-        public void Start()
+        public void Start(int tableId)
         {
             if (_stage.Value != SearchStage.Idle)
             {
                 return;
             }
 
+            _tableId = tableId;
             _stage.Value = SearchStage.Looking;
             AskForMatch();
         }
@@ -74,18 +77,25 @@ namespace Durak.Client.MainMenu.Search
         // A found match is not left from here: the table asks for it again, and leaving would hand the seat to a bot.
         public void Cancel()
         {
-            if (_stage.Value != SearchStage.Looking)
+            switch (_stage.Value)
             {
-                return;
+                case SearchStage.Looking:
+                    LeaveTheQueue();
+                    _stage.Value = SearchStage.Idle;
+                    break;
+                case SearchStage.TableClosed or SearchStage.RatingTooLow or SearchStage.NotEnoughCoins:
+                    _stage.Value = SearchStage.Idle;
+                    break;
             }
-
-            LeaveTheQueue();
-            _stage.Value = SearchStage.Idle;
         }
 
         private void LeaveTheQueue() => _client.SendIfConnected(MessageType.QueueLeave, new QueueLeave());
 
-        private void AskForMatch() => _client.SendIfConnected(MessageType.QueueJoin, new QueueJoin());
+        private void AskForMatch()
+        {
+            _lastJoin = _client.NextRequestId();
+            _client.SendIfConnected(MessageType.QueueJoin, new QueueJoin(_tableId), _lastJoin);
+        }
 
         private void Handle(Envelope envelope)
         {
@@ -100,12 +110,23 @@ namespace Durak.Client.MainMenu.Search
                     _opening.Disposable = Observable.Timer(OpponentShownFor, _time)
                         .Subscribe(_navigation, static (_, navigation) => navigation.OpenGameplay());
                     break;
+                // A refusal of a cancelled search, or of the table that was open before the menu, can still be on its way.
+                case (SearchStage.Looking, MessageType.QueueRefused) when envelope.RequestId == _lastJoin:
+                    _stage.Value = Refused(ProtocolSerializer.Deserialize<QueueRefused>(envelope.Payload).Reason);
+                    break;
                 case (SearchStage.FoundPlayer or SearchStage.FoundBot, MessageType.MatchSnapshot):
                     _opening.Disposable = null;
                     _navigation.OpenGameplay();
                     break;
             }
         }
+
+        private static SearchStage Refused(QueueRefusalReason reason) => reason switch
+        {
+            QueueRefusalReason.RatingTooLow => SearchStage.RatingTooLow,
+            QueueRefusalReason.NotEnoughCoins => SearchStage.NotEnoughCoins,
+            _ => SearchStage.TableClosed
+        };
 
         private void AskAgainOrOpenTheMatch(Guid? foundWhileOffline)
         {

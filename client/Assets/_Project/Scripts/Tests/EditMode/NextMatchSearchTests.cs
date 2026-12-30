@@ -45,6 +45,20 @@ namespace Durak.Client.Tests.EditMode
                 Is.EqualTo(new[] { "hidden", "looking", Text(TextId.Bot), "hidden", "looking", Text(TextId.Opponent) }));
         }
 
+        [TestCase(NextMatchStage.TableClosed, TextId.TableClosed)]
+        [TestCase(NextMatchStage.RatingTooLow, TextId.RatingTooLow)]
+        [TestCase(NextMatchStage.NotEnoughCoins, TextId.NotEnoughGold)]
+        public void Refusal_SaysWhyAndLeadsToTheMainMenu(NextMatchStage refused, TextId reason)
+        {
+            _match.Search.Value = NextMatchStage.Looking;
+
+            _match.Search.Value = refused;
+
+            Assert.That(_view.Shown[^1], Is.EqualTo($"{Text(reason)} [{Text(TextId.MainMenu)}]"));
+            _view.Cancel.OnNext(Unit.Default);
+            Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
+        }
+
         [Test]
         public void Cancel_LeavesTheSearchForTheMainMenu()
         {

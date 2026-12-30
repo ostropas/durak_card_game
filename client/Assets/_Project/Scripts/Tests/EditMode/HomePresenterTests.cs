@@ -6,8 +6,11 @@ using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tables;
+using Durak.Contracts;
 using NUnit.Framework;
 using R3;
+using UnityEngine;
 using static Durak.Client.Tests.EditMode.FakeTexts;
 
 namespace Durak.Client.Tests.EditMode
@@ -18,10 +21,9 @@ namespace Durak.Client.Tests.EditMode
         private const int Cheap = 1;
         private const int Rated = 2;
 
-        private static readonly TableCatalog Catalog = new(
-            new TableOffer(entry: 0, prize: 10),
-            new TableOffer(entry: 200, prize: 350),
-            new TableOffer(entry: 1500, prize: 2800, openingRating: 1200));
+        private static readonly CatalogTable FreeTable = new(Id: 2, Entry: 0, Prize: 10, MinRating: null);
+        private static readonly CatalogTable CheapTable = new(Id: 5, Entry: 200, Prize: 350, MinRating: null);
+        private static readonly CatalogTable RatedTable = new(Id: 9, Entry: 1500, Prize: 2800, MinRating: 1200);
 
         private static readonly Dictionary<ConnectionStatus, TextId> Reasons = new()
         {
@@ -36,6 +38,10 @@ namespace Durak.Client.Tests.EditMode
         private FakeProfileModel _profile;
         private FakeWalletModel _wallet;
         private FakeConnectionStatus _connection;
+        private FakeRealtimeClient _client;
+        private FakeApiClient _api;
+        private FakeTimeProvider _time;
+        private TableCatalog _catalog;
         private OpponentSearch _search;
         private FakeTexts _texts;
         private FakeHomeView _view;
@@ -47,7 +53,13 @@ namespace Durak.Client.Tests.EditMode
             _profile = new FakeProfileModel(new PlayerProfile("Alice", 1140));
             _wallet = new FakeWalletModel(2000);
             _connection = new FakeConnectionStatus(ConnectionStatus.Connected);
-            _search = new OpponentSearch(new FakeRealtimeClient(), _connection, new FakeSceneNavigation(), new FakeTimeProvider(), _lifetime);
+            _client = new FakeRealtimeClient();
+            _api = new FakeApiClient();
+            _time = new FakeTimeProvider();
+            _catalog = new TableCatalog(_api, _connection, _time, new Logger(new RecordingLogHandler()), _lifetime);
+            _catalog.Initialize();
+            _search = new OpponentSearch(_client, _connection, new FakeSceneNavigation(), _time, _lifetime);
+            _search.Initialize();
             _texts = new FakeTexts();
             _view = new FakeHomeView();
         }
@@ -57,6 +69,7 @@ namespace Durak.Client.Tests.EditMode
         {
             _lifetime.Dispose();
             _search.Dispose();
+            _catalog.Dispose();
         }
 
         [TestCase(1200, 1500, Rated)]
@@ -77,13 +90,13 @@ namespace Durak.Client.Tests.EditMode
         public void ShowsEveryPrizeAndLocksATableUntilTheRatingOpensIt()
         {
             Initialize();
-            Assert.That(_view.Tables[Free], Is.EqualTo((10, false)));
-            Assert.That(_view.Tables[Cheap], Is.EqualTo((350, false)));
-            Assert.That(_view.Tables[Rated], Is.EqualTo((2800, true)));
+            Assert.That(_view.Tables[Free], Is.EqualTo((10L, false)));
+            Assert.That(_view.Tables[Cheap], Is.EqualTo((350L, false)));
+            Assert.That(_view.Tables[Rated], Is.EqualTo((2800L, true)));
 
             _profile.Value.Value = new PlayerProfile("Alice", 1200);
 
-            Assert.That(_view.Tables[Rated], Is.EqualTo((2800, false)));
+            Assert.That(_view.Tables[Rated], Is.EqualTo((2800L, false)));
         }
 
         [Test]
@@ -153,9 +166,9 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void TheConnectionIsNamedBeforeTheRatingAndTheRatingBeforeTheGold()
         {
+            Initialize();
             _connection.Value.Value = ConnectionStatus.Retrying;
             _wallet.Value.Value = 1499;
-            Initialize();
             _view.Requests.OnNext(Rated);
             Assert.That(_view.Reason, Is.EqualTo(Text(TextId.NoConnectionRetrying)));
 
@@ -170,13 +183,100 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void PlayLooksForAnOpponent()
+        public void PlayJoinsTheTableTurnedTo()
         {
             Initialize();
+            _view.Requests.OnNext(Free);
 
             _view.Play.OnNext(Unit.Default);
 
-            Assert.That(_search.Stage.CurrentValue, Is.EqualTo(SearchStage.Looking));
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(FreeTable.Id)) }));
+        }
+
+        [Test]
+        public void WithoutTables_SaysWhyAndShowsThemOnceTheyLoad()
+        {
+            OpenTheMenu();
+            Assert.That(_view.TableCount, Is.Zero);
+            Assert.That(_view.Available, Is.False);
+            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.LoadingTables)));
+
+            _api.Fail();
+            Assert.That(_view.Available, Is.False);
+            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.NoTablesRetrying)));
+
+            _time.Advance(TableCatalog.RetryDelay);
+            _api.Answer(FreeTable, CheapTable, RatedTable);
+
+            Assert.That(_view.TableCount, Is.EqualTo(3));
+            Assert.That(_view.OpenedAt, Is.EqualTo(Cheap));
+            Assert.That(_view.Entry, Is.EqualTo(Text(TextId.EntryGold, "200")));
+        }
+
+        [Test]
+        public void WithoutTables_TheConnectionIsNamedFirst()
+        {
+            OpenTheMenu();
+
+            _connection.Value.Value = ConnectionStatus.Retrying;
+
+            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.NoConnectionRetrying)));
+        }
+
+        [Test]
+        public void AReloadWithMoreTables_KeepsTheTableTurnedTo()
+        {
+            Initialize();
+            _view.Requests.OnNext(Rated);
+
+            _api.Answer(FreeTable, new CatalogTable(Id: 3, Entry: 100, Prize: 180, MinRating: null), CheapTable, RatedTable);
+
+            Assert.That(_view.TableCount, Is.EqualTo(4));
+            Assert.That(_view.Tables[1], Is.EqualTo((180L, false)));
+            Assert.That(_view.Tables[3], Is.EqualTo((2800L, true)));
+            Assert.That(_view.OpenedAt, Is.EqualTo(3));
+            Assert.That(_view.Reason, Is.EqualTo(Text(TextId.OpensAtRating, "1 200")));
+        }
+
+        [Test]
+        public void AReloadWithoutTheTableTurnedTo_OpensAtTheDearestWithinReach()
+        {
+            Initialize();
+            Assert.That(_view.OpenedAt, Is.EqualTo(Cheap));
+
+            _api.Answer(FreeTable, RatedTable);
+
+            Assert.That(_view.TableCount, Is.EqualTo(2));
+            Assert.That(_view.OpenedAt, Is.EqualTo(0));
+            Assert.That(_view.Entry, Is.EqualTo(Text(TextId.FreeEntry)));
+            _view.Play.OnNext(Unit.Default);
+            Assert.That(_client.Sent[^1].Message, Is.EqualTo(new QueueJoin(FreeTable.Id)));
+        }
+
+        [Test]
+        public void LoadsTheTablesAgainWhenTheMenuOpens()
+        {
+            _api.Answer(FreeTable, CheapTable, RatedTable);
+            var requests = _api.Requests;
+
+            OpenTheMenu();
+
+            Assert.That(_api.Requests, Is.EqualTo(requests + 1));
+            Assert.That(_view.TableCount, Is.EqualTo(3), "the last tables stay while they load");
+        }
+
+        [TestCase(QueueRefusalReason.TableClosed, 1)]
+        [TestCase(QueueRefusalReason.RatingTooLow, 1)]
+        [TestCase(QueueRefusalReason.NotEnoughCoins, 0)]
+        public void ARefusedJoin_LoadsTheTablesAgainOnlyWhenTheyMayHaveChanged(QueueRefusalReason reason, int reloads)
+        {
+            Initialize();
+            _view.Play.OnNext(Unit.Default);
+            var requests = _api.Requests;
+
+            _client.Receive(MessageType.QueueRefused, new QueueRefused(reason), _client.LastRequestId);
+
+            Assert.That(_api.Requests, Is.EqualTo(requests + reloads));
         }
 
         [Test]
@@ -204,7 +304,13 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_search.Stage.CurrentValue, Is.Not.EqualTo(SearchStage.Looking));
         }
 
-        private void Initialize() =>
-            new HomePresenter(_view, Catalog, _profile, _wallet, _connection, _search, _texts, _lifetime).Initialize();
+        private void Initialize()
+        {
+            _api.Answer(FreeTable, CheapTable, RatedTable);
+            OpenTheMenu();
+        }
+
+        private void OpenTheMenu() =>
+            new HomePresenter(_view, _catalog, _profile, _wallet, _connection, _search, _texts, _lifetime).Initialize();
     }
 }

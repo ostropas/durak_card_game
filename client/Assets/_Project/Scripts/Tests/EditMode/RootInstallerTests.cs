@@ -19,6 +19,7 @@ using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Root;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tables;
 using LitMotion;
 using NUnit.Framework;
 using UnityEngine;
@@ -92,6 +93,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.SameAs(container.Resolve<IConnectionStatusModel>()));
             Assert.That(container.Resolve<IRealtimeClient>(), Is.InstanceOf<RealtimeClient>());
+            Assert.That(container.Resolve<IApiClient>(), Is.InstanceOf<ApiClient>());
             Assert.That(container.Resolve<ISceneNavigation>(), Is.SameAs(container.Resolve<SceneNavigation>()));
             Assert.That(container.Resolve<IProfileModel>(), Is.SameAs(container.Resolve<ProfileModel>()));
             Assert.That(container.Resolve<IWalletModel>(), Is.SameAs(container.Resolve<WalletModel>()));
@@ -100,6 +102,7 @@ namespace Durak.Client.Tests.EditMode
             var initializables = container.Resolve<IReadOnlyList<IInitializable>>();
             Assert.That(initializables, Has.Exactly(1).InstanceOf<FrameRatePolicy>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<ProfileSync>());
+            Assert.That(container.Resolve<TableCatalog>(), Is.SameAs(initializables.OfType<TableCatalog>().Single()));
             Assert.That(container.Resolve<IProfileStore>(), Is.InstanceOf<JsonProfileStore>());
             Assert.That(container.Resolve<InterruptedMatch>(), Is.SameAs(initializables.OfType<InterruptedMatch>().Single()));
             Assert.That(initializables, Has.None.InstanceOf<MatchRecorder>());
@@ -143,6 +146,7 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(container.Resolve<IRealtimeClient>(), Is.InstanceOf<RecordedMatchClient>());
             Assert.That(container.Resolve<IConnectionStatusModel>(), Is.SameAs(container.Resolve<IRealtimeClient>()));
+            Assert.That(container.Resolve<IApiClient>(), Is.SameAs(container.Resolve<IRealtimeClient>()));
             Assert.That(container.Resolve<IReadOnlyList<IInitializationStep>>(), Has.Exactly(1).SameAs(container.Resolve<IRealtimeClient>()));
         }
     }

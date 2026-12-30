@@ -14,6 +14,8 @@ namespace Durak.Client.Tests.EditMode
 {
     public sealed class MatchServiceTests
     {
+        private const int Table = 5;
+
         private static readonly Guid Player = new("0a1b2c3d-0000-0000-0000-000000000001");
         private static readonly Guid Match = new("0a1b2c3d-0000-0000-0000-000000000002");
         private static readonly Guid OtherMatch = new("0a1b2c3d-0000-0000-0000-000000000003");
@@ -49,7 +51,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void Start_AsksForAMatchAndShowsItsSnapshot()
         {
-            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_client.Sent, Is.EqualTo(new[] { ReturnToMatch }));
             Assert.That(State, Is.Null);
 
             Found(Match);
@@ -444,7 +446,7 @@ namespace Durak.Client.Tests.EditMode
 
             Welcome(Match);
 
-            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_client.Sent, Is.EqualTo(new[] { ReturnToMatch }));
             Assert.That(State.Version, Is.EqualTo(3));
             Assert.That(_navigation.Opened, Is.Empty);
         }
@@ -469,7 +471,7 @@ namespace Durak.Client.Tests.EditMode
 
             Welcome(theMatchHasStarted ? Match : null);
 
-            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_client.Sent, Is.EqualTo(new[] { ReturnToMatch }));
             Assert.That(_navigation.Opened, Is.Empty);
         }
 
@@ -550,7 +552,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void PlayAgain_ClearsTheTableAndIgnoresTheOldMatch()
         {
-            Found(Match);
+            Found(Match, tableId: Table);
             Finish(8);
             _client.Sent.Clear();
 
@@ -559,12 +561,91 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(State, Is.Null);
             Assert.That(_service.IsMatchFound.CurrentValue, Is.False);
-            Assert.That(_client.Sent.Select(sent => sent.Type), Is.EqualTo(new[] { MessageType.QueueJoin }));
+            Assert.That(_client.Sent, Is.EqualTo(new[] { Join(Table) }));
 
             Found(OtherMatch);
             Snapshot(0, TenOfClubs);
 
             Assert.That(State.View.Hand, Is.EqualTo(new[] { TenOfClubs }));
+        }
+
+        [Test]
+        public void PlayAgain_AsksForTheSameTableUntilTheNextMatchIsFound()
+        {
+            Found(Match, tableId: Table);
+            Finish(8);
+            _service.PlayAgain();
+            _client.Sent.Clear();
+
+            Welcome(null);
+            Assert.That(_client.Sent, Is.EqualTo(new[] { Join(Table) }));
+            Found(OtherMatch, tableId: Table);
+            _client.Sent.Clear();
+            Welcome(OtherMatch);
+
+            Assert.That(_client.Sent, Is.EqualTo(new[] { ReturnToMatch }));
+        }
+
+        [TestCase(QueueRefusalReason.TableClosed, NextMatchStage.TableClosed)]
+        [TestCase(QueueRefusalReason.RatingTooLow, NextMatchStage.RatingTooLow)]
+        [TestCase(QueueRefusalReason.NotEnoughCoins, NextMatchStage.NotEnoughCoins)]
+        public void RefusedPlayAgain_EndsTheSearchAndIsNotAskedForAgain(QueueRefusalReason reason, NextMatchStage expected)
+        {
+            Found(Match, tableId: Table);
+            Finish(8);
+            _service.PlayAgain();
+            var join = _client.LastRequestId;
+            _client.Sent.Clear();
+
+            Refuse(reason, join);
+            Welcome(null);
+
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(expected));
+            Assert.That(_client.Sent, Is.Empty);
+            Assert.That(_navigation.Opened, Is.Empty);
+        }
+
+        [Test]
+        public void ReturnToAMatchThatNoLongerRuns_OpensTheMainMenu([Values] bool dealt)
+        {
+            if (dealt)
+            {
+                Found(Match);
+                Snapshot(3, SixOfClubs);
+                Welcome(Match);
+            }
+
+            Refuse(QueueRefusalReason.NoRunningMatch, _client.LastRequestId);
+
+            Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
+        }
+
+        [Test]
+        public void MatchThatEndsDuringTheReturn_LeavesTheResultOnTheScreen()
+        {
+            Found(Match);
+            Snapshot(3, SixOfClubs);
+            Welcome(Match);
+            var join = _client.LastRequestId;
+            Finish(8);
+
+            Refuse(QueueRefusalReason.NoRunningMatch, join);
+
+            Assert.That(State.IsFinished, Is.True);
+            Assert.That(_navigation.Opened, Is.Empty);
+        }
+
+        [Test]
+        public void RefusalOfAnEarlierJoin_IsIgnored()
+        {
+            var earlier = _client.LastRequestId;
+            Found(Match, tableId: Table);
+            Finish(8);
+            _service.PlayAgain();
+
+            Refuse(QueueRefusalReason.TableClosed, earlier);
+
+            Assert.That(_service.NextMatchSearch.CurrentValue, Is.EqualTo(NextMatchStage.Looking));
         }
 
         [Test]
@@ -640,12 +721,18 @@ namespace Durak.Client.Tests.EditMode
         }
 
         private MatchState State => _service.State.CurrentValue;
+        private static (MessageType, object) ReturnToMatch => (MessageType.QueueJoin, new QueueJoin());
         private IReadOnlyList<Card> CardsBeingPlayed => _service.CardsBeingPlayed.CurrentValue;
+
+        private static (MessageType, object) Join(int table) => (MessageType.QueueJoin, new QueueJoin(table));
 
         private void Welcome(Guid? activeMatch) => _client.Receive(MessageType.Welcome, new Welcome(Player, activeMatch));
 
-        private void Found(Guid match, bool againstBot = true) =>
-            _client.Receive(MessageType.MatchFound, new MatchFound(match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }));
+        private void Found(Guid match, bool againstBot = true, int? tableId = null) =>
+            _client.Receive(MessageType.MatchFound, new MatchFound(match, new[] { new MatchSeat(againstBot), new MatchSeat(false) }, tableId));
+
+        private void Refuse(QueueRefusalReason reason, uint requestId) =>
+            _client.Receive(MessageType.QueueRefused, new QueueRefused(reason), requestId);
 
         private void Snapshot(int version, Card card, params SeatStatus[] statuses) =>
             _client.Receive(MessageType.MatchSnapshot, new MatchSnapshot(version, View(new[] { card }), new[] { Attack(card) }, null, statuses.Length == 0 ? null : statuses));

@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Randomness;
+using Durak.Client.Core.Timing;
 using Durak.Client.Infrastructure.Initialization;
 using Durak.Client.Infrastructure.Lifecycle;
 using Durak.Contracts;
@@ -31,6 +32,7 @@ namespace Durak.Client.Infrastructure.Network
         private readonly IRandom _random;
         private readonly ILogger _logger;
         private ChannelWriter<Envelope> _outgoing;
+        private uint _lastRequestId = NoRequest;
 
         public RealtimeClient(
             IRealtimeTransport transport,
@@ -64,6 +66,8 @@ namespace Durak.Client.Infrastructure.Network
             StayConnectedAsync(cancellation).Forget();
             return UniTask.CompletedTask;
         }
+
+        public uint NextRequestId() => ++_lastRequestId;
 
         public void SendIfConnected<T>(MessageType type, T message, uint requestId = NoRequest) =>
             _outgoing?.TryWrite(new Envelope(type, requestId, ProtocolSerializer.Serialize(message)));
@@ -146,7 +150,7 @@ namespace Durak.Client.Infrastructure.Network
                 }
 
                 _status.Value = ConnectionStatus.Retrying;
-                await DelayAsync(NextRetry(failures++), cancellation);
+                await _time.DelayAsync(NextRetry(failures++), cancellation);
             }
         }
 
@@ -237,7 +241,7 @@ namespace Durak.Client.Infrastructure.Network
             var ping = new Envelope(MessageType.Ping, NoRequest, Array.Empty<byte>());
             while (true)
             {
-                await DelayAsync(PingInterval, cancellation);
+                await _time.DelayAsync(PingInterval, cancellation);
                 outgoing.TryWrite(ping);
             }
         }
@@ -252,14 +256,6 @@ namespace Durak.Client.Infrastructure.Network
 
             var half = limit / 2;
             return TimeSpan.FromMilliseconds(half + _random.Next(half + 1));
-        }
-
-        private async UniTask DelayAsync(TimeSpan delay, CancellationToken cancellation)
-        {
-            var elapsed = new UniTaskCompletionSource();
-            using var timer = _time.CreateTimer(
-                static state => ((UniTaskCompletionSource)state).TrySetResult(), elapsed, delay, Timeout.InfiniteTimeSpan);
-            await elapsed.Task.AttachExternalCancellation(cancellation);
         }
     }
 }

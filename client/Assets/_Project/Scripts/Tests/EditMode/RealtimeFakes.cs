@@ -38,6 +38,24 @@ namespace Durak.Client.Tests.EditMode
         }
     }
 
+    internal sealed class FakeApiClient : IApiClient
+    {
+        public int Requests;
+
+        private UniTaskCompletionSource<TablesResponse> _pending;
+
+        public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation)
+        {
+            Requests++;
+            _pending = new UniTaskCompletionSource<TablesResponse>();
+            return _pending.Task.AttachExternalCancellation(cancellation);
+        }
+
+        public void Answer(params CatalogTable[] tables) => _pending.TrySetResult(new TablesResponse(tables));
+
+        public void Fail() => _pending.TrySetException(new InvalidOperationException("no answer"));
+    }
+
     internal sealed class ExtremeRandom : IRandom
     {
         public bool Lowest;

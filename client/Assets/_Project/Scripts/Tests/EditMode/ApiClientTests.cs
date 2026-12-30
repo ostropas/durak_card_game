@@ -1,0 +1,50 @@
+using Durak.Client.Infrastructure.Network;
+using Durak.Contracts;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace Durak.Client.Tests.EditMode
+{
+    public sealed class ApiClientTests
+    {
+        // The server tests hold the same text.
+        private const string AgreedJson =
+            "{\"tables\":[{\"id\":2,\"entry\":0,\"prize\":50,\"minRating\":null},{\"id\":5,\"entry\":5000000000,\"prize\":9000000000,\"minRating\":1100}]}";
+
+        [Test]
+        public void TablesResponse_ReadsTheAgreedJson()
+        {
+            var response = ApiJson.Read<TablesResponse>(AgreedJson);
+
+            Assert.That(response.Tables, Is.EqualTo(new[]
+            {
+                new CatalogTable(Id: 2, Entry: 0, Prize: 50, MinRating: null),
+                new CatalogTable(Id: 5, Entry: 5_000_000_000, Prize: 9_000_000_000, MinRating: 1100)
+            }));
+        }
+
+        [TestCase(false, "http://localhost:5211/v1/tables")]
+        [TestCase(true, "https://cloud.example/v1/tables")]
+        public void ApiUrl_LeadsToTheServerOfTheMatches(bool usesCloud, string expected)
+        {
+            var usedCloudBefore = EditorServerChoice.UsesCloud;
+            var config = ScriptableObject.CreateInstance<ServerConfig>();
+            try
+            {
+                var serialized = new SerializedObject(config);
+                serialized.FindProperty("_localRealtimeUrl").stringValue = "ws://localhost:5211/v1/ws";
+                serialized.FindProperty("_cloudRealtimeUrl").stringValue = "wss://cloud.example/v1/ws";
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                EditorServerChoice.UsesCloud = usesCloud;
+
+                Assert.That(config.ApiUrl("/v1/tables").AbsoluteUri, Is.EqualTo(expected));
+            }
+            finally
+            {
+                EditorServerChoice.UsesCloud = usedCloudBefore;
+                Object.DestroyImmediate(config);
+            }
+        }
+    }
+}

@@ -101,6 +101,12 @@ MonoBehaviour:
   - rid: 2655961172587577461
   - rid: 2655961172587577462
   - rid: 2655961172587577463
+  - rid: 2655961172587577472
+  - rid: 2655961172587577473
+  - rid: 2655961172587577474
+  - rid: 2655961172587577475
+  - rid: 2655961172587577476
+  - rid: 2655961172587577477
   references:
     version: 2
     RefIds:
@@ -698,3 +704,45 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Entry {0}. Win more at the free table
+    - rid: 2655961172587577472
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565568
+        m_Metadata:
+          m_Items: []
+        m_Value: Loading tables...
+    - rid: 2655961172587577473
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565569
+        m_Metadata:
+          m_Items: []
+        m_Value: Tables not loaded. Retrying...
+    - rid: 2655961172587577474
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565570
+        m_Metadata:
+          m_Items: []
+        m_Value: This table is closed
+    - rid: 2655961172587577475
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565571
+        m_Metadata:
+          m_Items: []
+        m_Value: Your rating is too low for this table
+    - rid: 2655961172587577476
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565572
+        m_Metadata:
+          m_Items: []
+        m_Value: Choose another table
+    - rid: 2655961172587577477
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565573
+        m_Metadata:
+          m_Items: []
+        m_Value: Close

@@ -101,6 +101,12 @@ MonoBehaviour:
   - rid: 2655961172587577450
   - rid: 2655961172587577451
   - rid: 2655961172587577452
+  - rid: 2655961172587577478
+  - rid: 2655961172587577479
+  - rid: 2655961172587577480
+  - rid: 2655961172587577481
+  - rid: 2655961172587577482
+  - rid: 2655961172587577483
   references:
     version: 2
     RefIds:
@@ -698,3 +704,45 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: 'Eintritt: {0}. Gewinne mehr am freien Tisch'
+    - rid: 2655961172587577478
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565568
+        m_Metadata:
+          m_Items: []
+        m_Value: Tische werden geladen...
+    - rid: 2655961172587577479
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565569
+        m_Metadata:
+          m_Items: []
+        m_Value: Tische nicht geladen. Neuer Versuch...
+    - rid: 2655961172587577480
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565570
+        m_Metadata:
+          m_Items: []
+        m_Value: Dieser Tisch ist geschlossen
+    - rid: 2655961172587577481
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565571
+        m_Metadata:
+          m_Items: []
+        m_Value: "Deine Wertung ist zu niedrig f\xFCr diesen Tisch"
+    - rid: 2655961172587577482
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565572
+        m_Metadata:
+          m_Items: []
+        m_Value: "W\xE4hle einen anderen Tisch"
+    - rid: 2655961172587577483
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 101865059565573
+        m_Metadata:
+          m_Items: []
+        m_Value: "Schlie\xDFen"

@@ -6,7 +6,8 @@ namespace Durak.Client.MainMenu.Home
     {
         Observable<int> TableRequested { get; }
         Observable<Unit> PlayClicked { get; }
-        void ShowTable(int index, int prize, bool locked);
+        void SetTableCount(int count);
+        void ShowTable(int index, long prize, bool locked);
         void OpenAt(int index);
         void TurnTo(int index);
         void ShowPlay(string entry);

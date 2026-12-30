@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tables;
 using Durak.Client.UI.Widgets;
+using Durak.Contracts;
 using R3;
 using VContainer.Unity;
 
@@ -21,6 +25,7 @@ namespace Durak.Client.MainMenu.Home
         private readonly ITexts _texts;
         private readonly IScopeLifetime _lifetime;
 
+        private IReadOnlyList<CatalogTable> _tables;
         private int _shown;
 
         public HomePresenter(
@@ -48,16 +53,15 @@ namespace Durak.Client.MainMenu.Home
 
         public void Initialize()
         {
-            _shown = DearestWithinReach();
-            _view.OpenAt(_shown);
-
             Observable.CombineLatest(
+                    _catalog.Tables,
+                    _catalog.IsFailing,
                     _profile.Profile,
                     _wallet.Coins,
                     _connection.Status,
                     _texts.Language,
-                    static (_, _, _, _) => Unit.Default)
-                .Subscribe(this, static (_, presenter) => presenter.Show())
+                    static (tables, _, _, _, _, _) => tables)
+                .Subscribe(this, static (tables, presenter) => presenter.Show(tables))
                 .AddTo(_lifetime);
 
             _view.TableRequested
@@ -65,14 +69,63 @@ namespace Durak.Client.MainMenu.Home
                 .AddTo(_lifetime);
 
             _view.PlayClicked
-                .Subscribe(_search, static (_, search) => search.Start())
+                .Subscribe(this, static (_, presenter) => presenter._search.Start(presenter._tables[presenter._shown].Id))
                 .AddTo(_lifetime);
+
+            _search.Stage
+                .Where(static stage => stage is SearchStage.TableClosed or SearchStage.RatingTooLow)
+                .Subscribe(_catalog, static (_, catalog) => catalog.Reload())
+                .AddTo(_lifetime);
+
+            _catalog.Reload();
+        }
+
+        private void Show(IReadOnlyList<CatalogTable> tables)
+        {
+            if (tables != _tables)
+            {
+                LayOut(tables);
+            }
+
+            for (var i = 0; i < tables.Count; i++)
+            {
+                _view.ShowTable(i, tables[i].Prize, IsLocked(tables[i]));
+            }
+
+            ShowPlay();
+        }
+
+        private void LayOut(IReadOnlyList<CatalogTable> tables)
+        {
+            var shownBefore = _tables?.ElementAtOrDefault(_shown)?.Id;
+            _tables = tables;
+            _view.SetTableCount(tables.Count);
+            if (tables.Count == 0)
+            {
+                return;
+            }
+
+            _shown = IndexOf(shownBefore) ?? DearestWithinReach();
+            _view.OpenAt(_shown);
+        }
+
+        private int? IndexOf(int? tableId)
+        {
+            for (var i = 0; i < _tables.Count; i++)
+            {
+                if (_tables[i].Id == tableId)
+                {
+                    return i;
+                }
+            }
+
+            return null;
         }
 
         private int DearestWithinReach()
         {
-            var index = _catalog.Tables.Count - 1;
-            while (index > 0 && (IsLocked(_catalog.Tables[index]) || Coins < _catalog.Tables[index].Entry))
+            var index = _tables.Count - 1;
+            while (index > 0 && (IsLocked(_tables[index]) || Coins < _tables[index].Entry))
             {
                 index--;
             }
@@ -84,23 +137,12 @@ namespace Durak.Client.MainMenu.Home
         {
             _shown = index;
             _view.TurnTo(index);
-            ShowPlay(_catalog.Tables[index]);
+            ShowPlay();
         }
 
-        private void Show()
-        {
-            for (var i = 0; i < _catalog.Tables.Count; i++)
-            {
-                var table = _catalog.Tables[i];
-                _view.ShowTable(i, table.Prize, IsLocked(table));
-            }
+        private bool IsLocked(CatalogTable table) => Rating < table.MinRating;
 
-            ShowPlay(_catalog.Tables[_shown]);
-        }
-
-        private bool IsLocked(TableOffer table) => Rating < table.OpeningRating;
-
-        private void ShowPlay(TableOffer table)
+        private void ShowPlay()
         {
             var status = _connection.Status.CurrentValue;
             if (status != ConnectionStatus.Connected)
@@ -109,12 +151,24 @@ namespace Durak.Client.MainMenu.Home
                 return;
             }
 
+            if (_tables.Count == 0)
+            {
+                var reason = _catalog.IsFailing.CurrentValue ? TextId.NoTablesRetrying : TextId.LoadingTables;
+                _view.ShowUnavailable(_texts.Get(reason), string.Empty);
+                return;
+            }
+
+            ShowPlay(_tables[_shown]);
+        }
+
+        private void ShowPlay(CatalogTable table)
+        {
             var entry = AmountFormat.Grouped(table.Entry);
-            if (IsLocked(table))
+            if (table.MinRating is { } minRating && Rating < minRating)
             {
                 _view.ShowUnavailable(
-                    _texts.Get(TextId.OpensAtRating, AmountFormat.Grouped(table.OpeningRating)),
-                    _texts.Get(TextId.RatingToGo, AmountFormat.Grouped(table.OpeningRating - Rating), entry));
+                    _texts.Get(TextId.OpensAtRating, AmountFormat.Grouped(minRating)),
+                    _texts.Get(TextId.RatingToGo, AmountFormat.Grouped(minRating - Rating), entry));
                 return;
             }
 

@@ -1,3 +1,4 @@
+using System;
 using Durak.Client.UI.Widgets;
 using LitMotion;
 using TMPro;
@@ -14,8 +15,18 @@ namespace Durak.Client.MainMenu.Home
         [SerializeField] private Image[] _cards;
         [SerializeField] private Sprite _cardBack;
         [SerializeField] private GameObject _lock;
+        [SerializeField] private Hand[] _handsByEntry;
 
-        public void Show(int prize, bool locked)
+        public void DealHandOf(int table)
+        {
+            var hand = _handsByEntry[Math.Min(table, _handsByEntry.Length - 1)].Cards;
+            for (var i = 0; i < _cards.Length; i++)
+            {
+                _cards[i].sprite = hand[i];
+            }
+        }
+
+        public void Show(long prize, bool locked)
         {
             _prize.SetText(AmountFormat.Grouped(prize));
             _lock.SetActive(locked);
@@ -26,5 +37,11 @@ namespace Durak.Client.MainMenu.Home
         }
 
         public void PlayOpening(IMotionScheduler scheduler) => _fan.Play(scheduler);
+
+        [Serializable]
+        private struct Hand
+        {
+            public Sprite[] Cards;
+        }
     }
 }

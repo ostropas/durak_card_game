@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Durak.Client.UI.Theme;
 using Durak.Client.UI.Widgets;
 using LitMotion;
@@ -20,13 +21,17 @@ namespace Durak.Client.MainMenu.Home
         [SerializeField] private RectTransform _track;
         [SerializeField] private UiButton _previous;
         [SerializeField] private UiButton _next;
-        [SerializeField] private ThemeGraphic[] _dots;
+        [SerializeField] private TablePage _pagePrefab;
+        [SerializeField] private ThemeGraphic _dotTemplate;
 
+        private readonly List<TablePage> _pages = new();
+        private readonly List<ThemeGraphic> _dots = new();
         private readonly Subject<int> _swiped = new();
 
         private Observable<int> _requested;
         private MotionHandle _glide;
         private int? _finger;
+        private int _count;
         private int _shown;
         private float _position;
         private float _draggedFrom;
@@ -37,7 +42,26 @@ namespace Durak.Client.MainMenu.Home
             _next.Clicked.Select(this, static (_, carousel) => carousel._shown + 1),
             _swiped);
 
-        private int Last => _dots.Length - 1;
+        private int Last => _count - 1;
+
+        public TablePage PageOf(int table) => _pages[table];
+
+        public void SetCount(int count)
+        {
+            for (var i = _pages.Count; i < count; i++)
+            {
+                AddPage(i);
+                _dots.Add(Instantiate(_dotTemplate, _dotTemplate.transform.parent));
+            }
+
+            for (var i = 0; i < _pages.Count; i++)
+            {
+                _pages[i].gameObject.SetActive(i < count);
+                _dots[i].gameObject.SetActive(i < count);
+            }
+
+            _count = count;
+        }
 
         public void Place(int index)
         {
@@ -92,13 +116,23 @@ namespace Durak.Client.MainMenu.Home
             _swiped.OnNext(Mathf.Clamp(_shown + step, 0, Last));
         }
 
+        private void AddPage(int table)
+        {
+            var page = Instantiate(_pagePrefab, _track);
+            var place = (RectTransform)page.transform;
+            place.anchorMin = new Vector2(table, 0f);
+            place.anchorMax = new Vector2(table + 1f, 1f);
+            page.DealHandOf(table);
+            _pages.Add(page);
+        }
+
         private void Mark(int index)
         {
             LetGo();
             _shown = index;
             _previous.gameObject.SetActive(index > 0);
             _next.gameObject.SetActive(index < Last);
-            for (var i = 0; i < _dots.Length; i++)
+            for (var i = 0; i < _count; i++)
             {
                 var dot = (RectTransform)_dots[i].transform;
                 dot.sizeDelta = new Vector2(i == index ? ShownDotWidth : DotWidth, dot.sizeDelta.y);

@@ -5,6 +5,9 @@ namespace Durak.Client.Gameplay.Match
         NotSearching,
         Looking,
         FoundPlayer,
-        FoundBot
+        FoundBot,
+        TableClosed,
+        RatingTooLow,
+        NotEnoughCoins
     }
 }

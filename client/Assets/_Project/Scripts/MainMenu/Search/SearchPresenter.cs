@@ -51,9 +51,20 @@ namespace Durak.Client.MainMenu.Search
                     break;
                 case SearchStage.FoundWhileOffline:
                     break;
+                case SearchStage.TableClosed:
+                    ShowRefusal(TextId.TableClosed);
+                    break;
+                case SearchStage.RatingTooLow:
+                    ShowRefusal(TextId.RatingTooLow);
+                    break;
+                case SearchStage.NotEnoughCoins:
+                    ShowRefusal(TextId.NotEnoughGold);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(stage), stage, null);
             }
         }
+
+        private void ShowRefusal(TextId reason) => _view.ShowRefusal(_texts.Get(reason), _texts.Get(TextId.Close));
     }
 }

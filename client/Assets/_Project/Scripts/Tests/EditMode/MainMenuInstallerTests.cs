@@ -18,6 +18,7 @@ using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tables;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
@@ -57,6 +58,8 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", 900)));
             builder.RegisterInstance<IWalletModel>(new FakeWalletModel(250));
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Retrying));
+            builder.RegisterInstance<IApiClient>(new FakeApiClient());
+            builder.Register<TableCatalog>(Lifetime.Singleton);
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
             var client = new FakeRealtimeClient();
             builder.RegisterInstance<IRealtimeClient>(client);
@@ -93,14 +96,6 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(presenters, Has.Exactly(1).InstanceOf<WindowService>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<ReturnToMatchOpener>());
             Assert.That(container.Resolve<IWindowService>(), Is.SameAs(presenters.OfType<WindowService>().Single()));
-        }
-
-        [Test]
-        public void MainMenuScene_HasAPageForEveryTable()
-        {
-            var pages = CopyMainMenuCanvas().GetComponentsInChildren<TablePage>(true);
-
-            Assert.That(pages, Has.Length.EqualTo(TableCatalog.Sample.Tables.Count));
         }
 
         [Test]

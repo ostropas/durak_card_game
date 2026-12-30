@@ -1,0 +1,6 @@
+<linker>
+	<assembly fullname="Durak.Contracts">
+		<type fullname="Durak.Contracts.TablesResponse" preserve="all"/>
+		<type fullname="Durak.Contracts.CatalogTable" preserve="all"/>
+	</assembly>
+</linker>
