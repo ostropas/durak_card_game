@@ -61,7 +61,6 @@ namespace Durak.Client.MainMenu.Profile
                 .Subscribe(clickedAvatarOrNull, static (avatar, clicked) => clicked.Value = avatar)
                 .AddTo(untilClosed);
 
-            // The menu opens before the server has sent the profile.
             _profile.Profile
                 .Where(typedNameOrNull, static (_, typed) => typed.Value == null)
                 .Subscribe(_view, static (current, view) => view.SetName(current.Name))

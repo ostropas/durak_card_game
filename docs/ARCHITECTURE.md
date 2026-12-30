@@ -149,7 +149,7 @@ durak/
 │  │  │  ├─ Art/Cards/              # The picture of every card, the card back and the Cards sprite atlas
 │  │  │  ├─ Art/Loading/            # The logo of the loading screen
 │  │  │  ├─ Art/UI/                 # Generated sprites, felt gradient and icon PNGs, painted pictures (Paintings, and the large ones in Textures), the UI_Common sprite atlas, fonts
-│  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), ServerConfig (server addresses), UI/UiTheme, UI/CardFaces, Localization (settings and the Texts table)
+│  │  │  ├─ Configs/                # SceneCatalog (Addressable references to child scenes), ServerConfig (server addresses), UI/UiTheme, UI/CardFaces, UI/AvatarPictures, Localization (settings and the Texts table)
 │  │  │  ├─ Prefabs/                # LoadingScreen overlay; UI/Widgets: shared widget prefabs; UI/Windows: Window_Popup and its variants; UI/MainMenu: the table carousel and its page; UI/Gameplay: the card and the card back
 │  │  │  └─ Scenes/                 # Bootstrap (the only scene in Build Settings), MainMenu and Gameplay (Addressable)
 │  │  ├─ Plugins/Android/           # Gradle templates patched by the External Dependency Manager
@@ -161,6 +161,7 @@ durak/
 │     └─ Runtime/                   # Envelope, ProtocolSerializer, ProtocolVersion, IsExternalInit polyfill
 │        ├─ Messages/               # C2S / S2C messages
 │        ├─ Match/                  # What match messages are made of: cards, the view, events, actions
+│        ├─ Profile/                # What players see of each other: AvatarId, PublicProfile; the rules for a name
 │        └─ Dto/                    # REST DTOs
 ├─ server/
 │  ├─ Durak.slnx
