@@ -25,13 +25,18 @@ namespace Durak.Client.MainMenu.Content
 
         private static void Show(MainMenuTab tab, IContentView view)
         {
-            if (tab == MainMenuTab.Home)
+            switch (tab)
             {
-                view.ShowHome();
-                return;
+                case MainMenuTab.Events:
+                    view.ShowEvents();
+                    break;
+                case MainMenuTab.Home:
+                    view.ShowHome();
+                    break;
+                default:
+                    view.ShowPlaceholder();
+                    break;
             }
-
-            view.ShowPlaceholder();
         }
     }
 }

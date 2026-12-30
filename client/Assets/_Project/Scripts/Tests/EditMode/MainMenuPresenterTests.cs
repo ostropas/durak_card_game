@@ -154,7 +154,7 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void Content_ShowsHomeOnlyOnTheHomeTab()
+        public void Content_FollowsTheTab()
         {
             var view = new FakeContentView();
             new ContentPresenter(view, _navigation, _lifetime).Initialize();
@@ -163,7 +163,7 @@ namespace Durak.Client.Tests.EditMode
             _navigation.Open(MainMenuTab.Home);
             _navigation.Open(MainMenuTab.Events);
 
-            Assert.That(view.Shown, Is.EqualTo(new[] { "Home", "Placeholder", "Home", "Placeholder" }));
+            Assert.That(view.Shown, Is.EqualTo(new[] { "Home", "Placeholder", "Home", "Events" }));
         }
 
         [Test]

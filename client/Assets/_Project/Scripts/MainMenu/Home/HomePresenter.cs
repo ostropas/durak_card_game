@@ -1,13 +1,9 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
-using Durak.Client.Infrastructure.Localization;
-using Durak.Client.Infrastructure.Network;
+using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Search;
-using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
-using Durak.Client.UI.Widgets;
 using Durak.Contracts;
 using R3;
 using VContainer.Unity;
@@ -18,50 +14,26 @@ namespace Durak.Client.MainMenu.Home
     {
         private readonly IHomeView _view;
         private readonly TableCatalog _catalog;
-        private readonly IProfileModel _profile;
-        private readonly IWalletModel _wallet;
-        private readonly IConnectionStatusModel _connection;
+        private readonly TableAccess _access;
         private readonly OpponentSearch _search;
-        private readonly ITexts _texts;
         private readonly IScopeLifetime _lifetime;
 
         private IReadOnlyList<CatalogTable> _tables;
         private int _shown;
 
-        public HomePresenter(
-            IHomeView view,
-            TableCatalog catalog,
-            IProfileModel profile,
-            IWalletModel wallet,
-            IConnectionStatusModel connection,
-            OpponentSearch search,
-            ITexts texts,
-            IScopeLifetime lifetime)
+        public HomePresenter(IHomeView view, TableCatalog catalog, TableAccess access, OpponentSearch search, IScopeLifetime lifetime)
         {
             _view = view;
             _catalog = catalog;
-            _profile = profile;
-            _wallet = wallet;
-            _connection = connection;
+            _access = access;
             _search = search;
-            _texts = texts;
             _lifetime = lifetime;
         }
 
-        private int Rating => _profile.Profile.CurrentValue.Rating;
-        private long Coins => _wallet.Coins.CurrentValue;
-
         public void Initialize()
         {
-            Observable.CombineLatest(
-                    _catalog.Tables,
-                    _catalog.IsFailing,
-                    _profile.Profile,
-                    _wallet.Coins,
-                    _connection.Status,
-                    _texts.Language,
-                    static (tables, _, _, _, _, _) => tables)
-                .Subscribe(this, static (tables, presenter) => presenter.Show(tables))
+            _access.Changed
+                .Subscribe(this, static (_, presenter) => presenter.Show(presenter._catalog.Tables.CurrentValue))
                 .AddTo(_lifetime);
 
             _view.TableRequested
@@ -89,7 +61,7 @@ namespace Durak.Client.MainMenu.Home
 
             for (var i = 0; i < tables.Count; i++)
             {
-                _view.ShowTable(i, tables[i].Prize, IsLocked(tables[i]));
+                _view.ShowTable(i, tables[i].Prize, _access.IsLocked(tables[i]));
             }
 
             ShowPlay();
@@ -125,7 +97,7 @@ namespace Durak.Client.MainMenu.Home
         private int DearestWithinReach()
         {
             var index = _tables.Count - 1;
-            while (index > 0 && (IsLocked(_tables[index]) || Coins < _tables[index].Entry))
+            while (index > 0 && !_access.IsWithinReach(_tables[index]))
             {
                 index--;
             }
@@ -140,55 +112,10 @@ namespace Durak.Client.MainMenu.Home
             ShowPlay();
         }
 
-        private bool IsLocked(CatalogTable table) => Rating < table.MinRating;
-
         private void ShowPlay()
         {
-            var status = _connection.Status.CurrentValue;
-            if (status != ConnectionStatus.Connected)
-            {
-                _view.ShowUnavailable(_texts.Get(Reason(status)), string.Empty);
-                return;
-            }
-
-            if (_tables.Count == 0)
-            {
-                var reason = _catalog.IsFailing.CurrentValue ? TextId.NoTablesRetrying : TextId.LoadingTables;
-                _view.ShowUnavailable(_texts.Get(reason), string.Empty);
-                return;
-            }
-
-            ShowPlay(_tables[_shown]);
+            var reason = _access.ReasonAgainstEveryTableOrNull();
+            _view.ShowOffer(reason == null ? _access.OfferAt(_tables[_shown]) : PlayOffer.Unavailable(reason));
         }
-
-        private void ShowPlay(CatalogTable table)
-        {
-            var entry = AmountFormat.Grouped(table.Entry);
-            if (table.MinRating is { } minRating && Rating < minRating)
-            {
-                _view.ShowUnavailable(
-                    _texts.Get(TextId.OpensAtRating, AmountFormat.Grouped(minRating)),
-                    _texts.Get(TextId.RatingToGo, AmountFormat.Grouped(minRating - Rating), entry));
-                return;
-            }
-
-            if (Coins < table.Entry)
-            {
-                _view.ShowUnavailable(_texts.Get(TextId.NotEnoughGold), _texts.Get(TextId.WinMoreGold, entry));
-                return;
-            }
-
-            _view.ShowPlay(table.Entry == 0 ? _texts.Get(TextId.FreeEntry) : _texts.Get(TextId.EntryGold, entry));
-        }
-
-        private static TextId Reason(ConnectionStatus status) => status switch
-        {
-            ConnectionStatus.Connecting => TextId.Connecting,
-            ConnectionStatus.Retrying => TextId.NoConnectionRetrying,
-            ConnectionStatus.SignInFailed => TextId.SignInFailed,
-            ConnectionStatus.UpdateRequired => TextId.UpdateRequired,
-            ConnectionStatus.SignedInElsewhere => TextId.SignedInElsewhere,
-            _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
-        };
     }
 }

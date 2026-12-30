@@ -1,3 +1,4 @@
+using Durak.Client.MainMenu.Play;
 using R3;
 
 namespace Durak.Client.MainMenu.Home
@@ -10,7 +11,6 @@ namespace Durak.Client.MainMenu.Home
         void ShowTable(int index, long prize, bool locked);
         void OpenAt(int index);
         void TurnTo(int index);
-        void ShowPlay(string entry);
-        void ShowUnavailable(string reason, string detail);
+        void ShowOffer(PlayOffer offer);
     }
 }

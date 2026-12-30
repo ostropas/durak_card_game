@@ -1,5 +1,6 @@
 namespace Durak.Client.Infrastructure.Localization
 {
+    // Serialized by value in EventLooks: append only.
     public enum TextId
     {
         Bot,
@@ -56,5 +57,15 @@ namespace Durak.Client.Infrastructure.Localization
         SignInFailed,
         UpdateRequired,
         SignedInElsewhere,
+        SpecialEvent,
+        WeekendTable,
+        BlitzTable,
+        HappyHour,
+        UsualPrize,
+        TurnSeconds,
+        DaysLeft,
+        HoursLeft,
+        TimeLeft,
+        NoEvents,
     }
 }

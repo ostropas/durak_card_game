@@ -129,7 +129,7 @@ namespace Durak.Client.Tests.EditMode
         public void TakeBackButton_ShowsThePriceOfTheServersOfferAndPlaysIt()
         {
             _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { Attack(SixOfDiamonds), TakeBack(1200) });
-            Assert.That(_bar.TakeBack, Is.EqualTo(Text(TextId.TakeBackForPrice, "1 200")));
+            Assert.That(_bar.TakeBack, Is.EqualTo(Text(TextId.TakeBackForPrice, "1\u00A0200")));
             Assert.That(_bar.Action, Is.Null);
             Wait(1);
             _bar.TakeBackClicks.OnNext(Unit.Default);
@@ -341,7 +341,7 @@ namespace Durak.Client.Tests.EditMode
         private static readonly TestCaseData[] Rewards =
         {
             new(16, 50L, $"{Text(TextId.CoinsWon, 50, "50")}    {Text(TextId.RatingChange, "+16")}"),
-            new(0, 1200L, Text(TextId.CoinsWon, 1200, "1 200")),
+            new(0, 1200L, Text(TextId.CoinsWon, 1200, "1\u00A0200")),
             new(-16, 0L, Text(TextId.RatingChange, "-16")),
             new(0, 0L, Text(TextId.RatingUnchanged))
         };

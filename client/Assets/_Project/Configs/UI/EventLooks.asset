@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfc30b763139d4ac99f597e3a715ec6f, type: 3}
+  m_Name: EventLooks
+  m_EditorClassIdentifier: Durak.Client.MainMenu::Durak.Client.MainMenu.Events.EventLooks
+  _looks:
+  - _name: 54
+    _picture: {fileID: 5123405331705534461, guid: ee1d055cda2054aada65c11f5e3058ec, type: 3}
+  - _name: 55
+    _picture: {fileID: 3417631738704814782, guid: 005b6fef16fae4b2f8719da5923ae6f7, type: 3}
+  - _name: 56
+    _picture: {fileID: 1927999228975223838, guid: d76eea77a1e434e6babaf81751f29194, type: 3}
+  - _name: 57
+    _picture: {fileID: 3874581226190298953, guid: eed56cd04ec1a4f908b1bf31908b6258, type: 3}

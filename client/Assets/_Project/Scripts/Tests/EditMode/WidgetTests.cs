@@ -65,9 +65,9 @@ namespace Durak.Client.Tests.EditMode
 
         [TestCase(0, "0")]
         [TestCase(999, "999")]
-        [TestCase(2350, "2 350")]
-        [TestCase(1234567, "1 234 567")]
-        public void AmountFormat_Grouped_SeparatesThousandsWithSpaces(long amount, string expected)
+        [TestCase(2350, "2\u00A0350")]
+        [TestCase(1234567, "1\u00A0234\u00A0567")]
+        public void AmountFormat_Grouped_SeparatesThousandsWithoutALineBreak(long amount, string expected)
         {
             Assert.That(AmountFormat.Grouped(amount), Is.EqualTo(expected));
         }
@@ -79,7 +79,7 @@ namespace Durak.Client.Tests.EditMode
 
             pill.SetAmount(48210);
 
-            Assert.That(pill.transform.Find("Amount").GetComponent<TMP_Text>().text, Is.EqualTo("48 210"));
+            Assert.That(pill.transform.Find("Amount").GetComponent<TMP_Text>().text, Is.EqualTo("48\u00A0210"));
         }
 
         [Test]
@@ -115,7 +115,7 @@ namespace Durak.Client.Tests.EditMode
             header.SetRating(1040);
 
             Assert.That(header.transform.Find("Name").GetComponent<TMP_Text>().text, Is.EqualTo("Ace 77"));
-            Assert.That(header.transform.Find("RatingRow/Amount").GetComponent<TMP_Text>().text, Is.EqualTo("1 040"));
+            Assert.That(header.transform.Find("RatingRow/Amount").GetComponent<TMP_Text>().text, Is.EqualTo("1\u00A0040"));
         }
 
         [Test]

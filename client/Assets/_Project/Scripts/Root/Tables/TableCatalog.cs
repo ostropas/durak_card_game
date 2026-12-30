@@ -19,7 +19,10 @@ namespace Durak.Client.Root.Tables
 
         private const string Tag = "Tables";
 
+        private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
+
         private readonly ReactiveProperty<IReadOnlyList<CatalogTable>> _tables = new(Array.Empty<CatalogTable>());
+        private readonly ReactiveProperty<IReadOnlyList<RunningEvent>> _eventsByEnd = new(Array.Empty<RunningEvent>());
         private readonly ReactiveProperty<bool> _isFailing = new();
         private readonly Subject<Unit> _reloads = new();
         private readonly IApiClient _api;
@@ -38,6 +41,9 @@ namespace Durak.Client.Root.Tables
         }
 
         public ReadOnlyReactiveProperty<IReadOnlyList<CatalogTable>> Tables => _tables;
+
+        public ReadOnlyReactiveProperty<IReadOnlyList<RunningEvent>> EventsByEnd => _eventsByEnd;
+
         public ReadOnlyReactiveProperty<bool> IsFailing => _isFailing;
 
         public void Initialize() =>
@@ -50,7 +56,7 @@ namespace Durak.Client.Root.Tables
                     {
                         if (isConnected)
                         {
-                            await LoadUntilAnsweredAsync(cancellation);
+                            await KeepLoadedAsync(cancellation);
                         }
                     },
                     AwaitOperation.Switch)
@@ -59,11 +65,31 @@ namespace Durak.Client.Root.Tables
         public void Dispose()
         {
             _tables.Dispose();
+            _eventsByEnd.Dispose();
             _isFailing.Dispose();
             _reloads.Dispose();
         }
 
         public void Reload() => _reloads.OnNext(Unit.Default);
+
+        private async UniTask KeepLoadedAsync(CancellationToken cancellation)
+        {
+            await LoadUntilAnsweredAsync(cancellation);
+            while (_eventsByEnd.Value.Count > 0)
+            {
+                await WaitForTheEndAsync(_eventsByEnd.Value[0], cancellation);
+                await LoadUntilAnsweredAsync(cancellation);
+            }
+        }
+
+        // A timer of UnityTimeProvider adds up the frames in a float, so one long wait would drift by seconds.
+        private async UniTask WaitForTheEndAsync(RunningEvent running, CancellationToken cancellation)
+        {
+            while (running.TimeLeft(_time) is var left && left > TimeSpan.Zero)
+            {
+                await _time.DelayAsync(left < LongestWait ? left : LongestWait, cancellation);
+            }
+        }
 
         private async UniTask LoadUntilAnsweredAsync(CancellationToken cancellation)
         {
@@ -77,7 +103,7 @@ namespace Durak.Client.Root.Tables
         {
             try
             {
-                Show((await _api.GetTablesAsync(cancellation)).Tables);
+                Show(await _api.GetTablesAsync(cancellation));
                 return true;
             }
             catch (Exception exception) when (!cancellation.IsCancellationRequested)
@@ -88,13 +114,16 @@ namespace Durak.Client.Root.Tables
             }
         }
 
-        private void Show(IReadOnlyList<CatalogTable> tables)
+        private void Show(TablesResponse answer)
         {
+            var answeredAt = _time.GetTimestamp();
             _isFailing.Value = false;
-            if (!tables.SequenceEqual(_tables.Value))
+            if (!answer.Tables.SequenceEqual(_tables.Value))
             {
-                _tables.Value = tables;
+                _tables.Value = answer.Tables;
             }
+
+            _eventsByEnd.Value = answer.Events.Select(running => new RunningEvent(running, answeredAt)).ToArray();
         }
     }
 }
