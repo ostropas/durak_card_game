@@ -33,6 +33,27 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CrystalsAndLooks_AreThereForTheNextLaunch()
+        {
+            _store.Save(new ProfileChanged("Guest 7", 1000, 984, 3, AvatarId.Lady, 5_000_000_001, LookId.OnyxBack, LookId.WineFelt));
+
+            var loaded = _store.Load();
+
+            Assert.That((loaded.Crystals, loaded.CardBack, loaded.Felt), Is.EqualTo((5_000_000_001L, LookId.OnyxBack, LookId.WineFelt)));
+        }
+
+        [Test]
+        public void FileOfAnOlderVersion_HasTheLooksEveryPlayerHas()
+        {
+            File.WriteAllText(_path, "{\"nickname\":\"Guest 7\",\"coins\":350,\"rating\":984,\"avatar\":2}");
+
+            var loaded = _store.Load();
+
+            Assert.That((loaded.Nickname, loaded.Coins), Is.EqualTo(("Guest 7", 350L)));
+            Assert.That((loaded.Crystals, loaded.CardBack, loaded.Felt), Is.EqualTo((0L, LookId.EmeraldBack, LookId.GreenFelt)));
+        }
+
+        [Test]
         public void FirstLaunch_StartsAsANewPlayer() => AssertNewPlayer();
 
         [TestCase("")]

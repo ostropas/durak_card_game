@@ -49,8 +49,8 @@ namespace Durak.Client.Root.Player
 
         private void Show(ProfileChanged profile)
         {
-            _profile.Set(new PlayerProfile(profile.Nickname, profile.Avatar, profile.Rating));
-            _wallet.Set(profile.Coins);
+            _profile.Set(new PlayerProfile(profile.Nickname, profile.Avatar, profile.Rating, profile.CardBack, profile.Felt));
+            _wallet.Set(profile.Coins, profile.Crystals);
         }
     }
 }

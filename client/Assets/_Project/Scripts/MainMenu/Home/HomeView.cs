@@ -32,7 +32,7 @@ namespace Durak.Client.MainMenu.Home
             _carousel.gameObject.SetActive(count > 0);
         }
 
-        public void ShowTable(int index, long prize, bool locked) => _carousel.PageOf(index).Show(prize, locked);
+        public void ShowTable(int index, long prize, bool locked, Sprite cardBack) => _carousel.PageOf(index).Show(prize, locked, cardBack);
 
         public void OpenAt(int index)
         {

@@ -1,6 +1,6 @@
-using System;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
+using Durak.Client.MainMenu.Connection;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
 using Durak.Client.UI.Widgets;
@@ -80,20 +80,7 @@ namespace Durak.Client.MainMenu.Play
             return _texts.Get(_catalog.IsFailing.CurrentValue ? TextId.NoTablesRetrying : TextId.LoadingTables);
         }
 
-        private string ConnectionReasonOrNull()
-        {
-            var status = _connection.Status.CurrentValue;
-            return status == ConnectionStatus.Connected ? null : _texts.Get(Reason(status));
-        }
-
-        private static TextId Reason(ConnectionStatus status) => status switch
-        {
-            ConnectionStatus.Connecting => TextId.Connecting,
-            ConnectionStatus.Retrying => TextId.NoConnectionRetrying,
-            ConnectionStatus.SignInFailed => TextId.SignInFailed,
-            ConnectionStatus.UpdateRequired => TextId.UpdateRequired,
-            ConnectionStatus.SignedInElsewhere => TextId.SignedInElsewhere,
-            _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
-        };
+        private string ConnectionReasonOrNull() =>
+            ConnectionReason.OfOrNullWhenConnected(_connection.Status.CurrentValue) is { } reason ? _texts.Get(reason) : null;
     }
 }

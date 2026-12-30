@@ -75,6 +75,12 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5f316e49082044ceb9aa56290c8ac51a
+    m_Address: Window_Look
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7257dbb1b6715415b9b1cd1b83716020
     m_Address: Sfx_CardPlayed_1
     m_ReadOnly: 0
@@ -95,6 +101,12 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 91701ee0841d34c38b9b1c534c9be615
     m_Address: Sfx_CardsDrawn_1
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 97ebcb94d838a4b3c972646f4c7ea27a
+    m_Address: Window_Payment
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -125,6 +137,12 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d5e60cb737adf4d3796376cd0f29e544
     m_Address: Sfx_CardsDrawn_2
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: daee4d607c7ca4f2cb46f40ceaeebdd9
+    m_Address: Window_TestPayment
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

@@ -13,7 +13,6 @@ namespace Durak.Client.MainMenu.Home
         [SerializeField] private TMP_Text _prize;
         [SerializeField] private CardFanWave _fan;
         [SerializeField] private Image[] _cards;
-        [SerializeField] private Sprite _cardBack;
         [SerializeField] private GameObject _lock;
         [SerializeField] private Hand[] _handsByEntry;
 
@@ -26,13 +25,13 @@ namespace Durak.Client.MainMenu.Home
             }
         }
 
-        public void Show(long prize, bool locked)
+        public void Show(long prize, bool locked, Sprite cardBack)
         {
             _prize.SetText(AmountFormat.Grouped(prize));
             _lock.SetActive(locked);
             foreach (var card in _cards)
             {
-                card.overrideSprite = locked ? _cardBack : null;
+                card.overrideSprite = locked ? cardBack : null;
             }
         }
 

@@ -29,6 +29,7 @@ namespace Durak.Client.Gameplay.Cards
         private readonly CardFingers _fingers = new();
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
+        private Sprite _cardBack;
         private CardView _carriedWhenLaid;
         private bool _isChanged;
 
@@ -46,6 +47,15 @@ namespace Durak.Client.Gameplay.Cards
         {
             _settings = settings;
             _scheduler = scheduler;
+        }
+
+        public void SetCardBack(Sprite cardBack)
+        {
+            _cardBack = cardBack;
+            foreach (var view in _inPlay.Values)
+            {
+                view.SetCardBack(cardBack);
+            }
         }
 
         public void Lay(CardArea area, Transform space, IReadOnlyList<CardPlace> places, Transform from, Transform to, Vector2? freePlace = null)
@@ -244,6 +254,7 @@ namespace Durak.Client.Gameplay.Cards
                 view = Instantiate(_prefab, transform);
             }
 
+            view.SetCardBack(_cardBack);
             view.gameObject.SetActive(true);
             return view;
         }

@@ -1,4 +1,5 @@
 using Durak.Client.Gameplay.ActionBar;
+using Durak.Client.Gameplay.Cards;
 using Durak.Client.Gameplay.Connection;
 using Durak.Client.Gameplay.Hand;
 using Durak.Client.Gameplay.Opponent;
@@ -6,6 +7,7 @@ using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Table;
 using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.SceneFlow;
+using Durak.Client.UI.Looks;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using UnityEngine;
@@ -26,8 +28,11 @@ namespace Durak.Client.Gameplay
         [SerializeField] private ConnectionOverlay _connectionOverlay;
         [SerializeField] private UiButton _menuButton;
         [SerializeField] private RectTransform _windows;
+        [SerializeField] private CardPool _cards;
+        [SerializeField] private LookPictures _lookPictures;
+        [SerializeField] private FeltView _felt;
 
         protected override void ConfigureScene(IContainerBuilder builder) =>
-            builder.InstallGameplay(_opponent, _deck, _table, _hand, _actionBar, _turnTimer, _result, _search, _connectionOverlay, _menuButton, _windows);
+            builder.InstallGameplay(_opponent, _deck, _table, _hand, _actionBar, _turnTimer, _result, _search, _connectionOverlay, _menuButton, _windows, _cards, _lookPictures, _felt);
     }
 }

@@ -58,10 +58,18 @@ namespace Durak.Client.Infrastructure.Network.Recording
             }
         }
 
-        // There is no server to ask, so the menu waits for its tables.
+        // There is no server to ask, so the menu waits for its tables and its shop.
         public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation) => UniTask.Never<TablesResponse>(cancellation);
 
         public UniTask PutProfileAsync(PublicProfile profile, CancellationToken cancellation) => UniTask.Never(cancellation);
+
+        public UniTask<ShopResponse> GetShopAsync(CancellationToken cancellation) => UniTask.Never<ShopResponse>(cancellation);
+
+        public UniTask PostPurchaseAsync(ShopPurchase purchase, CancellationToken cancellation) => UniTask.Never(cancellation);
+
+        public UniTask PostPaymentAsync(StorePayment payment, CancellationToken cancellation) => UniTask.Never(cancellation);
+
+        public UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation) => UniTask.Never(cancellation);
 
         public void Dispose()
         {

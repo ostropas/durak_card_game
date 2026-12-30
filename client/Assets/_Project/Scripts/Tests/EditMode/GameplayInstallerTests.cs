@@ -4,6 +4,7 @@ using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay;
 using Durak.Client.Gameplay.ActionBar;
+using Durak.Client.Gameplay.Cards;
 using Durak.Client.Gameplay.Connection;
 using Durak.Client.Gameplay.Hand;
 using Durak.Client.Gameplay.Leave;
@@ -20,8 +21,10 @@ using Durak.Client.Infrastructure.Input;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.Infrastructure.Settings;
+using Durak.Client.Root.Looks;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
+using Durak.Client.UI.Looks;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Contracts;
@@ -32,6 +35,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using VContainer;
 using VContainer.Unity;
 using Object = UnityEngine.Object;
@@ -43,9 +47,16 @@ namespace Durak.Client.Tests.EditMode
         private const string ScenePath = "Assets/_Project/Scenes/Gameplay.unity";
 
         private Scene _preview;
+        private FakeProfileModel _profile;
+        private LookPictures _pictures;
 
         [SetUp]
-        public void SetUp() => _preview = EditorSceneManager.NewPreviewScene();
+        public void SetUp()
+        {
+            _preview = EditorSceneManager.NewPreviewScene();
+            _profile = new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1200));
+            _pictures = ShopGoods.Pictures();
+        }
 
         [TearDown]
         public void TearDown() => EditorSceneManager.ClosePreviewScene(_preview);
@@ -53,22 +64,65 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void InstallGameplay_InitializesAPresenterForEveryViewOfTheScene()
         {
-            var canvas = CopyCanvas();
             var errors = new List<Exception>();
+
+            using var container = Install(CopyCanvas(), errors.Add);
+
+            Assert.That(errors, Is.Empty);
+            var entryPoints = container.Resolve<IReadOnlyList<IInitializable>>();
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<OpponentPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<DeckPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TablePresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<HandPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ActionBarPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TurnTimerPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ResultPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<NextMatchSearchPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ConnectionOverlayPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<MatchMenuOpener>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<CardBackPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<FeltPresenter>());
+            Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<MatchSounds>());
+            Assert.That(container.Resolve<IMatchModel>(), Is.SameAs(entryPoints.OfType<MatchService>().Single()));
+            Assert.That(container.Resolve<IMatchService>(), Is.SameAs(container.Resolve<IMatchModel>()));
+            Assert.That(container.Resolve<CardPlay>(), Is.SameAs(entryPoints.OfType<CardPlay>().Single()));
+            Assert.That(container.Resolve<TableExit>(), Is.SameAs(container.Resolve<TableExit>()));
+        }
+
+        [Test]
+        public void EveryCardBackAndTheFeltOfTheTable_FollowTheProfile()
+        {
+            var canvas = CopyCanvas();
+            using var container = Install(canvas, static exception => throw exception);
+            var emerald = _pictures.Get(LookId.EmeraldBack).Picture;
+            var backs = canvas.GetComponentsInChildren<Image>(true).Where(image => image.sprite == emerald).ToArray();
+            Assert.That(backs, Has.Length.GreaterThan(1));
+
+            _profile.Value.Value = new PlayerProfile("Alice", AvatarId.Dancer, 1200, LookId.WalnutBack, LookId.NavyFelt);
+
+            var walnut = _pictures.Get(LookId.WalnutBack).Picture;
+            Assert.That(backs.Where(back => back.sprite != walnut).Select(back => back.name), Is.Empty);
+            Assert.That(canvas.GetComponentInChildren<FeltView>(true).GetComponent<RawImage>().texture, Is.SameAs(Texture2D.grayTexture));
+        }
+
+        private IObjectResolver Install(GameObject canvas, Action<Exception> onError)
+        {
             var builder = new ContainerBuilder();
-            builder.RegisterEntryPointExceptionHandler(errors.Add);
+            builder.RegisterEntryPointExceptionHandler(onError);
             builder.RegisterInstance<IRealtimeClient>(new FakeRealtimeClient());
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Connected));
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
             builder.RegisterInstance<IScopeLifetime>(new ScopeLifetime());
             builder.RegisterInstance<ITexts>(new FakeTexts());
-            builder.RegisterInstance<IProfileModel>(new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1200)));
+            builder.RegisterInstance<IProfileModel>(_profile);
             var settings = new FakeSettings();
             builder.RegisterInstance<ISettingsModel>(settings);
             builder.RegisterInstance<ISettingsService>(settings);
             builder.RegisterInstance<IBackButton>(new FakeBackButton());
-            builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider());
+            builder.RegisterInstance<IAssetProvider>(new FakeAssetProvider()
+                .Add(_pictures.Get(LookId.GreenFelt).FeltAddress, Texture2D.blackTexture)
+                .Add(_pictures.Get(LookId.NavyFelt).FeltAddress, Texture2D.grayTexture));
             builder.RegisterInstance<IAudioService>(new FakeAudio());
             builder.RegisterInstance<ISoundBank>(new FakeSoundBank());
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
@@ -85,27 +139,11 @@ namespace Durak.Client.Tests.EditMode
                 canvas.GetComponentInChildren<SearchView>(true),
                 canvas.GetComponentInChildren<ConnectionOverlay>(true),
                 canvas.transform.Find("SafeArea/Button_Menu").GetComponent<UiButton>(),
-                (RectTransform)canvas.transform.Find("Windows"));
-
-            using var container = builder.Build();
-
-            Assert.That(errors, Is.Empty);
-            var entryPoints = container.Resolve<IReadOnlyList<IInitializable>>();
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<OpponentPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<DeckPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TablePresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<HandPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ActionBarPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TurnTimerPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ResultPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<NextMatchSearchPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<ConnectionOverlayPresenter>());
-            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<MatchMenuOpener>());
-            Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<MatchSounds>());
-            Assert.That(container.Resolve<IMatchModel>(), Is.SameAs(entryPoints.OfType<MatchService>().Single()));
-            Assert.That(container.Resolve<IMatchService>(), Is.SameAs(container.Resolve<IMatchModel>()));
-            Assert.That(container.Resolve<CardPlay>(), Is.SameAs(entryPoints.OfType<CardPlay>().Single()));
-            Assert.That(container.Resolve<TableExit>(), Is.SameAs(container.Resolve<TableExit>()));
+                (RectTransform)canvas.transform.Find("Windows"),
+                canvas.GetComponentInChildren<CardPool>(true),
+                _pictures,
+                canvas.GetComponentInChildren<FeltView>(true));
+            return builder.Build();
         }
 
         // A copy in a preview scene, so painting it never dirties the scene the Editor has open.

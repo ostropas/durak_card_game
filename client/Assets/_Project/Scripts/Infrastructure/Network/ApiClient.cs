@@ -20,12 +20,19 @@ namespace Durak.Client.Infrastructure.Network
 
         public UniTask<TablesResponse> GetTablesAsync(CancellationToken cancellation) => GetAsync<TablesResponse>("/v1/tables", cancellation);
 
-        public async UniTask PutProfileAsync(PublicProfile profile, CancellationToken cancellation)
-        {
-            using var request = UnityWebRequest.Put(_server.ApiUrl("/v1/profile"), ApiJson.Write(profile));
-            request.SetRequestHeader("Content-Type", "application/json");
-            await SendAsync(request, cancellation);
-        }
+        public UniTask PutProfileAsync(PublicProfile profile, CancellationToken cancellation) =>
+            SendAsync(UnityWebRequest.kHttpVerbPUT, "/v1/profile", profile, cancellation);
+
+        public UniTask<ShopResponse> GetShopAsync(CancellationToken cancellation) => GetAsync<ShopResponse>("/v1/shop", cancellation);
+
+        public UniTask PostPurchaseAsync(ShopPurchase purchase, CancellationToken cancellation) =>
+            SendAsync(UnityWebRequest.kHttpVerbPOST, "/v1/shop/purchases", purchase, cancellation);
+
+        public UniTask PostPaymentAsync(StorePayment payment, CancellationToken cancellation) =>
+            SendAsync(UnityWebRequest.kHttpVerbPOST, "/v1/shop/payments", payment, cancellation);
+
+        public UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation) =>
+            SendAsync(UnityWebRequest.kHttpVerbPUT, "/v1/looks", look, cancellation);
 
         private async UniTask<T> GetAsync<T>(string path, CancellationToken cancellation)
         {
@@ -34,12 +41,28 @@ namespace Durak.Client.Infrastructure.Network
             return ApiJson.Read<T>(request.downloadHandler.text);
         }
 
+        private async UniTask SendAsync<T>(string method, string path, T body, CancellationToken cancellation)
+        {
+            // UnityWebRequest.Post would encode the text as a form.
+            using var request = UnityWebRequest.Put(_server.ApiUrl(path), ApiJson.Write(body));
+            request.method = method;
+            request.SetRequestHeader("Content-Type", "application/json");
+            await SendAsync(request, cancellation);
+        }
+
         private async UniTask SendAsync(UnityWebRequest request, CancellationToken cancellation)
         {
             var idToken = await _idTokens.GetAsync(forceRefresh: false, cancellation);
             request.SetRequestHeader("Authorization", $"Bearer {idToken}");
             request.timeout = TimeoutSeconds;
-            await request.SendWebRequest().WithCancellation(cancellation);
+            try
+            {
+                await request.SendWebRequest().WithCancellation(cancellation);
+            }
+            catch (UnityWebRequestException exception) when (exception.ResponseCode is >= 400 and < 500)
+            {
+                throw new ApiRefusalException(exception.Message, exception);
+            }
         }
     }
 }

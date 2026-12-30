@@ -28,7 +28,16 @@ namespace Durak.Client.Root.Player
             try
             {
                 var saved = JsonUtility.FromJson<SavedProfile>(File.ReadAllText(_path));
-                return saved == null ? NewPlayer : new ProfileChanged(saved.nickname, saved.coins, saved.rating, Avatar: saved.avatar);
+                return saved == null
+                    ? NewPlayer
+                    : new ProfileChanged(
+                        saved.nickname,
+                        saved.coins,
+                        saved.rating,
+                        Avatar: saved.avatar,
+                        Crystals: saved.crystals,
+                        CardBack: saved.cardBack,
+                        Felt: saved.felt);
             }
             catch (Exception exception)
             {
@@ -39,11 +48,20 @@ namespace Durak.Client.Root.Player
 
         public void Save(ProfileChanged profile)
         {
-            var saved = new SavedProfile { nickname = profile.Nickname, coins = profile.Coins, rating = profile.Rating, avatar = profile.Avatar };
+            var saved = new SavedProfile
+            {
+                nickname = profile.Nickname,
+                coins = profile.Coins,
+                rating = profile.Rating,
+                avatar = profile.Avatar,
+                crystals = profile.Crystals,
+                cardBack = profile.CardBack,
+                felt = profile.Felt,
+            };
             File.WriteAllText(_path, JsonUtility.ToJson(saved));
         }
 
-        // JsonUtility writes public fields under their own names.
+        // JsonUtility writes public fields under their own names. A file of an older version lacks the newer ones, which then keep the values set here.
         [Serializable]
         private sealed class SavedProfile
         {
@@ -51,6 +69,9 @@ namespace Durak.Client.Root.Player
             public long coins;
             public int rating;
             public AvatarId avatar;
+            public long crystals;
+            public LookId cardBack = LookId.EmeraldBack;
+            public LookId felt = LookId.GreenFelt;
         }
     }
 }

@@ -65,7 +65,6 @@ MonoBehaviour:
   - rid: 2655961146844774655
   - rid: 2655961146844774656
   - rid: 2655961146844774659
-  - rid: 2655961146844774660
   - rid: 2655961146844774662
   - rid: 2655961146844774663
   - rid: 2655961146844774664
@@ -122,6 +121,42 @@ MonoBehaviour:
   - rid: 2655961172587577526
   - rid: 2655961172587577527
   - rid: 2655961172587577528
+  - rid: 2655961172587577533
+  - rid: 2655961172587577534
+  - rid: 2655961172587577535
+  - rid: 2655961172587577536
+  - rid: 2655961172587577537
+  - rid: 2655961172587577538
+  - rid: 2655961172587577539
+  - rid: 2655961172587577540
+  - rid: 2655961172587577541
+  - rid: 2655961172587577542
+  - rid: 2655961172587577543
+  - rid: 2655961172587577544
+  - rid: 2655961172587577545
+  - rid: 2655961172587577546
+  - rid: 2655961172587577547
+  - rid: 2655961172587577548
+  - rid: 2655961172587577549
+  - rid: 2655961172587577550
+  - rid: 2655961172587577551
+  - rid: 2655961172587577552
+  - rid: 2655961172587577553
+  - rid: 2655961172587577554
+  - rid: 2655961172587577555
+  - rid: 2655961172587577556
+  - rid: 2655961172587577557
+  - rid: 2655961172587577558
+  - rid: 2655961172587577559
+  - rid: 2655961172587577560
+  - rid: 2655961172587577561
+  - rid: 2655961172587577562
+  - rid: 2655961172587577563
+  - rid: 2655961172587577564
+  - rid: 2655961172587577565
+  - rid: 2655961172587577566
+  - rid: 2655961172587577567
+  - rid: 2655961172587577568
   references:
     version: 2
     RefIds:
@@ -467,13 +502,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Shop
-    - rid: 2655961146844774660
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1204456308788
-        m_Metadata:
-          m_Items: []
-        m_Value: "Demn\xE4chst"
     - rid: 2655961146844774662
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -866,3 +894,257 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Gerade keine Events
+    - rid: 2655961172587577533
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970383912960
+        m_Metadata:
+          m_Items: []
+        m_Value: "Kartenr\xFCcken"
+    - rid: 2655961172587577534
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107264
+        m_Metadata:
+          m_Items: []
+        m_Value: Tischfilze
+    - rid: 2655961172587577535
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107265
+        m_Metadata:
+          m_Items: []
+        m_Value: Testshop, kein echtes Geld
+    - rid: 2655961172587577536
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107266
+        m_Metadata:
+          m_Items: []
+        m_Value: Shop wird geladen...
+    - rid: 2655961172587577537
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107267
+        m_Metadata:
+          m_Items: []
+        m_Value: Shop nicht geladen. Neuer Versuch...
+    - rid: 2655961172587577538
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107268
+        m_Metadata:
+          m_Items: []
+        m_Value: In Benutzung
+    - rid: 2655961172587577539
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107269
+        m_Metadata:
+          m_Items: []
+        m_Value: Gekauft
+    - rid: 2655961172587577540
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107270
+        m_Metadata:
+          m_Items: []
+        m_Value: Kaufen
+    - rid: 2655961172587577541
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107271
+        m_Metadata:
+          m_Items: []
+        m_Value: Benutzen
+    - rid: 2655961172587577542
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107272
+        m_Metadata:
+          m_Items: []
+        m_Value: Kristalle holen
+    - rid: 2655961172587577543
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107273
+        m_Metadata:
+          m_Items: []
+        m_Value: Noch {0}
+    - rid: 2655961172587577544
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107274
+        m_Metadata:
+          m_Items: []
+        m_Value: Nicht mehr im Angebot
+    - rid: 2655961172587577545
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107275
+        m_Metadata:
+          m_Items: []
+        m_Value: Smaragd
+    - rid: 2655961172587577546
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107276
+        m_Metadata:
+          m_Items: []
+        m_Value: Burgund
+    - rid: 2655961172587577547
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107277
+        m_Metadata:
+          m_Items: []
+        m_Value: Mitternacht
+    - rid: 2655961172587577548
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107278
+        m_Metadata:
+          m_Items: []
+        m_Value: Walnuss
+    - rid: 2655961172587577549
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107279
+        m_Metadata:
+          m_Items: []
+        m_Value: Frost
+    - rid: 2655961172587577550
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107280
+        m_Metadata:
+          m_Items: []
+        m_Value: Onyx
+    - rid: 2655961172587577551
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107281
+        m_Metadata:
+          m_Items: []
+        m_Value: "Gr\xFCn"
+    - rid: 2655961172587577552
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107282
+        m_Metadata:
+          m_Items: []
+        m_Value: Weinrot
+    - rid: 2655961172587577553
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107283
+        m_Metadata:
+          m_Items: []
+        m_Value: Marineblau
+    - rid: 2655961172587577554
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107284
+        m_Metadata:
+          m_Items: []
+        m_Value: Moos
+    - rid: 2655961172587577555
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107285
+        m_Metadata:
+          m_Items: []
+        m_Value: Tabak
+    - rid: 2655961172587577556
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107286
+        m_Metadata:
+          m_Items: []
+        m_Value: Graphit
+    - rid: 2655961172587577557
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107287
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} Kristalle'
+    - rid: 2655961172587577558
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107288
+        m_Metadata:
+          m_Items: []
+        m_Value: Testzahlung
+    - rid: 2655961172587577559
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107289
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Kostet im echten Shop <color=#F2C96A>{0}</color>.
+
+          Das ist eine Demo: Es wird kein Geld abgebucht.'
+    - rid: 2655961172587577560
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107290
+        m_Metadata:
+          m_Items: []
+        m_Value: Bezahlen
+    - rid: 2655961172587577561
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107291
+        m_Metadata:
+          m_Items: []
+        m_Value: "Zahlung wird gepr\xFCft..."
+    - rid: 2655961172587577562
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107292
+        m_Metadata:
+          m_Items: []
+        m_Value: Kristalle erhalten
+    - rid: 2655961172587577563
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107293
+        m_Metadata:
+          m_Items: []
+        m_Value: "{0} Kristalle geh\xF6ren dir."
+    - rid: 2655961172587577564
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107294
+        m_Metadata:
+          m_Items: []
+        m_Value: Zahlung gespeichert
+    - rid: 2655961172587577565
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107295
+        m_Metadata:
+          m_Items: []
+        m_Value: Keine Verbindung. Die Kristalle kommen, sobald sie wieder da ist.
+    - rid: 2655961172587577566
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107296
+        m_Metadata:
+          m_Items: []
+        m_Value: Zahlung abgelehnt
+    - rid: 2655961172587577567
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107297
+        m_Metadata:
+          m_Items: []
+        m_Value: Es wurden keine Kristalle gutgeschrieben.
+    - rid: 2655961172587577568
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 325970388107298
+        m_Metadata:
+          m_Items: []
+        m_Value: OK

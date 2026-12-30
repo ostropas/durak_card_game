@@ -1,4 +1,5 @@
 using Durak.Client.Gameplay.ActionBar;
+using Durak.Client.Gameplay.Cards;
 using Durak.Client.Gameplay.Connection;
 using Durak.Client.Gameplay.Hand;
 using Durak.Client.Gameplay.Leave;
@@ -10,6 +11,8 @@ using Durak.Client.Gameplay.Search;
 using Durak.Client.Gameplay.Table;
 using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Mvp;
+using Durak.Client.Root.Looks;
+using Durak.Client.UI.Looks;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
 using Durak.Client.UI.Windows;
@@ -33,13 +36,17 @@ namespace Durak.Client.Gameplay
             SearchView search,
             ConnectionOverlay connectionOverlay,
             UiButton menuButton,
-            RectTransform windows)
+            RectTransform windows,
+            CardPool cards,
+            LookPictures lookPictures,
+            FeltView felt)
         {
             builder.RegisterEntryPoint<MatchService>();
             builder.RegisterEntryPoint<MatchPlayback>().AsSelf();
             builder.RegisterEntryPoint<CardPlay>().AsSelf();
             builder.RegisterEntryPoint<MatchSounds>();
             builder.Register<MatchText>(Lifetime.Singleton);
+            builder.RegisterInstance(lookPictures);
 
             builder.RegisterWindowService(windows);
             builder.RegisterWindow<MatchMenuView, MatchMenuView, MatchMenuPresenter>(MatchMenuPresenter.Address);
@@ -56,6 +63,8 @@ namespace Durak.Client.Gameplay
             builder.RegisterViewPresenter<IResultView, ResultView, ResultPresenter>(result);
             builder.RegisterViewPresenter<ISearchView, SearchView, NextMatchSearchPresenter>(search);
             builder.RegisterViewPresenter<ConnectionOverlay, ConnectionOverlay, ConnectionOverlayPresenter>(connectionOverlay);
+            builder.RegisterViewPresenter<CardPool, CardPool, CardBackPresenter>(cards);
+            builder.RegisterViewPresenter<FeltView, FeltView, FeltPresenter>(felt);
         }
     }
 }

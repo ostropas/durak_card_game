@@ -55,6 +55,18 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void CrystalsAndLooksOfTheServer_AreShown()
+        {
+            _client.Receive(
+                MessageType.ProfileChanged,
+                new ProfileChanged("Alice", 1300, 1096, 8, AvatarId.Dancer, 340, LookId.OnyxBack, LookId.WineFelt));
+
+            Assert.That(_wallet.Crystals.CurrentValue, Is.EqualTo(340));
+            var profile = _profile.Profile.CurrentValue;
+            Assert.That((profile.CardBack, profile.Felt), Is.EqualTo((LookId.OnyxBack, LookId.WineFelt)));
+        }
+
+        [Test]
         public void FirstProfileOfTheServer_ReplacesAStoredOneWithAHigherVersion()
         {
             _client.Receive(MessageType.ProfileChanged, new ProfileChanged("Guest 2", 1000, 1000));

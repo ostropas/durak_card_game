@@ -6,6 +6,7 @@ using Durak.Contracts;
 using LitMotion;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using VContainer;
 
 namespace Durak.Client.Gameplay.Opponent
@@ -19,16 +20,18 @@ namespace Durak.Client.Gameplay.Opponent
         private const float DropPerCard = 8f;
 
         [SerializeField] private RectTransform _fan;
-        [SerializeField] private RectTransform _cardBack;
+        [SerializeField] private Image _cardBack;
         [SerializeField] private RectTransform _deck;
         [SerializeField] private AvatarView _avatar;
         [SerializeField] private TMP_Text _name;
         [SerializeField] private TMP_Text _cardCount;
+        [SerializeField] private Image _cardCountIcon;
         [SerializeField] private GameObject _takes;
 
         private readonly List<CardBack> _backs = new();
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
+        private Sprite _shownBack;
 
         [Inject]
         public void Construct(ISettingsModel settings, IMotionScheduler scheduler)
@@ -47,6 +50,16 @@ namespace Durak.Client.Gameplay.Opponent
             ShowFan(cardCount, isDeal && !_settings.PerformanceMode.CurrentValue);
         }
 
+        public void SetCardBack(Sprite cardBack)
+        {
+            _shownBack = cardBack;
+            _cardCountIcon.sprite = cardBack;
+            foreach (var back in _backs)
+            {
+                back.SetPicture(cardBack);
+            }
+        }
+
         public void Hide()
         {
             foreach (var back in _backs)
@@ -61,7 +74,7 @@ namespace Durak.Client.Gameplay.Opponent
         {
             while (_backs.Count < cardCount)
             {
-                _backs.Add(new CardBack(Instantiate(_cardBack, _fan)));
+                _backs.Add(new CardBack(Instantiate(_cardBack, _fan), _shownBack));
             }
 
             var step = Mathf.Min(WidestStep, WidestFan / Mathf.Max(cardCount - 1, 1));
@@ -99,19 +112,24 @@ namespace Durak.Client.Gameplay.Opponent
         {
             private const float LiftScale = 0.18f;
 
+            private readonly Image _picture;
             private readonly RectTransform _card;
             private MotionHandle _flight;
             private Vector2 _place;
             private Vector2 _toStart;
             private float _tilt;
 
-            public CardBack(RectTransform card)
+            public CardBack(Image picture, Sprite cardBack)
             {
-                _card = card;
+                _picture = picture;
+                _card = picture.rectTransform;
+                SetPicture(cardBack);
                 _card.gameObject.SetActive(false);
             }
 
             public bool IsShown => _card.gameObject.activeSelf;
+
+            public void SetPicture(Sprite cardBack) => _picture.sprite = cardBack;
 
             public void Hide()
             {

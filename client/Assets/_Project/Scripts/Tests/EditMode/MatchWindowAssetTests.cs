@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Durak.Client.Gameplay.Leave;
+using Durak.Client.MainMenu.Payments;
 using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
+using Durak.Client.MainMenu.Shop;
 using Durak.Client.UI.Windows;
 using Durak.Contracts;
 using NUnit.Framework;
@@ -73,6 +76,64 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(avatars, Is.EqualTo(Enum.GetValues(typeof(AvatarId))));
             Assert.That(saves, Is.EqualTo(1));
             Assert.That(typed, Is.EqualTo("Alice"));
+        }
+
+        [Test]
+        public void LookWindow_ShipsUnderItsAddress_WithItsButtonAndEveryCardBackWired()
+        {
+            var view = Open<LookView>(LookPresenter.Address);
+            var clicks = 0;
+            using var action = view.ActionClicked.Subscribe(_ => clicks++);
+            var pictures = ShopGoods.Pictures();
+            var emerald = pictures.Get(LookId.EmeraldBack).Picture;
+            var backs = _window.GetComponentsInChildren<Image>(true).Where(image => image.sprite == emerald).ToArray();
+
+            Click("Button_Action");
+            view.ShowLook("Frost", LookKind.CardBack, pictures.Get(LookId.FrostBack).Picture);
+
+            Assert.That(clicks, Is.EqualTo(1));
+            Assert.That(backs, Has.Length.EqualTo(7), "Five backs show a card back, two lie on a felt");
+            Assert.That(backs.Select(back => back.sprite), Is.All.SameAs(pictures.Get(LookId.FrostBack).Picture));
+        }
+
+        [Test]
+        public void TestPaymentWindow_ShipsUnderItsAddress_WithBothAnswersWired()
+        {
+            var view = Open<TestPaymentView>(TestPaymentPresenter.Address);
+            var clicks = new List<string>();
+            using var pay = view.PayClicked.Subscribe(_ => clicks.Add("pay"));
+            using var cancel = view.CancelClicked.Subscribe(_ => clicks.Add("cancel"));
+
+            Click("Button_Pay");
+            Click("Button_Cancel");
+
+            Assert.That(clicks, Is.EqualTo(new[] { "pay", "cancel" }));
+        }
+
+        [Test]
+        public void PaymentWindow_ShipsUnderItsAddress_WithItsButtonWired()
+        {
+            var view = Open<PaymentView>(PaymentPresenter.Address);
+            var clicks = 0;
+            using var ok = view.OkClicked.Subscribe(_ => clicks++);
+
+            Click("Button_Ok");
+
+            Assert.That(clicks, Is.EqualTo(1));
+        }
+
+        [TestCase(499, "Small")]
+        [TestCase(500, "Medium")]
+        [TestCase(999, "Medium")]
+        [TestCase(1000, "Large")]
+        public void ThePileOfCrystals_GrowsWithTheirNumber(int crystals, string expected)
+        {
+            var view = Open<TestPaymentView>(TestPaymentPresenter.Address);
+
+            view.Show(crystals, string.Empty, string.Empty, string.Empty);
+
+            var pile = _window.GetComponentInChildren<CrystalPile>(true).transform;
+            Assert.That(pile.Cast<Transform>().Where(size => size.gameObject.activeSelf).Select(size => size.name), Is.EqualTo(new[] { expected }));
         }
 
         private TView Open<TView>(string address) where TView : Component

@@ -4,6 +4,6 @@ namespace Durak.Client.MainMenu.Content
     {
         void ShowEvents();
         void ShowHome();
-        void ShowPlaceholder();
+        void ShowShop();
     }
 }

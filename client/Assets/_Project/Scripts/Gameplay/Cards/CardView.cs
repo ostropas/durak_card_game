@@ -22,7 +22,7 @@ namespace Durak.Client.Gameplay.Cards
         [SerializeField] private Image _face;
         [SerializeField] private ThemeGraphic _faceTint;
         [SerializeField] private GameObject _highlight;
-        [SerializeField] private GameObject _back;
+        [SerializeField] private Image _back;
         [SerializeField] private CardFaces _faces;
 
         private MotionHandle _motion;
@@ -63,6 +63,8 @@ namespace Durak.Client.Gameplay.Cards
             _faceTint.SetToken(dimmed ? ThemeColor.CardFaceDimmed : ThemeColor.CardFace);
             _highlight.SetActive(false);
         }
+
+        public void SetCardBack(Sprite cardBack) => _back.sprite = cardBack;
 
         public void Place(Vector2 position, float width, float tilt)
         {
@@ -190,7 +192,7 @@ namespace Durak.Client.Gameplay.Cards
             if (_back && shown != _isBackShown)
             {
                 _isBackShown = shown;
-                _back.SetActive(shown);
+                _back.gameObject.SetActive(shown);
             }
         }
 

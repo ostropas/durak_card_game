@@ -370,11 +370,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.Gameplay::Durak.Client.Gameplay.Opponent.OpponentView
   _fan: {fileID: 1056761078}
-  _cardBack: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  _cardBack: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   _deck: {fileID: 1310990117}
   _avatar: {fileID: 2060276343}
   _name: {fileID: 1322337414}
   _cardCount: {fileID: 1016767097}
+  _cardCountIcon: {fileID: 203969253}
   _takes: {fileID: 1783577145}
 --- !u!1 &158918276
 GameObject:
@@ -1285,6 +1286,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   m_PrefabInstance: {fileID: 575434158}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &575434160 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  m_PrefabInstance: {fileID: 575434158}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1001 &619772468
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2159,6 +2171,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   m_PrefabInstance: {fileID: 808922535}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &808922537 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  m_PrefabInstance: {fileID: 808922535}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1001 &810120518
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3478,6 +3501,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 22e07bbf6775443908dec56f832b5fce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Durak.Client.Gameplay::Durak.Client.Gameplay.Cards.CardView
+--- !u!114 &1104296722 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8954701585362588564, guid: 89f21644227be46f29a95e86de6a09a5, type: 3}
+  m_PrefabInstance: {fileID: 1104296719}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1 &1139212853
 GameObject:
   m_ObjectHideFlags: 0
@@ -3855,6 +3889,9 @@ MonoBehaviour:
   _connectionOverlay: {fileID: 1092276287}
   _menuButton: {fileID: 1086446396}
   _windows: {fileID: 1611813193}
+  _cards: {fileID: 228081451}
+  _lookPictures: {fileID: 11400000, guid: 267a7a9fe45d74a3aa073de487a94c6d, type: 2}
+  _felt: {fileID: 1229791684}
 --- !u!4 &1216445577
 Transform:
   m_ObjectHideFlags: 0
@@ -3881,6 +3918,7 @@ GameObject:
   - component: {fileID: 1229791681}
   - component: {fileID: 1229791683}
   - component: {fileID: 1229791682}
+  - component: {fileID: 1229791684}
   m_Layer: 5
   m_Name: Felt
   m_TagString: Untagged
@@ -3943,6 +3981,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1229791680}
   m_CullTransparentMesh: 1
+--- !u!114 &1229791684
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1229791680}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d774d6efef51e4e7da296e4c1d42ded8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Durak.Client.UI::Durak.Client.UI.Looks.FeltView
+  _felt: {fileID: 1229791682}
 --- !u!1 &1243868494
 GameObject:
   m_ObjectHideFlags: 0
@@ -4272,6 +4323,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   m_PrefabInstance: {fileID: 1310990116}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1310990118 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  m_PrefabInstance: {fileID: 1310990116}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1 &1322337411
 GameObject:
   m_ObjectHideFlags: 0
@@ -4563,6 +4625,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   m_PrefabInstance: {fileID: 1335364667}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1335364669 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  m_PrefabInstance: {fileID: 1335364667}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1 &1360169552
 GameObject:
   m_ObjectHideFlags: 0
@@ -4949,6 +5022,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   m_PrefabInstance: {fileID: 1498730631}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1498730633 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  m_PrefabInstance: {fileID: 1498730631}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1001 &1502443653
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5123,6 +5207,15 @@ MonoBehaviour:
   _trumpInk: {fileID: 1095511880}
   _suitSprites: {fileID: 11400000, guid: 957538d9cbbfe40f1a45a2d8e954ef1d, type: 2}
   _discard: {fileID: 634631519}
+  _cardBacks:
+  - {fileID: 1104296722}
+  - {fileID: 1310990118}
+  - {fileID: 1901528852}
+  - {fileID: 808922537}
+  - {fileID: 1335364669}
+  - {fileID: 1813674712}
+  - {fileID: 575434160}
+  - {fileID: 1498730633}
 --- !u!1001 &1543965426
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6349,6 +6442,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   m_PrefabInstance: {fileID: 1813674710}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1813674712 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  m_PrefabInstance: {fileID: 1813674710}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1 &1863610173
 GameObject:
   m_ObjectHideFlags: 0
@@ -6714,6 +6818,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7998348056323015337, guid: 93c826e766483443d9a384bab80b497a, type: 3}
   m_PrefabInstance: {fileID: 1901528850}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1901528852 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6245573490489507593, guid: 93c826e766483443d9a384bab80b497a, type: 3}
+  m_PrefabInstance: {fileID: 1901528850}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1 &1927322819
 GameObject:
   m_ObjectHideFlags: 0
