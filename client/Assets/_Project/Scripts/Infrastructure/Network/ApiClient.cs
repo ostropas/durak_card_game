@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Contracts;
@@ -34,35 +36,55 @@ namespace Durak.Client.Infrastructure.Network
         public UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation) =>
             SendAsync(UnityWebRequest.kHttpVerbPUT, "/v1/looks", look, cancellation);
 
-        private async UniTask<T> GetAsync<T>(string path, CancellationToken cancellation)
+        private async UniTask<T> GetAsync<T>(string path, CancellationToken cancellation) =>
+            ApiJson.Read<T>(await RequestAsync(UnityWebRequest.kHttpVerbGET, path, bodyOrNull: null, cancellation));
+
+        private async UniTask SendAsync<T>(string method, string path, T body, CancellationToken cancellation) =>
+            await RequestAsync(method, path, ApiJson.Write(body), cancellation);
+
+        private async UniTask<string> RequestAsync(string method, string path, string bodyOrNull, CancellationToken cancellation)
         {
-            using var request = UnityWebRequest.Get(_server.ApiUrl(path));
-            await SendAsync(request, cancellation);
-            return ApiJson.Read<T>(request.downloadHandler.text);
+            try
+            {
+                return await RequestOnceAsync(method, path, bodyOrNull, forceTokenRefresh: false, cancellation);
+            }
+            catch (ApiRefusalException refusal) when (refusal.StatusCode == (long)HttpStatusCode.Unauthorized)
+            {
+                return await RequestOnceAsync(method, path, bodyOrNull, forceTokenRefresh: true, cancellation);
+            }
         }
 
-        private async UniTask SendAsync<T>(string method, string path, T body, CancellationToken cancellation)
+        private async UniTask<string> RequestOnceAsync(
+            string method,
+            string path,
+            string bodyOrNull,
+            bool forceTokenRefresh,
+            CancellationToken cancellation)
         {
-            // UnityWebRequest.Post would encode the text as a form.
-            using var request = UnityWebRequest.Put(_server.ApiUrl(path), ApiJson.Write(body));
-            request.method = method;
-            request.SetRequestHeader("Content-Type", "application/json");
-            await SendAsync(request, cancellation);
-        }
-
-        private async UniTask SendAsync(UnityWebRequest request, CancellationToken cancellation)
-        {
-            var idToken = await _idTokens.GetAsync(forceRefresh: false, cancellation);
-            request.SetRequestHeader("Authorization", $"Bearer {idToken}");
+            var idToken = await _idTokens.GetAsync(forceTokenRefresh, cancellation);
+            using var request = new UnityWebRequest(_server.ApiUrl(path), method);
+            request.downloadHandler = new DownloadHandlerBuffer();
             request.timeout = TimeoutSeconds;
+            request.SetRequestHeader("Authorization", $"Bearer {idToken}");
+            if (bodyOrNull != null)
+            {
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(bodyOrNull));
+                request.SetRequestHeader("Content-Type", "application/json");
+            }
+
             try
             {
                 await request.SendWebRequest().WithCancellation(cancellation);
             }
-            catch (UnityWebRequestException exception) when (exception.ResponseCode is >= 400 and < 500)
+            catch (UnityWebRequestException exception) when (IsRefusal(exception.ResponseCode))
             {
-                throw new ApiRefusalException(exception.Message, exception);
+                throw new ApiRefusalException(exception.ResponseCode, exception.Message, exception);
             }
+
+            return request.downloadHandler.text;
         }
+
+        private static bool IsRefusal(long statusCode) =>
+            statusCode is >= 400 and < 500 and not ((long)HttpStatusCode.RequestTimeout or (long)HttpStatusCode.TooManyRequests);
     }
 }

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Lifetime;
-using Durak.Client.Core.Timing;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.UI.Windows;
 using Durak.Contracts;
@@ -15,8 +14,6 @@ namespace Durak.Client.MainMenu.Payments
 {
     public sealed class PaymentService : IInitializable, IDisposable
     {
-        public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
-
         private const string Tag = "Payments";
 
         private readonly ReactiveProperty<PaymentState> _stateOrNull = new();
@@ -25,7 +22,7 @@ namespace Durak.Client.MainMenu.Payments
         private readonly IApiClient _api;
         private readonly IConnectionStatusModel _connection;
         private readonly IWindowService _windows;
-        private readonly TimeProvider _time;
+        private readonly Retries _retries;
         private readonly ILogger _logger;
         private readonly IScopeLifetime _lifetime;
 
@@ -34,7 +31,7 @@ namespace Durak.Client.MainMenu.Payments
             IApiClient api,
             IConnectionStatusModel connection,
             IWindowService windows,
-            TimeProvider time,
+            Retries retries,
             ILogger logger,
             IScopeLifetime lifetime)
         {
@@ -42,7 +39,7 @@ namespace Durak.Client.MainMenu.Payments
             _api = api;
             _connection = connection;
             _windows = windows;
-            _time = time;
+            _retries = retries;
             _logger = logger;
             _lifetime = lifetime;
         }
@@ -81,13 +78,8 @@ namespace Durak.Client.MainMenu.Payments
                 }
 
                 _stateOrNull.Value = new PaymentState(payment, PaymentStage.Checking, pack.Crystals.Value);
-                var windowOpens = _windows.OpenAsync<PaymentPresenter>(_lifetime.Token);
-                if (await SendAsync(payment, _lifetime.Token) == PaymentStage.Saved)
-                {
-                    _leftUnanswered.OnNext(Unit.Default);
-                }
-
-                await windowOpens;
+                SendNewAsync(payment).Forget();
+                await _windows.OpenAsync<PaymentPresenter>(_lifetime.Token);
             }
             catch (Exception exception) when (!_lifetime.Token.IsCancellationRequested)
             {
@@ -95,14 +87,24 @@ namespace Durak.Client.MainMenu.Payments
             }
         }
 
+        private async UniTaskVoid SendNewAsync(StorePayment payment)
+        {
+            if (await SendAsync(payment, _lifetime.Token) == PaymentStage.Saved)
+            {
+                _leftUnanswered.OnNext(Unit.Default);
+            }
+        }
+
         private async UniTask SendUntilAnsweredAsync(CancellationToken cancellation)
         {
-            var unanswered = await SendAsync(await _store.GetUnfinishedAsync(cancellation), cancellation);
-            while (unanswered.Count > 0)
-            {
-                await _time.DelayAsync(RetryDelay, cancellation);
-                unanswered = await SendAsync(unanswered, cancellation);
-            }
+            var unanswered = await _store.GetUnfinishedAsync(cancellation);
+            await _retries.UntilDoneAsync(
+                async attempt =>
+                {
+                    unanswered = await SendAsync(unanswered, attempt);
+                    return unanswered.Count == 0;
+                },
+                cancellation);
         }
 
         private async UniTask<IReadOnlyList<StorePayment>> SendAsync(IReadOnlyList<StorePayment> payments, CancellationToken cancellation)

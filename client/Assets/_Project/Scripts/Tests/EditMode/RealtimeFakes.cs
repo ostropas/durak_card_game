@@ -87,7 +87,7 @@ namespace Durak.Client.Tests.EditMode
 
         public void AcceptOrder() => _pendingOrders[^1].TrySetResult();
 
-        public void RefuseOrder() => _pendingOrders[^1].TrySetException(new ApiRefusalException("409"));
+        public void RefuseOrder() => _pendingOrders[^1].TrySetException(new ApiRefusalException(409, "refused"));
 
         public void LoseOrder() => LoseOrder(_pendingOrders.Count - 1);
 
@@ -116,6 +116,13 @@ namespace Durak.Client.Tests.EditMode
         public bool Lowest;
 
         public int Next(int maxExclusive) => Lowest ? 0 : maxExclusive - 1;
+    }
+
+    internal static class TestRetries
+    {
+        public static readonly TimeSpan FirstPause = TimeSpan.FromSeconds(1);
+
+        public static Retries On(TimeProvider time) => new(time, new ExtremeRandom());
     }
 
     internal sealed class FakeTransport : IRealtimeTransport

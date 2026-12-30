@@ -59,7 +59,7 @@ namespace Durak.Client.Tests.EditMode
             _client = new FakeRealtimeClient();
             _api = new FakeApiClient();
             _time = new FakeTimeProvider();
-            _catalog = new TableCatalog(_api, _connection, _time, new Logger(new RecordingLogHandler()), _lifetime);
+            _catalog = new TableCatalog(_api, _connection, TestRetries.On(_time), _time, new Logger(new RecordingLogHandler()), _lifetime);
             _catalog.Initialize();
             _search = new OpponentSearch(_client, _connection, new FakeSceneNavigation(), _time, _lifetime);
             _search.Initialize();
@@ -221,7 +221,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Available, Is.False);
             Assert.That(_view.Reason, Is.EqualTo(Text(TextId.NoTablesRetrying)));
 
-            _time.Advance(TableCatalog.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
             _api.Answer(FreeTable, CheapTable, RatedTable);
 
             Assert.That(_view.TableCount, Is.EqualTo(3));

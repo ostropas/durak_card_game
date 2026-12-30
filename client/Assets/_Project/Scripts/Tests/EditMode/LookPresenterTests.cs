@@ -53,7 +53,7 @@ namespace Durak.Client.Tests.EditMode
             _selection = new LookSelection();
             _view = new FakeLookView();
             var logger = new Logger(new RecordingLogHandler());
-            _shop = new ShopService(_api, _connection, _pictures, new FakeTimeProvider(), logger, _lifetime);
+            _shop = new ShopService(_api, _connection, _pictures, TestRetries.On(new FakeTimeProvider()), logger, _lifetime);
             _shop.Initialize();
             _api.AnswerShop(Shop(LookId.EmeraldBack, LookId.OnyxBack, LookId.GreenFelt));
             _presenter = new LookPresenter(

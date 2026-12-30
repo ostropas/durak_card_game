@@ -37,7 +37,7 @@ namespace Durak.Client.Tests.EditMode
             _windows = new FakeWindowService();
             _view = new FakePaymentView();
             _time = new FakeTimeProvider();
-            _payments = new PaymentService(_store, _api, _connection, _windows, _time, new Logger(new RecordingLogHandler()), _lifetime);
+            _payments = new PaymentService(_store, _api, _connection, _windows, TestRetries.On(_time), new Logger(new RecordingLogHandler()), _lifetime);
             _untilClosed = new CompositeDisposable();
         }
 
@@ -93,10 +93,10 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid }));
             _api.LoseOrder();
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid }));
-            _time.Advance(PaymentService.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid, Paid }));
             _api.AcceptOrder();
-            _time.Advance(PaymentService.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
 
             Assert.That(_store.Finished, Is.EqualTo(new[] { Paid }));
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, Paid, Paid }));
@@ -111,7 +111,7 @@ namespace Durak.Client.Tests.EditMode
             _api.LoseOrder();
             Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.PaymentSaved)));
 
-            _time.Advance(PaymentService.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
             _api.RefuseOrder();
             Assert.That(_view.Shown.Title, Is.EqualTo(Text(TextId.PaymentRefused)));
 
@@ -159,7 +159,7 @@ namespace Durak.Client.Tests.EditMode
             _api.RefuseOrder();
             _api.LoseOrder();
 
-            _time.Advance(PaymentService.RetryDelay);
+            _time.Advance(TestRetries.FirstPause);
 
             Assert.That(_api.Payments, Is.EqualTo(new[] { Paid, PaidEarlier, PaidEarlier }));
         }
