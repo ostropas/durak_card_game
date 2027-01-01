@@ -1,0 +1,15 @@
+coin.png
+A copy of ../UI/Paintings/coin.png: generated with Ming-Image and cleaned by a script. The spades on the coins of deck.png come from it too.
+
+License of the model: MIT
+
+logo.png, deck.png
+The hat, the deck and the coins were generated with FLUX 3 Klein by Black Forest Labs and assembled by a script. The letters of the logo are Lora Bold and Rubik Bold (SIL Open Font License 1.1), drawn as a picture.
+
+License of the model: flux-3-image-klein-license
+https://huggingface.co/black-forest-labs/flux-3-image-klein
+
+The license limits commercial use by company revenue. Read it again before any commercial release.
+
+bar_track.png, bar_fill.png
+Drawn by a script.
