@@ -44,6 +44,14 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void TutorialLeftRunning_IsNotReturnedTo()
+        {
+            _client.Receive(MessageType.Welcome, new Welcome(Player, Match, IsNewcomer: true, IsTutorialActive: true));
+
+            Assert.That(_interrupted.Id.CurrentValue, Is.Null);
+        }
+
+        [Test]
         public void MatchNamedByALaterWelcome_IsNotAnInterruptedOne()
         {
             Welcome(null);

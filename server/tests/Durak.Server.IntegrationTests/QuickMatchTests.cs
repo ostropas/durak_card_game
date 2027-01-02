@@ -3,6 +3,7 @@ using Durak.Contracts;
 using Durak.Matches;
 using Durak.Matches.Tests.Support;
 using Durak.Server.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
 
 namespace Durak.Server.IntegrationTests;
 
@@ -15,6 +16,8 @@ public sealed class QuickMatchTests
     private static readonly (string, string) DealtOnlyToSeatedPlayers = ("Matches:SeatingTime", "01:00:00");
 
     private static readonly Envelope QuickMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TestServer.FreeTable)));
+
+    private static readonly Envelope Tutorial = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TestServer.FreeTable, WantsTutorial: true)));
 
     private static readonly Envelope ReturnToTheMatch = new(MessageType.QueueJoin, 1, ProtocolSerializer.Serialize(new QueueJoin(TableId: null)));
 
@@ -41,6 +44,55 @@ public sealed class QuickMatchTests
         Assert.Equal(new MatchEnded(match.MatchId, ratingDelta, prize), await client.ReceiveAsync<MatchEnded>(MessageType.MatchEnded));
         var profile = await client.ReceiveAsync<ProfileChanged>(MessageType.ProfileChanged);
         Assert.Equal((1000 + prize - (player.TakeBacks * MatchHost.TakeBackPrice), 1000 + ratingDelta, 1 + player.TakeBacks), (profile.Coins, profile.Rating, profile.Version));
+    }
+
+    [Fact]
+    public async Task Newcomer_PlaysTheTutorialAndIsANewcomerNoMore()
+    {
+        using var server = new TestServer(
+            ("Matches:TutorialBotDelay", "00:00:00"),
+            DealtOnlyToSeatedPlayers,
+            ("Matches:MinBotThinkTime", "00:00:00"),
+            ("Matches:MaxBotThinkTime", "00:00:00"),
+            ("Realtime:MaxMessagesPerSecond", "10000"));
+        var (client, before) = await server.ReceiveWelcomeAsync("alice");
+
+        await client.SendAsync(Tutorial);
+        var (match, end) = await new RandomClient(client.ReceiveAsync, envelope => _ = client.SendAsync(envelope), Seed).PlayAsync();
+        var ended = await client.ReceiveAsync<MatchEnded>(MessageType.MatchEnded);
+        client.Dispose();
+        var (later, afterwards) = await server.ReceiveWelcomeAsync("alice");
+        using var _1 = later;
+
+        Assert.True(match.IsTutorial);
+        Assert.Equal(end.Loser == end.Seat ? (-16, 0) : (16, 50), (ended.RatingDelta, ended.Prize));
+        Assert.Equal((true, false), (before.IsNewcomer, afterwards.IsNewcomer));
+    }
+
+    [Fact]
+    public async Task NewcomerWhoBreaksTheTutorialOff_IsStillANewcomer()
+    {
+        using var server = new TestServer(("Matches:TutorialBotDelay", "00:00:00"));
+        var (table, _) = await server.SignInAsync("alice");
+        await table.SendAsync(Tutorial);
+        var brokenOff = await table.ReceiveAsync<MatchFound>(MessageType.MatchFound);
+        await table.SendAsync(new Envelope(MessageType.TableReady, 2, ProtocolSerializer.Serialize(new TableReady(brokenOff.MatchId))));
+        await table.ReceiveAsync<MatchSnapshot>(MessageType.MatchSnapshot);
+        table.Dispose();
+
+        var (client, welcome) = await server.ReceiveWelcomeAsync("alice");
+        await client.SendAsync(Tutorial);
+        var next = await client.ReceiveAsync<MatchFound>(MessageType.MatchFound);
+        client.Dispose();
+        var (later, afterwards) = await server.ReceiveWelcomeAsync("alice");
+        using var _1 = later;
+
+        Assert.Equal((brokenOff.MatchId, true, true), (welcome.ActiveMatchId, welcome.IsTutorialActive, welcome.IsNewcomer));
+        Assert.NotEqual(brokenOff.MatchId, next.MatchId);
+        Assert.True(next.IsTutorial);
+        Assert.True(afterwards.IsNewcomer);
+        await using var database = server.OpenDatabase();
+        Assert.NotNull((await database.Matches.SingleAsync(row => row.Id == brokenOff.MatchId)).EndedAt);
     }
 
     [Fact]

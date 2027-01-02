@@ -19,7 +19,7 @@ namespace Durak.Client.MainMenu.Search
         private readonly ISceneNavigation _navigation;
         private readonly TimeProvider _time;
         private readonly IScopeLifetime _lifetime;
-        private int _tableId;
+        private QueueJoin _join;
         private uint _lastJoin;
 
         public OpponentSearch(
@@ -61,17 +61,9 @@ namespace Durak.Client.MainMenu.Search
             _state.Dispose();
         }
 
-        public void Start(int tableId)
-        {
-            if (_state.Value.Stage != SearchStage.Idle)
-            {
-                return;
-            }
+        public void Start(int tableId) => Look(new QueueJoin(tableId));
 
-            _tableId = tableId;
-            _state.Value = new SearchState(SearchStage.Looking);
-            AskForMatch();
-        }
+        public void StartTutorial(int tableId) => Look(new QueueJoin(tableId, WantsTutorial: true));
 
         // A found match is not left from here: the table asks for it again, and leaving would hand the seat to a bot.
         public void Cancel()
@@ -88,12 +80,24 @@ namespace Durak.Client.MainMenu.Search
             }
         }
 
+        private void Look(QueueJoin join)
+        {
+            if (_state.Value.Stage != SearchStage.Idle)
+            {
+                return;
+            }
+
+            _join = join;
+            _state.Value = new SearchState(SearchStage.Looking, isForTutorial: join.WantsTutorial);
+            AskForMatch();
+        }
+
         private void LeaveTheQueue() => _client.SendIfConnected(MessageType.QueueLeave, new QueueLeave());
 
         private void AskForMatch()
         {
             _lastJoin = _client.NextRequestId();
-            _client.SendIfConnected(MessageType.QueueJoin, new QueueJoin(_tableId), _lastJoin);
+            _client.SendIfConnected(MessageType.QueueJoin, _join, _lastJoin);
         }
 
         private void Handle(Envelope envelope)
@@ -101,7 +105,7 @@ namespace Durak.Client.MainMenu.Search
             switch (_state.Value.Stage, envelope.Type)
             {
                 case (SearchStage.Looking, MessageType.Welcome):
-                    AskAgainOrOpenTheMatch(ProtocolSerializer.Deserialize<Welcome>(envelope.Payload).ActiveMatchId);
+                    AskAgainOrOpenTheMatch(ProtocolSerializer.Deserialize<Welcome>(envelope.Payload));
                     break;
                 case (SearchStage.Looking, MessageType.MatchFound):
                     var match = ProtocolSerializer.Deserialize<MatchFound>(envelope.Payload);
@@ -127,9 +131,10 @@ namespace Durak.Client.MainMenu.Search
             _ => SearchStage.TableClosed
         };
 
-        private void AskAgainOrOpenTheMatch(Guid? foundWhileOffline)
+        private void AskAgainOrOpenTheMatch(Welcome welcome)
         {
-            if (foundWhileOffline == null)
+            // The tutorial can be the one from before the launch, and it always starts from its first card.
+            if (welcome.ActiveMatchId == null || welcome.IsTutorialActive)
             {
                 AskForMatch();
                 return;

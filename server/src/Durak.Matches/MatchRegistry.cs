@@ -23,6 +23,19 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
+    public bool IsInTutorial(PlayerId player)
+    {
+        return Find(player) is { IsOver: false, IsTutorial: true };
+    }
+
+    public void AbandonTutorial(PlayerId player)
+    {
+        if (Find(player) is { IsTutorial: true } match)
+        {
+            match.Abandon();
+        }
+    }
+
     public bool TryRejoin(Participant participant)
     {
         ArgumentNullException.ThrowIfNull(participant);
@@ -38,26 +51,15 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(seated);
 
-        PlayerId[] players = [.. seated.Select(player => player.Participant.Player)];
-        var match = Create(table, seated, players);
-        Task[] previous;
-        lock (_gate)
-        {
-            previous = [.. players.Select(_matches.GetValueOrDefault).OfType<MatchHost>().Select(ended => ended.Ended)];
-            foreach (var player in players)
-            {
-                _matches[player] = match;
-            }
-        }
+        Start(table, seated, CreateSeed());
+    }
 
-        _ = RunAsync(match, players, async () =>
-        {
-            // A previous match may still be sending its last update.
-            await Task.WhenAll(previous);
+    public void StartTutorial(MatchTable table, SeatedPlayer player)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(player);
 
-            LogStarted(match.Id, IdsOf(players));
-            return await match.RunAsync();
-        });
+        Start(table, [player], Tutorial.CreateSeed());
     }
 
     public async Task RestoreAsync(PlayerId player, CancellationToken cancellationToken)
@@ -137,9 +139,32 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         }
     }
 
-    private MatchHost Create(MatchTable table, SeatedPlayer[] seated, PlayerId[] players)
+    private void Start(MatchTable table, SeatedPlayer[] seated, byte[] seed)
     {
-        var seed = CreateSeed();
+        PlayerId[] players = [.. seated.Select(player => player.Participant.Player)];
+        var match = Create(table, seated, players, seed);
+        Task[] previous;
+        lock (_gate)
+        {
+            previous = [.. players.Select(_matches.GetValueOrDefault).OfType<MatchHost>().Select(ended => ended.Ended)];
+            foreach (var player in players)
+            {
+                _matches[player] = match;
+            }
+        }
+
+        _ = RunAsync(match, players, async () =>
+        {
+            // A previous match may still be sending its last update.
+            await Task.WhenAll(previous);
+
+            LogStarted(match.Id, IdsOf(players));
+            return await match.RunAsync();
+        });
+    }
+
+    private MatchHost Create(MatchTable table, SeatedPlayer[] seated, PlayerId[] players, byte[] seed)
+    {
         var bots = Enumerable.Range(players.Length, SeatsPerMatch - players.Length).Select(_ => new PlayerId(Guid.NewGuid()));
         return Create(Guid.NewGuid(), table, DurakGame.Create([.. players, .. bots], new SeededRandomSource(seed)), seed, seated);
     }
@@ -232,30 +257,33 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
         return [.. players.Select(player => player.Value)];
     }
 
-    private async Task RunAsync(MatchHost match, PlayerId[] players, Func<Task<MatchResult>> play)
+    private async Task RunAsync(MatchHost match, PlayerId[] players, Func<Task<MatchResult?>> play)
     {
-        MatchResult? result = null;
+        MatchResult? result;
         try
         {
             result = await play();
-            LogFinished(match.Id, IdsOf(players), match.StateVersion);
         }
         catch (Exception exception)
         {
             LogFailed(exception, match.Id, IdsOf(players), match.StateVersion);
-        }
+            foreach (var player in Release(match, players))
+            {
+                messenger.Disconnect(player);
+            }
 
-        var released = Release(match, players);
-        if (result is not null)
-        {
-            await results.RecordAsync(result);
             return;
         }
 
-        foreach (var player in released)
+        Release(match, players);
+        if (result is null)
         {
-            messenger.Disconnect(player);
+            LogAbandoned(match.Id, IdsOf(players), match.StateVersion);
+            return;
         }
+
+        LogFinished(match.Id, IdsOf(players), match.StateVersion);
+        await results.RecordAsync(result);
     }
 
     private PlayerId[] Release(MatchHost match, PlayerId[] players)
@@ -280,6 +308,9 @@ public sealed partial class MatchRegistry(IPlayerMessenger messenger, IMatchLog 
 
     [LoggerMessage(LogLevel.Warning, "Match {MatchId} is void at version {StateVersion}: {Reason}")]
     private partial void LogVoided(Guid matchId, int stateVersion, string reason);
+
+    [LoggerMessage(LogLevel.Information, "Tutorial match {MatchId} of players {PlayerIds} is void at version {StateVersion}: its player has left it")]
+    private partial void LogAbandoned(Guid matchId, Guid[] playerIds, int stateVersion);
 
     [LoggerMessage(LogLevel.Information, "Match {MatchId} of players {PlayerIds} finished at version {StateVersion}")]
     private partial void LogFinished(Guid matchId, Guid[] playerIds, int stateVersion);

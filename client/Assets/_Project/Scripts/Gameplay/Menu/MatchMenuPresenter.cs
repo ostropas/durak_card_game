@@ -1,6 +1,7 @@
 using Durak.Client.Gameplay.Leave;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Settings;
+using Durak.Client.Root.Tutorial;
 using Durak.Client.UI.Settings;
 using Durak.Client.UI.Windows;
 using R3;
@@ -14,6 +15,7 @@ namespace Durak.Client.Gameplay.Menu
         private readonly MatchMenuView _view;
         private readonly SettingsPresenter _settings;
         private readonly TableExit _exit;
+        private readonly TutorialModel _tutorial;
 
         public MatchMenuPresenter(
             MatchMenuView view,
@@ -21,11 +23,13 @@ namespace Durak.Client.Gameplay.Menu
             ISettingsService settings,
             ITexts texts,
             ILanguageService languages,
-            TableExit exit)
+            TableExit exit,
+            TutorialModel tutorial)
         {
             _view = view;
             _settings = new SettingsPresenter(view.Settings, model, settings, texts, languages);
             _exit = exit;
+            _tutorial = tutorial;
         }
 
         public void Open(CompositeDisposable untilClosed)
@@ -33,6 +37,9 @@ namespace Durak.Client.Gameplay.Menu
             _settings.Open(untilClosed);
             _view.MainMenuClicked
                 .Subscribe(_exit, static (_, exit) => exit.LeaveOrAskFirst())
+                .AddTo(untilClosed);
+            _tutorial.IsRunning
+                .Subscribe(_view, static (isTutorial, view) => view.SetMainMenuShown(!isTutorial))
                 .AddTo(untilClosed);
         }
     }

@@ -281,7 +281,7 @@ public sealed class MatchRecoveryTests : IDisposable
     {
         await StoreAsync(moves: 3);
         var matchmaker = new Matchmaker(_matches, _tables, new StubProfiles(), _time, Options);
-        await matchmaker.JoinAsync(Alice, _inboxes, OpenTable, CancellationToken.None);
+        await matchmaker.JoinAsync(Alice, _inboxes, OpenTable, wantsTutorial: false, CancellationToken.None);
 
         await _matches.RestoreAsync(Bob, CancellationToken.None);
         _time.Advance(Options.BotDelay);
@@ -296,10 +296,10 @@ public sealed class MatchRecoveryTests : IDisposable
         var carol = new PlayerId(new Guid(3, 0, 0, new byte[8]));
         await StoreAsync(moves: 3);
         var matchmaker = new Matchmaker(_matches, _tables, new StubProfiles(), _time, Options);
-        await matchmaker.JoinAsync(Alice, _inboxes, OpenTable, CancellationToken.None);
+        await matchmaker.JoinAsync(Alice, _inboxes, OpenTable, wantsTutorial: false, CancellationToken.None);
 
         await _matches.RestoreAsync(Bob, CancellationToken.None);
-        await matchmaker.JoinAsync(carol, _inboxes, OpenTable, CancellationToken.None);
+        await matchmaker.JoinAsync(carol, _inboxes, OpenTable, wantsTutorial: false, CancellationToken.None);
 
         Assert.Equal(MatchId, (await NextAsync<MatchFound>(Alice, MessageType.MatchFound)).MatchId);
         Assert.Null(_matches.FindMatch(carol));

@@ -9,6 +9,7 @@ internal sealed class MemoryMatchLog : IMatchLog
     private readonly List<(int Seq, int Seat, GameCommand Command)> _commands = [];
     private readonly List<(int Seq, PlayerId Player, long Price)> _charges = [];
     private readonly List<int> _takeovers = [];
+    private readonly TaskCompletionSource _voided = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public Func<CancellationToken, Task> BeforeWrite { get; set; } = _ => Task.CompletedTask;
 
@@ -24,7 +25,9 @@ internal sealed class MemoryMatchLog : IMatchLog
 
     public bool IsSuperseded { get; set; }
 
-    public bool IsVoid { get; private set; }
+    public Task Voided => _voided.Task;
+
+    public bool IsVoid => Voided.IsCompleted;
 
     public IReadOnlyList<ChangedProfile> ChargedAtTheDeal { get; set; } = [];
 
@@ -85,7 +88,12 @@ internal sealed class MemoryMatchLog : IMatchLog
 
     public async Task<IReadOnlyList<ChangedProfile>?> TryVoidAsync(Guid matchId, int sequence, CancellationToken cancellationToken)
     {
-        IsVoid = await TryTakeOverAsync(matchId, sequence, cancellationToken);
-        return IsVoid ? Refunded : null;
+        if (!await TryTakeOverAsync(matchId, sequence, cancellationToken))
+        {
+            return null;
+        }
+
+        _voided.SetResult();
+        return Refunded;
     }
 }

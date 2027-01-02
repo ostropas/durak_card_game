@@ -65,6 +65,18 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void SearchForTheTutorial_HasNoCancelAndIsAskedForAgainAfterAReconnect()
+        {
+            _search.StartTutorial(Table);
+            Assert.That(_view.Shown.Last(), Is.EqualTo("looking without a cancel"));
+
+            _client.Receive(MessageType.Welcome, new Welcome(Guid.Empty, ActiveMatchId: null));
+
+            var join = (MessageType.QueueJoin, (object)new QueueJoin(Table, WantsTutorial: true));
+            Assert.That(_client.Sent, Is.EqualTo(new[] { join, join }));
+        }
+
+        [Test]
         public void Player_IsShownWithTheirOwnAvatar()
         {
             Assert.That(_view.Player, Is.EqualTo(AvatarId.Dancer));
@@ -202,6 +214,19 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_view.Shown.Last(), Is.EqualTo("looking"), "The panel stays under the darkening screen");
             _search.Dispose();
             Assert.That(_client.Sent, Is.Empty, "The seat at the found match is kept");
+        }
+
+        [Test]
+        public void Reconnect_ToAnUnfinishedTutorial_AsksForTheTableInsteadOfOpeningIt()
+        {
+            _search.Start(Table);
+            _client.Sent.Clear();
+
+            _client.Receive(MessageType.Welcome, new Welcome(Player, Match, IsNewcomer: true, IsTutorialActive: true));
+
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(Table)) }));
+            Assert.That(_search.State.CurrentValue.Stage, Is.EqualTo(SearchStage.Looking));
+            Assert.That(_scenes.Opened, Is.Empty);
         }
 
         [Test]

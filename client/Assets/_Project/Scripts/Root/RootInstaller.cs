@@ -17,6 +17,7 @@ using Durak.Client.Infrastructure.Text;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
+using Durak.Client.Root.Tutorial;
 using LitMotion;
 using R3;
 using UnityEngine;
@@ -55,6 +56,7 @@ namespace Durak.Client.Root
                 .WithParameter<LifetimeScope>(root);
             builder.Register<SceneNavigation>(Lifetime.Singleton).AsSelf().As<ISceneNavigation>();
             builder.RegisterEntryPoint<InterruptedMatch>().AsSelf();
+            builder.RegisterEntryPoint<TutorialModel>().AsSelf();
 
             builder.Register<FirebaseStep>(Lifetime.Singleton).As<IInitializationStep>();
             builder.RegisterServerClients();

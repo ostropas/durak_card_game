@@ -5,6 +5,7 @@ using Durak.Client.MainMenu.Header;
 using Durak.Client.MainMenu.Home;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Shop;
+using Durak.Client.MainMenu.Tutorial;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.UI.Looks;
 using Durak.Client.UI.Search;
@@ -27,9 +28,10 @@ namespace Durak.Client.MainMenu
         [SerializeField] private LookPictures _lookPictures;
         [SerializeField] private FeltView _felt;
         [SerializeField] private SearchView _search;
+        [SerializeField] private TutorialInviteView _tutorial;
         [SerializeField] private RectTransform _windows;
 
         protected override void ConfigureScene(IContainerBuilder builder) =>
-            builder.InstallMainMenu(_header, _wallet, _tabBar, _content, _home, _events, _eventLooks, _shop, _lookPictures, _felt, _search, _windows);
+            builder.InstallMainMenu(_header, _wallet, _tabBar, _content, _home, _events, _eventLooks, _shop, _lookPictures, _felt, _search, _tutorial, _windows);
     }
 }

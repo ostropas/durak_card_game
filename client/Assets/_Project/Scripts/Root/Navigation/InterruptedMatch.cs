@@ -25,7 +25,7 @@ namespace Durak.Client.Root.Navigation
         {
             var runningMatchAtEachConnect = _client.Received
                 .Where(static envelope => envelope.Type == MessageType.Welcome)
-                .Select(static envelope => ProtocolSerializer.Deserialize<Welcome>(envelope.Payload).ActiveMatchId)
+                .Select(static envelope => MatchToReturnToOrNull(ProtocolSerializer.Deserialize<Welcome>(envelope.Payload)))
                 .Share();
 
             var runningMatchAtLaunch = runningMatchAtEachConnect.Take(1);
@@ -58,5 +58,8 @@ namespace Durak.Client.Root.Navigation
         }
 
         public void Dispose() => _id.Dispose();
+
+        // The tutorial starts from the beginning instead.
+        private static Guid? MatchToReturnToOrNull(Welcome welcome) => welcome.IsTutorialActive ? null : welcome.ActiveMatchId;
     }
 }

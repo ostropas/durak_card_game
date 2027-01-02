@@ -37,6 +37,13 @@ namespace Durak.Client.Gameplay.Match
         public bool IsDefending => View.Defender == View.Seat;
         public int OpponentSeat => 1 - View.Seat;
 
+        // No clock runs in the tutorial, nor in any match while a bot thinks.
+        public bool IsPlayersTurn => Clock == null ? IsWaitingForPlayer : Clock.Seat == View.Seat;
+
+        private bool IsWaitingForPlayer =>
+            AvailableActions.Any(static action => action.Kind != MatchActionKind.TakeBack)
+            && (IsDefending || View.Phase == MatchPhase.Taking || View.Table.All(static slot => slot.Defense != null));
+
         public MatchState UnplayableStep(MatchView view) => new(Version, EventsSincePrevious, view, Array.Empty<MatchAction>(), null, Opponent);
     }
 }

@@ -10,6 +10,7 @@ using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
+using Durak.Client.MainMenu.Tutorial;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
@@ -211,7 +212,7 @@ namespace Durak.Client.Tests.EditMode
 
         public void Hide() => Shown.Add("hidden");
 
-        public void ShowLooking() => Shown.Add("looking");
+        public void ShowLooking(bool canCancel) => Shown.Add(canCancel ? "looking" : "looking without a cancel");
 
         public void ShowOpponent(string opponentName, AvatarId? avatarOrNullForBot)
         {
@@ -220,6 +221,18 @@ namespace Durak.Client.Tests.EditMode
         }
 
         public void ShowRefusal(string reason, string leave) => Shown.Add($"{reason} [{leave}]");
+    }
+
+    internal sealed class FakeTutorialInviteView : ITutorialInviteView
+    {
+        public readonly Subject<Unit> Skip = new();
+        public bool? IsShown;
+
+        public Observable<Unit> SkipClicked => Skip;
+
+        public void Show() => IsShown = true;
+
+        public void Hide() => IsShown = false;
     }
 
     internal sealed class FakeProfileView : IProfileView

@@ -49,6 +49,8 @@ namespace Durak.Client.Gameplay.Cards
             _scheduler = scheduler;
         }
 
+        public CardView ViewOrNull(Card card) => _inPlay.GetValueOrDefault(card);
+
         public void SetCardBack(Sprite cardBack)
         {
             _cardBack = cardBack;
@@ -63,6 +65,8 @@ namespace Durak.Client.Gameplay.Cards
             _layouts[area] = new Layout(space, places, from, to, freePlace);
             _isChanged = true;
         }
+
+        public void TakeFromFingers() => _fingers.TakeAllAway();
 
         public void OnPointerDown(PointerEventData finger)
         {

@@ -717,6 +717,206 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
+  - m_Id: 1361552203628544
+    m_Key: TutorialInvite
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211456
+    m_Key: TutorialInviteRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211457
+    m_Key: TapPlay
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211458
+    m_Key: SkipTutorial
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211459
+    m_Key: TutorialGoal
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211460
+    m_Key: TutorialGoalRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211461
+    m_Key: TutorialTrump
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211462
+    m_Key: TutorialTrumpRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211463
+    m_Key: TutorialAttack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211464
+    m_Key: TutorialAttackRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211465
+    m_Key: TutorialThrowIn
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211466
+    m_Key: TutorialThrowInRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211467
+    m_Key: TutorialEndAttack
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211468
+    m_Key: TutorialEndAttackRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211469
+    m_Key: TutorialDraw
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211470
+    m_Key: TutorialDrawRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211471
+    m_Key: TutorialBeat
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211472
+    m_Key: TutorialBeatRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211473
+    m_Key: TutorialBeatWithTrump
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211474
+    m_Key: TutorialBeatWithTrumpRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211475
+    m_Key: TutorialFreePlay
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211476
+    m_Key: TutorialFreePlayRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211477
+    m_Key: TutorialTransfer
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552216211478
+    m_Key: TutorialTransferRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405760
+    m_Key: TutorialTake
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405761
+    m_Key: TutorialTakeRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405762
+    m_Key: TutorialBotTakes
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405763
+    m_Key: TutorialBotTakesRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405764
+    m_Key: TutorialEmptyDeck
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405765
+    m_Key: TutorialEmptyDeckRule
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405766
+    m_Key: Next
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405767
+    m_Key: LetsPlay
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405768
+    m_Key: DragOntoTheTable
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405769
+    m_Key: DragYoursOntoTheTable
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405770
+    m_Key: DragOntoTheBotsCard
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405771
+    m_Key: DragOntoTheNewCard
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405772
+    m_Key: DragToTheEmptyPlace
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405773
+    m_Key: TapDone
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405774
+    m_Key: TapTake
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1361552220405775
+    m_Key: AddACardOrTapDone
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   references:

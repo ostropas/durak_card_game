@@ -13,5 +13,7 @@ namespace Durak.Client.Gameplay.Menu
 
         public SettingsView Settings => _settings;
         public Observable<Unit> MainMenuClicked => _mainMenu.Clicked;
+
+        public void SetMainMenuShown(bool shown) => _mainMenu.gameObject.SetActive(shown);
     }
 }

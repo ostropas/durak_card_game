@@ -4,6 +4,8 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Hand;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Table;
+using Durak.Client.Gameplay.Tutorial;
+using Durak.Client.Root.Tutorial;
 using Durak.Contracts;
 using NUnit.Framework;
 using static Durak.Client.Tests.EditMode.Matches;
@@ -13,12 +15,15 @@ namespace Durak.Client.Tests.EditMode
     public sealed class MatchTableTests
     {
         private FakeMatch _match;
+        private FakeRealtimeClient _client;
         private FakeHandView _hand;
         private FakeTableView _table;
         private ScopeLifetime _lifetime;
         private CardPlay _play;
         private FakeTimeProvider _time;
         private MatchPlayback _playback;
+        private TutorialModel _tutorial;
+        private TutorialGuide _guide;
 
         [SetUp]
         public void SetUp()
@@ -32,7 +37,12 @@ namespace Durak.Client.Tests.EditMode
             _playback.Initialize();
             _play = new CardPlay(_match, _playback, _match, _lifetime);
             _play.Initialize();
-            new HandPresenter(_hand, _match, _playback, _play, _lifetime).Initialize();
+            _client = new FakeRealtimeClient();
+            _tutorial = new TutorialModel(_client, _lifetime);
+            _tutorial.Initialize();
+            _guide = new TutorialGuide(_tutorial, _playback, _match, _time, _lifetime);
+            _guide.Initialize();
+            new HandPresenter(_hand, _match, _playback, _play, _guide, _lifetime).Initialize();
             new TablePresenter(_table, _playback, _play, _lifetime).Initialize();
         }
 
@@ -40,6 +50,8 @@ namespace Durak.Client.Tests.EditMode
         public void TearDown()
         {
             _lifetime.Dispose();
+            _guide.Dispose();
+            _tutorial.Dispose();
             _play.Dispose();
             _playback.Dispose();
         }
@@ -199,6 +211,35 @@ namespace Durak.Client.Tests.EditMode
             _hand.PutBack();
 
             Assert.That(_table.Transfer?.IsTarget, Is.False);
+        }
+
+        [Test]
+        public void CardInFingers_GoesBackWhenTheTutorialStopsToExplain([Values] bool isTutorial)
+        {
+            Find(isTutorial);
+            _match.Value.Value = State(hand: new[] { SixOfClubs, TenOfClubs });
+            _hand.PickUp(SixOfClubs);
+
+            _match.Value.Value = State(hand: new[] { SixOfClubs, TenOfClubs }, actions: new[] { Attack(SixOfClubs) }, discard: 0, version: 8);
+
+            Assert.That(_play.Selected.CurrentValue, Is.EqualTo(isTutorial ? null : SixOfClubs));
+        }
+
+        [Test]
+        public void CardInFingers_StaysThereWhileTheTutorialShowsAMove()
+        {
+            Find(isTutorial: true);
+            _match.Value.Value = State(hand: new[] { SixOfDiamonds, TenOfClubs }, table: Table(SixOfClubs));
+            _hand.PickUp(SixOfDiamonds);
+
+            _match.Value.Value = State(
+                hand: new[] { SixOfDiamonds, TenOfClubs },
+                table: new[] { new TableSlot(SixOfClubs, EightOfClubs) },
+                actions: new[] { Attack(SixOfDiamonds), Done() },
+                version: 8);
+
+            Assert.That(_guide.HintOrNull.CurrentValue?.Step, Is.EqualTo(TutorialStep.ThrowIn));
+            Assert.That(_play.Selected.CurrentValue, Is.EqualTo(SixOfDiamonds));
         }
 
         [Test]
@@ -499,6 +540,9 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(Poses(), Has.None.EqualTo(HandCardPose.Selected));
         }
+
+        private void Find(bool isTutorial) =>
+            _client.Receive(MessageType.MatchFound, new MatchFound(Guid.NewGuid(), Seats(againstBot: true), IsTutorial: isTutorial));
 
         private void ShowBeatAndTransfer() =>
             _match.Value.Value = State(

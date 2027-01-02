@@ -19,11 +19,13 @@ using Durak.Client.MainMenu.Payments;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Shop;
+using Durak.Client.MainMenu.Tutorial;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Looks;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
+using Durak.Client.Root.Tutorial;
 using Durak.Client.UI.Looks;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
@@ -90,6 +92,7 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(presenters, Has.Exactly(1).InstanceOf<FeltPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<SearchPresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<OpponentSearch>());
+            Assert.That(presenters, Has.Exactly(1).InstanceOf<TutorialInvitePresenter>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<WindowService>());
             Assert.That(presenters, Has.Exactly(1).InstanceOf<ReturnToMatchOpener>());
             Assert.That(container.Resolve<IWindowService>(), Is.SameAs(presenters.OfType<WindowService>().Single()));
@@ -217,6 +220,7 @@ namespace Durak.Client.Tests.EditMode
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
             builder.RegisterInstance<IRealtimeClient>(_client);
             builder.RegisterInstance(new InterruptedMatch(_client, new ScopeLifetime()));
+            builder.RegisterEntryPoint<TutorialModel>().AsSelf();
             builder.RegisterInstance(new SignedInPlayer(_client, new ScopeLifetime()));
             builder.RegisterInstance<TimeProvider>(new FakeTimeProvider());
             builder.RegisterInstance(TestRetries.On(new FakeTimeProvider()));
@@ -241,6 +245,7 @@ namespace Durak.Client.Tests.EditMode
                 _pictures,
                 canvas.GetComponentInChildren<FeltView>(true),
                 canvas.GetComponentInChildren<SearchView>(true),
+                canvas.GetComponentInChildren<TutorialInviteView>(true),
                 (RectTransform)canvas.transform.Find("Windows"));
             return builder.Build();
         }

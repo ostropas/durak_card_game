@@ -5,6 +5,7 @@ using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
+using Durak.Client.Root.Tutorial;
 using Durak.Client.UI.Looks;
 using Durak.Contracts;
 using R3;
@@ -18,6 +19,7 @@ namespace Durak.Client.MainMenu.Home
         private readonly TableCatalog _catalog;
         private readonly TableAccess _access;
         private readonly OpponentSearch _search;
+        private readonly TutorialModel _tutorial;
         private readonly IProfileModel _profile;
         private readonly LookPictures _pictures;
         private readonly IScopeLifetime _lifetime;
@@ -30,6 +32,7 @@ namespace Durak.Client.MainMenu.Home
             TableCatalog catalog,
             TableAccess access,
             OpponentSearch search,
+            TutorialModel tutorial,
             IProfileModel profile,
             LookPictures pictures,
             IScopeLifetime lifetime)
@@ -38,6 +41,7 @@ namespace Durak.Client.MainMenu.Home
             _catalog = catalog;
             _access = access;
             _search = search;
+            _tutorial = tutorial;
             _profile = profile;
             _pictures = pictures;
             _lifetime = lifetime;
@@ -46,6 +50,7 @@ namespace Durak.Client.MainMenu.Home
         public void Initialize()
         {
             _access.Changed
+                .CombineLatest(_tutorial.IsOffered, static (_, _) => Unit.Default)
                 .Subscribe(this, static (_, presenter) => presenter.Show(presenter._catalog.Tables.CurrentValue))
                 .AddTo(_lifetime);
 
@@ -54,7 +59,7 @@ namespace Durak.Client.MainMenu.Home
                 .AddTo(_lifetime);
 
             _view.PlayClicked
-                .Subscribe(this, static (_, presenter) => presenter._search.Start(presenter._tables[presenter._shown].Id))
+                .Subscribe(this, static (_, presenter) => presenter.Play())
                 .AddTo(_lifetime);
 
             _search.State
@@ -70,6 +75,10 @@ namespace Durak.Client.MainMenu.Home
             if (tables != _tables)
             {
                 LayOut(tables);
+            }
+            else if (TutorialTableOrNull() is { } tutorialTable && tutorialTable != _shown)
+            {
+                TurnTo(tutorialTable);
             }
 
             var cardBack = _pictures.Get(_profile.Profile.CurrentValue.CardBack).Picture;
@@ -91,9 +100,11 @@ namespace Durak.Client.MainMenu.Home
                 return;
             }
 
-            _shown = IndexOf(shownBefore) ?? DearestWithinReach();
+            _shown = TutorialTableOrNull() ?? IndexOf(shownBefore) ?? DearestWithinReach();
             _view.OpenAt(_shown);
         }
+
+        private int? TutorialTableOrNull() => _tutorial.IsOffered.CurrentValue ? IndexOf(_access.FreeTableOrNull()?.Id) : null;
 
         private int? IndexOf(int? tableId)
         {
@@ -124,6 +135,18 @@ namespace Durak.Client.MainMenu.Home
             _shown = index;
             _view.TurnTo(index);
             ShowPlay();
+        }
+
+        private void Play()
+        {
+            var table = _tables[_shown].Id;
+            if (_shown == TutorialTableOrNull())
+            {
+                _search.StartTutorial(table);
+                return;
+            }
+
+            _search.Start(table);
         }
 
         private void ShowPlay()

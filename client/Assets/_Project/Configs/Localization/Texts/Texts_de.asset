@@ -157,6 +157,46 @@ MonoBehaviour:
   - rid: 2655961172587577566
   - rid: 2655961172587577567
   - rid: 2655961172587577568
+  - rid: 2655961172587577618
+  - rid: 2655961172587577619
+  - rid: 2655961172587577620
+  - rid: 2655961172587577621
+  - rid: 2655961172587577622
+  - rid: 2655961172587577623
+  - rid: 2655961172587577624
+  - rid: 2655961172587577625
+  - rid: 2655961172587577626
+  - rid: 2655961172587577627
+  - rid: 2655961172587577628
+  - rid: 2655961172587577629
+  - rid: 2655961172587577630
+  - rid: 2655961172587577631
+  - rid: 2655961172587577632
+  - rid: 2655961172587577633
+  - rid: 2655961172587577634
+  - rid: 2655961172587577635
+  - rid: 2655961172587577636
+  - rid: 2655961172587577637
+  - rid: 2655961172587577638
+  - rid: 2655961172587577639
+  - rid: 2655961172587577640
+  - rid: 2655961172587577641
+  - rid: 2655961172587577642
+  - rid: 2655961172587577643
+  - rid: 2655961172587577644
+  - rid: 2655961172587577645
+  - rid: 2655961172587577646
+  - rid: 2655961172587577647
+  - rid: 2655961172587577648
+  - rid: 2655961172587577649
+  - rid: 2655961172587577650
+  - rid: 2655961172587577651
+  - rid: 2655961172587577652
+  - rid: 2655961172587577653
+  - rid: 2655961172587577654
+  - rid: 2655961172587577655
+  - rid: 2655961172587577656
+  - rid: 2655961172587577657
   references:
     version: 2
     RefIds:
@@ -1148,3 +1188,283 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: OK
+    - rid: 2655961172587577618
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552203628544
+        m_Metadata:
+          m_Items: []
+        m_Value: Neu bei Durak?
+    - rid: 2655961172587577619
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211456
+        m_Metadata:
+          m_Items: []
+        m_Value: Spiel ein Match gegen den Bot und lerne dabei die Regeln. Es kostet nichts.
+    - rid: 2655961172587577620
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211457
+        m_Metadata:
+          m_Items: []
+        m_Value: Tippe auf SPIELEN
+    - rid: 2655961172587577621
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211458
+        m_Metadata:
+          m_Items: []
+        m_Value: "Tutorial \xFCberspringen"
+    - rid: 2655961172587577622
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211459
+        m_Metadata:
+          m_Items: []
+        m_Value: Werde deine Karten los
+    - rid: 2655961172587577623
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211460
+        m_Metadata:
+          m_Items: []
+        m_Value: Wer zuletzt noch Karten hat, ist der Durak, der Dummkopf.
+    - rid: 2655961172587577624
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211461
+        m_Metadata:
+          m_Items: []
+        m_Value: Die Trumpffarbe
+    - rid: 2655961172587577625
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211462
+        m_Metadata:
+          m_Items: []
+        m_Value: "Die offene Karte unter dem Stapel zeigt sie. Ein Trumpf schl\xE4gt jede Karte einer anderen Farbe."
+    - rid: 2655961172587577626
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211463
+        m_Metadata:
+          m_Items: []
+        m_Value: "Du f\xE4ngst an"
+    - rid: 2655961172587577627
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211464
+        m_Metadata:
+          m_Items: []
+        m_Value: Du hast den niedrigsten Trumpf, also greifst du an. Beginne mit deiner niedrigsten Karte.
+    - rid: 2655961172587577628
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211465
+        m_Metadata:
+          m_Items: []
+        m_Value: Leg eine Karte nach
+    - rid: 2655961172587577629
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211466
+        m_Metadata:
+          m_Items: []
+        m_Value: "Der Bot hat sie mit einer h\xF6heren Karte derselben Farbe geschlagen. Du darfst jede Karte nachlegen, deren Wert schon auf dem Tisch liegt."
+    - rid: 2655961172587577630
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211467
+        m_Metadata:
+          m_Items: []
+        m_Value: Beende den Angriff
+    - rid: 2655961172587577631
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211468
+        m_Metadata:
+          m_Items: []
+        m_Value: Alles ist geschlagen und du kannst nichts nachlegen. Geschlagene Karten sind aus dem Spiel.
+    - rid: 2655961172587577632
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211469
+        m_Metadata:
+          m_Items: []
+        m_Value: Wieder sechs Karten
+    - rid: 2655961172587577633
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211470
+        m_Metadata:
+          m_Items: []
+        m_Value: Nach jeder Runde zieht ihr beide auf sechs Karten nach. Der Bot hat deinen Angriff abgewehrt, also greift jetzt er an.
+    - rid: 2655961172587577634
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211471
+        m_Metadata:
+          m_Items: []
+        m_Value: Schlag die Karte des Bots
+    - rid: 2655961172587577635
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211472
+        m_Metadata:
+          m_Items: []
+        m_Value: "Spiel eine h\xF6here Karte derselben Farbe."
+    - rid: 2655961172587577636
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211473
+        m_Metadata:
+          m_Items: []
+        m_Value: Nimm einen Trumpf
+    - rid: 2655961172587577637
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211474
+        m_Metadata:
+          m_Items: []
+        m_Value: "Der Bot hat nachgelegt und du hast keine h\xF6here Karte dieser Farbe. Selbst dein niedrigster Trumpf schl\xE4gt sie."
+    - rid: 2655961172587577638
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211475
+        m_Metadata:
+          m_Items: []
+        m_Value: Jetzt spielst du selbst
+    - rid: 2655961172587577639
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211476
+        m_Metadata:
+          m_Items: []
+        m_Value: "Du hast alles geschlagen, also greifst du wieder an. Neue Regeln erkl\xE4ren wir, wenn du sie brauchst."
+    - rid: 2655961172587577640
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211477
+        m_Metadata:
+          m_Items: []
+        m_Value: Schieb den Angriff weiter
+    - rid: 2655961172587577641
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211478
+        m_Metadata:
+          m_Items: []
+        m_Value: Du hast eine Karte mit demselben Wert. Leg sie daneben, dann muss der Bot alle schlagen.
+    - rid: 2655961172587577642
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405760
+        m_Metadata:
+          m_Items: []
+        m_Value: Nichts zum Schlagen?
+    - rid: 2655961172587577643
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405761
+        m_Metadata:
+          m_Items: []
+        m_Value: Dann nimm die Karten vom Tisch. Danach greift der Bot wieder an.
+    - rid: 2655961172587577644
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405762
+        m_Metadata:
+          m_Items: []
+        m_Value: Der Bot nimmt auf
+    - rid: 2655961172587577645
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405763
+        m_Metadata:
+          m_Items: []
+        m_Value: "Du kannst ihm noch Karten mit demselben Wert geben oder hier aufh\xF6ren."
+    - rid: 2655961172587577646
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405764
+        m_Metadata:
+          m_Items: []
+        m_Value: Der Stapel ist leer
+    - rid: 2655961172587577647
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405765
+        m_Metadata:
+          m_Items: []
+        m_Value: Niemand zieht mehr nach. Spiel deine letzten Karten vor dem Bot aus.
+    - rid: 2655961172587577648
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405766
+        m_Metadata:
+          m_Items: []
+        m_Value: Weiter
+    - rid: 2655961172587577649
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405767
+        m_Metadata:
+          m_Items: []
+        m_Value: Los geht's
+    - rid: 2655961172587577650
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405768
+        m_Metadata:
+          m_Items: []
+        m_Value: Zieh sie auf den Tisch
+    - rid: 2655961172587577651
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405769
+        m_Metadata:
+          m_Items: []
+        m_Value: Zieh deine auf den Tisch
+    - rid: 2655961172587577652
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405770
+        m_Metadata:
+          m_Items: []
+        m_Value: Zieh sie auf die Karte des Bots
+    - rid: 2655961172587577653
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405771
+        m_Metadata:
+          m_Items: []
+        m_Value: Zieh ihn auf die neue Karte
+    - rid: 2655961172587577654
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405772
+        m_Metadata:
+          m_Items: []
+        m_Value: Zieh sie auf den freien Platz
+    - rid: 2655961172587577655
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405773
+        m_Metadata:
+          m_Items: []
+        m_Value: Tippe auf FERTIG
+    - rid: 2655961172587577656
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405774
+        m_Metadata:
+          m_Items: []
+        m_Value: Tippe auf NEHMEN
+    - rid: 2655961172587577657
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405775
+        m_Metadata:
+          m_Items: []
+        m_Value: Leg nach oder tippe auf FERTIG

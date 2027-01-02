@@ -159,7 +159,7 @@ public sealed class MatchmakerTests : IDisposable
         await JoinAsync(Alice, _alicesPhone, FreeTable);
         _profiles.Profile = _profiles.Profile with { Coins = coins, Rating = rating };
 
-        Assert.Equal(reason, await _matchmaker.JoinAsync(Alice, _alicesPhone, table, CancellationToken.None));
+        Assert.Equal(reason, await _matchmaker.JoinAsync(Alice, _alicesPhone, table, wantsTutorial: false, CancellationToken.None));
 
         _time.Advance(BotDelay);
         Assert.Null(_matches.FindMatch(Alice));
@@ -189,7 +189,7 @@ public sealed class MatchmakerTests : IDisposable
         var match = await MatchAsync(Alice);
         _profiles.Profile = _profiles.Profile with { Coins = 0, Rating = 0 };
 
-        Assert.Null(await _matchmaker.JoinAsync(Alice, _alicesPhone, table, CancellationToken.None));
+        Assert.Null(await _matchmaker.JoinAsync(Alice, _alicesPhone, table, wantsTutorial: false, CancellationToken.None));
 
         var again = await MatchAsync(Alice);
         Assert.Equal((match.MatchId, FreeTable), (again.MatchId, again.TableId));
@@ -202,7 +202,7 @@ public sealed class MatchmakerTests : IDisposable
     {
         var answer = new TaskCompletionSource();
         _tables.BeforeAnswer = _ => answer.Task;
-        var join = _matchmaker.JoinAsync(Alice, _alicesPhone, table, CancellationToken.None);
+        var join = _matchmaker.JoinAsync(Alice, _alicesPhone, table, wantsTutorial: false, CancellationToken.None);
 
         _matchmaker.Leave(_alicesPhone);
         answer.SetResult();
@@ -220,7 +220,7 @@ public sealed class MatchmakerTests : IDisposable
     {
         var answer = new TaskCompletionSource();
         _tables.BeforeAnswer = table => table == firstTable ? answer.Task : Task.CompletedTask;
-        var first = _matchmaker.JoinAsync(Alice, _alicesPhone, firstTable, CancellationToken.None);
+        var first = _matchmaker.JoinAsync(Alice, _alicesPhone, firstTable, wantsTutorial: false, CancellationToken.None);
 
         await JoinAsync(Alice, new object(), FreeTable);
         answer.SetResult();
@@ -240,7 +240,7 @@ public sealed class MatchmakerTests : IDisposable
     {
         var answer = new TaskCompletionSource();
         _tables.BeforeAnswer = _ => answer.Task;
-        var join = _matchmaker.JoinAsync(Alice, _alicesPhone, table, CancellationToken.None);
+        var join = _matchmaker.JoinAsync(Alice, _alicesPhone, table, wantsTutorial: false, CancellationToken.None);
 
         _matches.Start(Table, TestProfiles.Seat(Alice, _bobsPhone));
         var match = await MatchAsync(Alice);
@@ -257,7 +257,7 @@ public sealed class MatchmakerTests : IDisposable
     public async Task CheckThatFails_LeavesNobodyInTheQueue()
     {
         _tables.BeforeAnswer = _ => Task.FromException(new IOException());
-        await Assert.ThrowsAsync<IOException>(() => _matchmaker.JoinAsync(Alice, _alicesPhone, FreeTable, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => _matchmaker.JoinAsync(Alice, _alicesPhone, FreeTable, wantsTutorial: false, CancellationToken.None));
         _tables.BeforeAnswer = _ => Task.CompletedTask;
 
         await JoinAsync(Bob, _bobsPhone);
@@ -267,7 +267,7 @@ public sealed class MatchmakerTests : IDisposable
 
     private async Task JoinAsync(PlayerId player, object connection, int table = FreeTable)
     {
-        Assert.Null(await _matchmaker.JoinAsync(player, connection, table, CancellationToken.None));
+        Assert.Null(await _matchmaker.JoinAsync(player, connection, table, wantsTutorial: false, CancellationToken.None));
     }
 
     private async Task<MatchFound> MatchAsync(PlayerId player)

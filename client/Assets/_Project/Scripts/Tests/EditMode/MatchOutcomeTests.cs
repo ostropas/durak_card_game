@@ -3,8 +3,10 @@ using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.ActionBar;
 using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Result;
+using Durak.Client.Gameplay.Tutorial;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tutorial;
 using Durak.Contracts;
 using NUnit.Framework;
 using R3;
@@ -22,6 +24,9 @@ namespace Durak.Client.Tests.EditMode
         private FakeTimeProvider _time;
         private MatchPlayback _playback;
         private CardPlay _play;
+        private FakeRealtimeClient _client;
+        private TutorialModel _tutorial;
+        private TutorialGuide _guide;
         private FakeTexts _texts;
         private MatchText _matchText;
         private FakeProfileModel _profile;
@@ -40,10 +45,15 @@ namespace Durak.Client.Tests.EditMode
             _playback.Initialize();
             _play = new CardPlay(_match, _playback, _match, _lifetime);
             _play.Initialize();
+            _client = new FakeRealtimeClient();
+            _tutorial = new TutorialModel(_client, _lifetime);
+            _tutorial.Initialize();
+            _guide = new TutorialGuide(_tutorial, _playback, _match, _time, _lifetime);
+            _guide.Initialize();
             _texts = new FakeTexts();
             _profile = new FakeProfileModel(new PlayerProfile("Alice", AvatarId.Dancer, 1200));
             _matchText = new MatchText(_texts);
-            new ActionBarPresenter(_bar, _playback, _match, _match, _play, _profile, _matchText, _texts, _navigation, _time, _lifetime).Initialize();
+            InitializeActionBar();
             new ResultPresenter(_result, _match, _playback, _match, _matchText, _texts, _navigation, _lifetime).Initialize();
         }
 
@@ -51,6 +61,8 @@ namespace Durak.Client.Tests.EditMode
         public void TearDown()
         {
             _lifetime.Dispose();
+            _guide.Dispose();
+            _tutorial.Dispose();
             _play.Dispose();
             _playback.Dispose();
         }
@@ -188,6 +200,31 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_match.LeavesBeforeTheDeal, Is.EqualTo(1));
             Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
             Assert.That(_match.Played, Is.Empty);
+        }
+
+        [Test]
+        public void TutorialWithoutADealYet_CannotBeCancelled()
+        {
+            ReceiveMatchFound(isTutorial: true);
+
+            InitializeActionBar();
+
+            Assert.That(_bar.Action, Is.Null);
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.LookingForOpponent)));
+        }
+
+        [Test]
+        public void Status_IsEmptyWhileTheTutorialSaysWhatToDo()
+        {
+            ReceiveMatchFound(isTutorial: true);
+            _match.Value.Value = State(table: Table(SixOfClubs), actions: new[] { Done() });
+            Assert.That(_bar.Status, Is.EqualTo(Text(TextId.ThrowInOrFinish)), "An attack that is not beaten yet needs no answer");
+
+            _match.Value.Value = State(version: 8, table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, actions: new[] { Done() });
+
+            Assert.That(_guide.HintOrNull.CurrentValue, Is.Not.Null);
+            Assert.That(_bar.Status, Is.EqualTo(""));
+            Assert.That(_bar.Action, Is.EqualTo(Text(TextId.Done)));
         }
 
         [Test]
@@ -395,6 +432,13 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_match.SearchesForTheNextMatch, Is.EqualTo(1));
             Assert.That(_navigation.Opened, Is.EqualTo(new[] { "MainMenu" }));
         }
+
+        private void InitializeActionBar() =>
+            new ActionBarPresenter(_bar, _playback, _match, _match, _play, _profile, _tutorial, _guide, _matchText, _texts, _navigation, _time, _lifetime)
+                .Initialize();
+
+        private void ReceiveMatchFound(bool isTutorial) =>
+            _client.Receive(MessageType.MatchFound, new MatchFound(Guid.NewGuid(), Seats(againstBot: true), IsTutorial: isTutorial));
 
         private void Wait(double seconds) => _time.Advance(TimeSpan.FromSeconds(seconds));
 

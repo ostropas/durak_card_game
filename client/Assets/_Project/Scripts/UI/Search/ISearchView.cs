@@ -8,7 +8,7 @@ namespace Durak.Client.UI.Search
         Observable<Unit> CancelClicked { get; }
         void SetPlayer(AvatarId avatar);
         void Hide();
-        void ShowLooking();
+        void ShowLooking(bool canCancel);
         void ShowOpponent(string opponentName, AvatarId? avatarOrNullForBot);
         void ShowRefusal(string reason, string leave);
     }

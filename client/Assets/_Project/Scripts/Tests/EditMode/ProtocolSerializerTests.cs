@@ -92,8 +92,8 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void QueueJoin_WritesTheAgreedBytes()
         {
-            Assert.That(ProtocolSerializer.Serialize(new QueueJoin(5)), Is.EqualTo(new byte[] { 0x91, 0x05 }));
-            Assert.That(ProtocolSerializer.Serialize(new QueueJoin()), Is.EqualTo(new byte[] { 0x91, 0xC0 }));
+            Assert.That(ProtocolSerializer.Serialize(new QueueJoin(5, WantsTutorial: true)), Is.EqualTo(new byte[] { 0x92, 0x05, 0xC3 }));
+            Assert.That(ProtocolSerializer.Serialize(new QueueJoin()), Is.EqualTo(new byte[] { 0x92, 0xC0, 0xC2 }));
         }
 
         [Test]
