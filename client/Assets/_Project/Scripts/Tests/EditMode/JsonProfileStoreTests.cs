@@ -54,6 +54,16 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void ClearedProfile_StartsAsANewPlayer()
+        {
+            _store.Save(new ProfileChanged("Guest 7", 350, 984, 3));
+
+            _store.Clear();
+
+            AssertNewPlayer();
+        }
+
+        [Test]
         public void FirstLaunch_StartsAsANewPlayer() => AssertNewPlayer();
 
         [TestCase("")]

@@ -1,0 +1,19 @@
+.cheats {
+    padding: 8px;
+}
+
+.cheats__row {
+    flex-direction: row;
+}
+
+.cheats__amount {
+    flex-grow: 1;
+}
+
+.cheats__apply {
+    width: 60px;
+}
+
+.cheats__reset {
+    margin-top: 12px;
+}

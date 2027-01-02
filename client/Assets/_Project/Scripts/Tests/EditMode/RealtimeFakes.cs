@@ -5,6 +5,7 @@ using System.Net.WebSockets;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Core.Randomness;
+using Durak.Client.Infrastructure.Firebase;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
 using R3;
@@ -18,6 +19,13 @@ namespace Durak.Client.Tests.EditMode
         public FakeConnectionStatus(ConnectionStatus start) => Value = new ReactiveProperty<ConnectionStatus>(start);
 
         public ReadOnlyReactiveProperty<ConnectionStatus> Status => Value;
+    }
+
+    internal sealed class FakeGuestAccount : IGuestAccount
+    {
+        public bool IsSignedOut;
+
+        public void SignOut() => IsSignedOut = true;
     }
 
     internal sealed class FakeIdTokenSource : IIdTokenSource
@@ -48,6 +56,7 @@ namespace Durak.Client.Tests.EditMode
         public readonly List<ShopPurchase> Purchases = new();
         public readonly List<ChosenLook> Looks = new();
         public readonly List<StorePayment> Payments = new();
+        public readonly List<Cheat> Cheats = new();
 
         private UniTaskCompletionSource<TablesResponse> _pending;
         private UniTaskCompletionSource<ShopResponse> _pendingShop;
@@ -80,6 +89,8 @@ namespace Durak.Client.Tests.EditMode
         public UniTask PostPaymentAsync(StorePayment payment, CancellationToken cancellation) => Order(Payments, payment, cancellation);
 
         public UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation) => Order(Looks, look, cancellation);
+
+        public UniTask PostCheatAsync(Cheat cheat, CancellationToken cancellation) => Order(Cheats, cheat, cancellation);
 
         public void AnswerShop(ShopResponse shop) => _pendingShop.TrySetResult(shop);
 

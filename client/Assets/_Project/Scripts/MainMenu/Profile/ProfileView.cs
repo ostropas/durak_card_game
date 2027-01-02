@@ -15,6 +15,8 @@ namespace Durak.Client.MainMenu.Profile
         [SerializeField] private TMP_InputField _name;
         [SerializeField, Tooltip("In the order of AvatarId.")] private AvatarOption[] _avatars;
         [SerializeField] private UiButton _save;
+        [SerializeField] private UiButton _cheats;
+        [SerializeField] private GameObject _cheatsGroup;
         [SerializeField] private GameObject _rules;
         [SerializeField] private GameObject _failure;
 
@@ -24,6 +26,8 @@ namespace Durak.Client.MainMenu.Profile
             Observable.Merge(_avatars.Select(static (option, index) => option.Clicked.Select(index, static (_, avatar) => (AvatarId)avatar)));
 
         public Observable<Unit> SaveClicked => _save.Clicked;
+
+        public Observable<Unit> CheatsClicked => _cheats.Clicked;
 
         public void SetName(string playerName) => _name.SetTextWithoutNotify(playerName);
 
@@ -42,6 +46,8 @@ namespace Durak.Client.MainMenu.Profile
             _rules.SetActive(!failed);
             _failure.SetActive(failed);
         }
+
+        public void SetCheatsShown(bool shown) => _cheatsGroup.SetActive(shown);
 
         private void Awake()
         {

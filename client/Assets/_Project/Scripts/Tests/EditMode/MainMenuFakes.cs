@@ -36,6 +36,7 @@ namespace Durak.Client.Tests.EditMode
     internal sealed class FakeProfileStore : IProfileStore
     {
         public readonly List<ProfileChanged> Saved = new();
+        public bool IsCleared;
 
         private readonly ProfileChanged _stored;
 
@@ -44,6 +45,8 @@ namespace Durak.Client.Tests.EditMode
         public ProfileChanged Load() => _stored;
 
         public void Save(ProfileChanged profile) => Saved.Add(profile);
+
+        public void Clear() => IsCleared = true;
     }
 
     internal sealed class FakeWalletModel : IWalletModel
@@ -240,14 +243,17 @@ namespace Durak.Client.Tests.EditMode
         public readonly Subject<string> Typed = new();
         public readonly Subject<AvatarId> Avatars = new();
         public readonly Subject<Unit> Save = new();
+        public readonly Subject<Unit> Cheats = new();
         public string Name;
         public AvatarId? Selected;
         public bool? SaveEnabled;
         public bool? Failed;
+        public bool? CheatsShown;
 
         public Observable<string> NameChanged => Typed;
         public Observable<AvatarId> AvatarClicked => Avatars;
         public Observable<Unit> SaveClicked => Save;
+        public Observable<Unit> CheatsClicked => Cheats;
 
         public void SetName(string playerName) => Name = playerName;
 
@@ -256,6 +262,8 @@ namespace Durak.Client.Tests.EditMode
         public void SetSaveEnabled(bool enabled) => SaveEnabled = enabled;
 
         public void SetFailed(bool failed) => Failed = failed;
+
+        public void SetCheatsShown(bool shown) => CheatsShown = shown;
     }
 
     internal sealed class RecordingLogHandler : ILogHandler

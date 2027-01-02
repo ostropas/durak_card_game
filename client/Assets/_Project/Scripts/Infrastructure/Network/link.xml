@@ -10,5 +10,6 @@
 		<type fullname="Durak.Contracts.StorePayment" preserve="all"/>
 		<type fullname="Durak.Contracts.TestPayment" preserve="all"/>
 		<type fullname="Durak.Contracts.ChosenLook" preserve="all"/>
+		<type fullname="Durak.Contracts.Cheat" preserve="all"/>
 	</assembly>
 </linker>

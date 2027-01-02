@@ -108,6 +108,8 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(container.Resolve<SignedInPlayer>(), Is.SameAs(initializables.OfType<SignedInPlayer>().Single()));
             Assert.That(container.Resolve<TableCatalog>(), Is.SameAs(initializables.OfType<TableCatalog>().Single()));
             Assert.That(container.Resolve<IProfileStore>(), Is.InstanceOf<JsonProfileStore>());
+            Assert.That(container.Resolve<IGuestAccount>(), Is.SameAs(container.Resolve<IIdTokenSource>()));
+            Assert.That(container.Resolve<CheatService>().State.CurrentValue, Is.EqualTo(CheatState.Ready));
             Assert.That(container.Resolve<InterruptedMatch>(), Is.SameAs(initializables.OfType<InterruptedMatch>().Single()));
             Assert.That(initializables, Has.None.InstanceOf<MatchRecorder>());
             Assert.That(initializables, Has.Exactly(1).InstanceOf<AudioService>());

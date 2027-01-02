@@ -36,6 +36,9 @@ namespace Durak.Client.Infrastructure.Network
         public UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation) =>
             SendAsync(UnityWebRequest.kHttpVerbPUT, "/v1/looks", look, cancellation);
 
+        public UniTask PostCheatAsync(Cheat cheat, CancellationToken cancellation) =>
+            SendAsync(UnityWebRequest.kHttpVerbPOST, "/v1/cheats", cheat, cancellation);
+
         private async UniTask<T> GetAsync<T>(string path, CancellationToken cancellation) =>
             ApiJson.Read<T>(await RequestAsync(UnityWebRequest.kHttpVerbGET, path, bodyOrNull: null, cancellation));
 

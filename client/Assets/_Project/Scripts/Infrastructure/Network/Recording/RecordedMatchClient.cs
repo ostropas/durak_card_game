@@ -65,6 +65,8 @@ namespace Durak.Client.Infrastructure.Network.Recording
 
         public UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation) => UniTask.Never(cancellation);
 
+        public UniTask PostCheatAsync(Cheat cheat, CancellationToken cancellation) => UniTask.Never(cancellation);
+
         public void Dispose()
         {
             _nextMessage.Dispose();

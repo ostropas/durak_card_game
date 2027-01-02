@@ -1,4 +1,5 @@
 using Durak.Client.Infrastructure.Network;
+using Durak.Client.MainMenu.Cheats;
 using Durak.Client.MainMenu.Profile;
 using Durak.Client.Root.Player;
 using Durak.Contracts;
@@ -140,6 +141,16 @@ namespace Durak.Client.Tests.EditMode
 
             Assert.That(_view.Failed, Is.False);
             Assert.That(_api.Profiles, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void TheCheatsButton_IsShownInADevelopmentBuild_AndOpensTheirWindow()
+        {
+            Assert.That(_view.CheatsShown, Is.True);
+
+            _view.Cheats.OnNext(Unit.Default);
+
+            Assert.That(_windows.Opened, Is.EqualTo(new[] { typeof(CheatsPresenter) }));
         }
 
         [Test]
