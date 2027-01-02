@@ -177,6 +177,8 @@ namespace Durak.Client.Tests.EditMode
 
             public UniTask GoToGameplay(IProgress<float> progress, CancellationToken cancellation) => Load("gameplay");
 
+            public UniTask ShowLaunchAsync(CancellationToken cancellation) => throw new NotSupportedException();
+
             public void Show() => Steps.Add("show");
 
             public UniTask DarkenAsync(CancellationToken cancellation)

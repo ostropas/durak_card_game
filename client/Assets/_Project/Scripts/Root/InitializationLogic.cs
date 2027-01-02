@@ -47,7 +47,7 @@ namespace Durak.Client.Root
 
         private async UniTask Run(CancellationToken cancellation)
         {
-            _loadingScreen.Show();
+            var entrance = _loadingScreen.ShowLaunchAsync(cancellation);
 
             var stageCount = _steps.Count + 1f;
             for (var i = 0; i < _steps.Count; i++)
@@ -56,6 +56,7 @@ namespace Durak.Client.Root
                 _loadingScreen.Report((i + 1) / stageCount);
             }
 
+            await entrance;
             var sceneProgress = new ProgressRange(_loadingScreen, _steps.Count / stageCount, 1f);
             await _navigation.LaunchAsync(sceneProgress, cancellation);
         }

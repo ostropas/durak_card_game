@@ -27,6 +27,7 @@ namespace Durak.Client.Infrastructure.Loading
         [SerializeField] private RectTransform _progressFill;
         [SerializeField] private CanvasGroup _content;
         [SerializeField] private CanvasGroup _shade;
+        [SerializeField] private LoadingPictures _pictures;
 
         private ISettingsModel _settings;
         private IMotionScheduler _scheduler;
@@ -48,6 +49,12 @@ namespace Durak.Client.Infrastructure.Loading
             Report(0f);
             Fade(0f);
             gameObject.SetActive(true);
+        }
+
+        public UniTask ShowLaunchAsync(CancellationToken cancellation)
+        {
+            Show();
+            return _settings.PerformanceMode.CurrentValue ? UniTask.CompletedTask : _pictures.EnterAsync(cancellation);
         }
 
         public async UniTask DarkenAsync(CancellationToken cancellation)
