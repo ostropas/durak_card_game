@@ -44,7 +44,7 @@ namespace Durak.Client.Tests.EditMode
 
             await logic.StartAsync(CancellationToken.None);
 
-            Assert.That(_log, Is.EqualTo(new[] { "show", "first", "second", "main menu", "hide" }));
+            Assert.That(_log, Is.EqualTo(new[] { "launch", "first", "second", "main menu", "hide" }));
         });
 
         [UnityTest]
@@ -60,6 +60,20 @@ namespace Durak.Client.Tests.EditMode
         });
 
         [UnityTest]
+        public IEnumerator StartAsync_WhenTheStepsEndFirst_OpensMainMenuOnceThePicturesAreIn() => UniTask.ToCoroutine(async () =>
+        {
+            var pictures = new UniTaskCompletionSource();
+            _loadingScreen.Pictures = pictures.Task;
+            var start = CreateLogic(new RecordingStep("first", _log)).StartAsync(CancellationToken.None);
+            Assert.That(_log, Is.EqualTo(new[] { "launch", "first" }));
+
+            pictures.TrySetResult();
+            await start;
+
+            Assert.That(_log, Is.EqualTo(new[] { "launch", "first", "main menu", "hide" }));
+        });
+
+        [UnityTest]
         public IEnumerator StartAsync_WhenStepFails_LogsException_AndStopsBeforeMainMenu() => UniTask.ToCoroutine(async () =>
         {
             var failure = new InvalidOperationException("catalog missing");
@@ -68,7 +82,7 @@ namespace Durak.Client.Tests.EditMode
             await logic.StartAsync(CancellationToken.None);
 
             Assert.That(_logHandler.Exceptions, Is.EqualTo(new[] { failure }));
-            Assert.That(_log, Is.EqualTo(new[] { "show", "first" }));
+            Assert.That(_log, Is.EqualTo(new[] { "launch", "first" }));
         });
 
         [UnityTest]
@@ -80,7 +94,7 @@ namespace Durak.Client.Tests.EditMode
             await logic.StartAsync(cancellation.Token);
 
             Assert.That(_logHandler.Exceptions, Is.Empty);
-            Assert.That(_log, Is.EqualTo(new[] { "show" }));
+            Assert.That(_log, Is.EqualTo(new[] { "launch" }));
         });
 
         [UnityTest]
@@ -177,6 +191,14 @@ namespace Durak.Client.Tests.EditMode
             public FakeLoadingScreen(List<string> log) => _log = log;
 
             public List<float> Progress { get; } = new();
+
+            public UniTask Pictures { get; set; } = UniTask.CompletedTask;
+
+            public UniTask ShowLaunchAsync(CancellationToken cancellation)
+            {
+                _log.Add("launch");
+                return Pictures;
+            }
 
             public void Show() => _log.Add("show");
 
