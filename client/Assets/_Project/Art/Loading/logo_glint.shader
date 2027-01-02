@@ -68,8 +68,8 @@ Shader "Durak/Logo Glint"
                 half4 picture = tex2D(_MainTex, at.uv) * at.color;
                 float away = abs(at.uv.x - at.uv.y * _GlintSlant - _GlintAt) / _GlintWidth;
                 half glint = 1 - smoothstep(0, 1, away);
-                // By the brightness of the picture: the dark rim and the shadow of the letters don't shine.
-                picture.rgb += _GlintColor.rgb * (_GlintStrength * glint * picture.g);
+                half brightness = picture.g;
+                picture.rgb += _GlintColor.rgb * (_GlintStrength * glint * brightness);
                 return picture;
             }
             ENDHLSL
