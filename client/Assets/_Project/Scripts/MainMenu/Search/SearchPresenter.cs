@@ -48,7 +48,7 @@ namespace Durak.Client.MainMenu.Search
                     _view.Hide();
                     break;
                 case SearchStage.Looking:
-                    _view.ShowLooking();
+                    _view.ShowLooking(canCancel: !search.IsForTutorial);
                     break;
                 case SearchStage.FoundPlayer:
                     _view.ShowOpponent(search.FoundPlayer.Nickname, search.FoundPlayer.Avatar);

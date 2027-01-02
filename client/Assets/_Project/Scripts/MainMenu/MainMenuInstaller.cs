@@ -11,6 +11,7 @@ using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.MainMenu.Shop;
+using Durak.Client.MainMenu.Tutorial;
 using Durak.Client.MainMenu.Wallet;
 using Durak.Client.Root.Looks;
 using Durak.Client.UI.Looks;
@@ -39,6 +40,7 @@ namespace Durak.Client.MainMenu
             LookPictures lookPictures,
             FeltView felt,
             SearchView search,
+            TutorialInviteView tutorial,
             RectTransform windows)
         {
             builder.Register<MainMenuNavigation>(Lifetime.Singleton);
@@ -64,6 +66,7 @@ namespace Durak.Client.MainMenu
             builder.RegisterViewPresenter<IEventsView, EventsView, EventsPresenter>(events);
             builder.RegisterViewPresenter<IShopView, ShopView, ShopPresenter>(shop);
             builder.RegisterViewPresenter<ISearchView, SearchView, SearchPresenter>(search);
+            builder.RegisterViewPresenter<ITutorialInviteView, TutorialInviteView, TutorialInvitePresenter>(tutorial);
             builder.RegisterViewPresenter<FeltView, FeltView, FeltPresenter>(felt);
         }
 

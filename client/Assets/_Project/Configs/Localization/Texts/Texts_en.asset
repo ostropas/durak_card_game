@@ -157,6 +157,46 @@ MonoBehaviour:
   - rid: 2655961172587577602
   - rid: 2655961172587577603
   - rid: 2655961172587577604
+  - rid: 2655961172587577658
+  - rid: 2655961172587577659
+  - rid: 2655961172587577660
+  - rid: 2655961172587577661
+  - rid: 2655961172587577662
+  - rid: 2655961172587577663
+  - rid: 2655961172587577664
+  - rid: 2655961172587577665
+  - rid: 2655961172587577666
+  - rid: 2655961172587577667
+  - rid: 2655961172587577668
+  - rid: 2655961172587577669
+  - rid: 2655961172587577670
+  - rid: 2655961172587577671
+  - rid: 2655961172587577672
+  - rid: 2655961172587577673
+  - rid: 2655961172587577674
+  - rid: 2655961172587577675
+  - rid: 2655961172587577676
+  - rid: 2655961172587577677
+  - rid: 2655961172587577678
+  - rid: 2655961172587577679
+  - rid: 2655961172587577680
+  - rid: 2655961172587577681
+  - rid: 2655961172587577682
+  - rid: 2655961172587577683
+  - rid: 2655961172587577684
+  - rid: 2655961172587577685
+  - rid: 2655961172587577686
+  - rid: 2655961172587577687
+  - rid: 2655961172587577688
+  - rid: 2655961172587577689
+  - rid: 2655961172587577690
+  - rid: 2655961172587577691
+  - rid: 2655961172587577692
+  - rid: 2655961172587577693
+  - rid: 2655961172587577694
+  - rid: 2655961172587577695
+  - rid: 2655961172587577696
+  - rid: 2655961172587577697
   references:
     version: 2
     RefIds:
@@ -1148,3 +1188,283 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: OK
+    - rid: 2655961172587577658
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552203628544
+        m_Metadata:
+          m_Items: []
+        m_Value: New to Durak?
+    - rid: 2655961172587577659
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211456
+        m_Metadata:
+          m_Items: []
+        m_Value: Play one match against the bot and learn the rules as you go. It's free.
+    - rid: 2655961172587577660
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211457
+        m_Metadata:
+          m_Items: []
+        m_Value: Tap PLAY
+    - rid: 2655961172587577661
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211458
+        m_Metadata:
+          m_Items: []
+        m_Value: Skip tutorial
+    - rid: 2655961172587577662
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211459
+        m_Metadata:
+          m_Items: []
+        m_Value: Get rid of your cards
+    - rid: 2655961172587577663
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211460
+        m_Metadata:
+          m_Items: []
+        m_Value: The last player left with cards is the durak, the fool.
+    - rid: 2655961172587577664
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211461
+        m_Metadata:
+          m_Items: []
+        m_Value: The trump suit
+    - rid: 2655961172587577665
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211462
+        m_Metadata:
+          m_Items: []
+        m_Value: The open card under the deck shows it. A trump beats any card of another suit.
+    - rid: 2655961172587577666
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211463
+        m_Metadata:
+          m_Items: []
+        m_Value: You go first
+    - rid: 2655961172587577667
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211464
+        m_Metadata:
+          m_Items: []
+        m_Value: You hold the lowest trump, so you attack. Start with your lowest card.
+    - rid: 2655961172587577668
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211465
+        m_Metadata:
+          m_Items: []
+        m_Value: Throw in a card
+    - rid: 2655961172587577669
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211466
+        m_Metadata:
+          m_Items: []
+        m_Value: The bot beat it with a higher card of the same suit. You can add any card whose rank is on the table.
+    - rid: 2655961172587577670
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211467
+        m_Metadata:
+          m_Items: []
+        m_Value: End the attack
+    - rid: 2655961172587577671
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211468
+        m_Metadata:
+          m_Items: []
+        m_Value: Everything is beaten and you have nothing to add. Beaten cards leave the game.
+    - rid: 2655961172587577672
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211469
+        m_Metadata:
+          m_Items: []
+        m_Value: Back to six cards
+    - rid: 2655961172587577673
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211470
+        m_Metadata:
+          m_Items: []
+        m_Value: After each round both of you draw up to six. The bot beat your attack, so now it attacks.
+    - rid: 2655961172587577674
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211471
+        m_Metadata:
+          m_Items: []
+        m_Value: Beat the bot's card
+    - rid: 2655961172587577675
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211472
+        m_Metadata:
+          m_Items: []
+        m_Value: Play a higher card of the same suit.
+    - rid: 2655961172587577676
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211473
+        m_Metadata:
+          m_Items: []
+        m_Value: Use a trump
+    - rid: 2655961172587577677
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211474
+        m_Metadata:
+          m_Items: []
+        m_Value: The bot threw in a card, and you have no higher one of that suit. Even your lowest trump beats it.
+    - rid: 2655961172587577678
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211475
+        m_Metadata:
+          m_Items: []
+        m_Value: Now play your own way
+    - rid: 2655961172587577679
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211476
+        m_Metadata:
+          m_Items: []
+        m_Value: You beat everything, so you attack again. New rules are explained when you need them.
+    - rid: 2655961172587577680
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211477
+        m_Metadata:
+          m_Items: []
+        m_Value: Pass the attack on
+    - rid: 2655961172587577681
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552216211478
+        m_Metadata:
+          m_Items: []
+        m_Value: You have a card of the same rank. Put it beside, and the bot must beat them all.
+    - rid: 2655961172587577682
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405760
+        m_Metadata:
+          m_Items: []
+        m_Value: Nothing to beat it with?
+    - rid: 2655961172587577683
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405761
+        m_Metadata:
+          m_Items: []
+        m_Value: Then take the cards from the table. The bot attacks again after that.
+    - rid: 2655961172587577684
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405762
+        m_Metadata:
+          m_Items: []
+        m_Value: The bot is taking
+    - rid: 2655961172587577685
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405763
+        m_Metadata:
+          m_Items: []
+        m_Value: You can give it more cards of the same rank, or stop here.
+    - rid: 2655961172587577686
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405764
+        m_Metadata:
+          m_Items: []
+        m_Value: The deck is empty
+    - rid: 2655961172587577687
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405765
+        m_Metadata:
+          m_Items: []
+        m_Value: No one draws any more. Play your last cards before the bot does.
+    - rid: 2655961172587577688
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405766
+        m_Metadata:
+          m_Items: []
+        m_Value: Next
+    - rid: 2655961172587577689
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405767
+        m_Metadata:
+          m_Items: []
+        m_Value: Let's play
+    - rid: 2655961172587577690
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405768
+        m_Metadata:
+          m_Items: []
+        m_Value: Drag it onto the table
+    - rid: 2655961172587577691
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405769
+        m_Metadata:
+          m_Items: []
+        m_Value: Drag yours onto the table
+    - rid: 2655961172587577692
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405770
+        m_Metadata:
+          m_Items: []
+        m_Value: Drag it onto the bot's card
+    - rid: 2655961172587577693
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405771
+        m_Metadata:
+          m_Items: []
+        m_Value: Drag it onto the new card
+    - rid: 2655961172587577694
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405772
+        m_Metadata:
+          m_Items: []
+        m_Value: Drag it to the empty place
+    - rid: 2655961172587577695
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405773
+        m_Metadata:
+          m_Items: []
+        m_Value: Tap DONE
+    - rid: 2655961172587577696
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405774
+        m_Metadata:
+          m_Items: []
+        m_Value: Tap TAKE
+    - rid: 2655961172587577697
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1361552220405775
+        m_Metadata:
+          m_Items: []
+        m_Value: Add a card or tap DONE

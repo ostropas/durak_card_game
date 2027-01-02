@@ -11,6 +11,7 @@ using Durak.Client.Gameplay.Match;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Table;
 using Durak.Client.Gameplay.TurnTimer;
+using Durak.Client.Gameplay.Tutorial;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Network;
 using Durak.Contracts;
@@ -115,6 +116,14 @@ namespace Durak.Client.Tests.EditMode
 
         public void Show(IReadOnlyList<HandCard> cards, MatchMotion motion) => (Shown, Motion) = (cards, motion);
 
+        public void TakeFromFingers()
+        {
+            if (_held != null)
+            {
+                PutBack();
+            }
+        }
+
         private void LetGo(CardDrop drop)
         {
             if (_held != drop.Card)
@@ -160,6 +169,20 @@ namespace Durak.Client.Tests.EditMode
         public void ShowTakeBack(string label) => TakeBack = label;
 
         public void HideTakeBack() => TakeBack = null;
+    }
+
+    internal sealed class FakeTutorialView : ITutorialView
+    {
+        public readonly Subject<Unit> Next = new();
+        public TutorialHint Hint;
+        public string Text;
+
+        public Observable<Unit> NextClicked => Next;
+
+        public void Show(TutorialHint hint, string title, string body, string whatToDo) =>
+            (Hint, Text) = (hint, $"{title}: {body} [{whatToDo}]");
+
+        public void Hide() => (Hint, Text) = (null, null);
     }
 
     internal sealed class FakeTurnTimerView : ITurnTimerView
@@ -233,8 +256,9 @@ namespace Durak.Client.Tests.EditMode
             SeatClock clock = null,
             bool againstBot = false,
             int deck = 12,
+            int discard = 4,
             params MatchEvent[] events) =>
-            new(version, events, View(hand, table, defending, phase, loser, deck), actions ?? Array.Empty<MatchAction>(), clock, Seats(againstBot)[0]);
+            new(version, events, View(hand, table, defending, phase, loser, deck, discard), actions ?? Array.Empty<MatchAction>(), clock, Seats(againstBot)[0]);
 
         public static MatchSeat[] Seats(bool againstBot, int seat = 1)
         {
@@ -249,7 +273,8 @@ namespace Durak.Client.Tests.EditMode
             bool defending = false,
             MatchPhase phase = MatchPhase.Attack,
             int? loser = null,
-            int deck = 12) =>
+            int deck = 12,
+            int discard = 4) =>
             new(
                 1,
                 hand ?? Array.Empty<Card>(),
@@ -257,7 +282,7 @@ namespace Durak.Client.Tests.EditMode
                 table ?? Array.Empty<TableSlot>(),
                 new Card(Rank.Nine, Suit.Diamonds),
                 deck,
-                4,
+                discard,
                 defending ? 0 : 1,
                 defending ? 1 : 0,
                 phase,

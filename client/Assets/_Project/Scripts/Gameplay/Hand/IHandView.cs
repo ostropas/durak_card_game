@@ -13,5 +13,6 @@ namespace Durak.Client.Gameplay.Hand
         Observable<Card> CardPutBack { get; }
         Observable<CardDrop> CardDropped { get; }
         void Show(IReadOnlyList<HandCard> cards, MatchMotion motion);
+        void TakeFromFingers();
     }
 }

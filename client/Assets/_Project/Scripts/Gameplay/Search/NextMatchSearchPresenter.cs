@@ -52,7 +52,7 @@ namespace Durak.Client.Gameplay.Search
                     _view.Hide();
                     break;
                 case NextMatchStage.Looking:
-                    _view.ShowLooking();
+                    _view.ShowLooking(canCancel: true);
                     break;
                 case NextMatchStage.FoundPlayer:
                     _view.ShowOpponent(search.FoundPlayer.Nickname, search.FoundPlayer.Avatar);

@@ -8,6 +8,7 @@ using Durak.Client.MainMenu.Play;
 using Durak.Client.MainMenu.Search;
 using Durak.Client.Root.Player;
 using Durak.Client.Root.Tables;
+using Durak.Client.Root.Tutorial;
 using Durak.Client.UI.Looks;
 using Durak.Contracts;
 using NUnit.Framework;
@@ -45,6 +46,7 @@ namespace Durak.Client.Tests.EditMode
         private FakeTimeProvider _time;
         private TableCatalog _catalog;
         private OpponentSearch _search;
+        private TutorialModel _tutorial;
         private FakeTexts _texts;
         private LookPictures _pictures;
         private FakeHomeView _view;
@@ -63,6 +65,8 @@ namespace Durak.Client.Tests.EditMode
             _catalog.Initialize();
             _search = new OpponentSearch(_client, _connection, new FakeSceneNavigation(), _time, _lifetime);
             _search.Initialize();
+            _tutorial = new TutorialModel(_client, _lifetime);
+            _tutorial.Initialize();
             _texts = new FakeTexts();
             _pictures = ShopGoods.Pictures();
             _view = new FakeHomeView();
@@ -73,6 +77,7 @@ namespace Durak.Client.Tests.EditMode
         {
             _lifetime.Dispose();
             _search.Dispose();
+            _tutorial.Dispose();
             _catalog.Dispose();
         }
 
@@ -88,6 +93,42 @@ namespace Durak.Client.Tests.EditMode
             Initialize();
 
             Assert.That(_view.OpenedAt, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void OfferedTutorial_OpensTheMenuAtTheFreeTableAndPlaysThere()
+        {
+            Welcome(isNewcomer: true);
+            Initialize();
+            Assert.That(_view.OpenedAt, Is.EqualTo(Free));
+
+            _view.Play.OnNext(Unit.Default);
+
+            Assert.That(_client.Sent[^1], Is.EqualTo((MessageType.QueueJoin, (object)new QueueJoin(FreeTable.Id, WantsTutorial: true))));
+        }
+
+        [Test]
+        public void TutorialOfferedOverAnotherTable_TurnsToTheFreeOne()
+        {
+            Initialize();
+            Assert.That(_view.OpenedAt, Is.EqualTo(Cheap));
+            Assert.That(_view.TurnedTo, Is.Empty);
+
+            Welcome(isNewcomer: true);
+
+            Assert.That(_view.TurnedTo, Is.EqualTo(new[] { Free }));
+        }
+
+        [Test]
+        public void SkippedTutorial_LeavesAnOrdinaryGameAtTheFreeTable()
+        {
+            Welcome(isNewcomer: true);
+            Initialize();
+
+            _tutorial.SkipUntilNextLaunch();
+            _view.Play.OnNext(Unit.Default);
+
+            Assert.That(_client.Sent[^1], Is.EqualTo((MessageType.QueueJoin, (object)new QueueJoin(FreeTable.Id))));
         }
 
         [Test]
@@ -320,6 +361,9 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(_search.State.CurrentValue.Stage, Is.Not.EqualTo(SearchStage.Looking));
         }
 
+        private void Welcome(bool isNewcomer) =>
+            _client.Receive(MessageType.Welcome, new Welcome(Guid.Empty, ActiveMatchId: null, isNewcomer));
+
         private void Initialize()
         {
             _api.Answer(FreeTable, CheapTable, RatedTable);
@@ -329,7 +373,7 @@ namespace Durak.Client.Tests.EditMode
         private void OpenTheMenu()
         {
             var access = new TableAccess(_catalog, _profile, _wallet, _connection, _texts);
-            new HomePresenter(_view, _catalog, access, _search, _profile, _pictures, _lifetime).Initialize();
+            new HomePresenter(_view, _catalog, access, _search, _tutorial, _profile, _pictures, _lifetime).Initialize();
         }
     }
 }

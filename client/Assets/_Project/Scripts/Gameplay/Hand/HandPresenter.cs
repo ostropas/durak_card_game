@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Match;
+using Durak.Client.Gameplay.Tutorial;
 using Durak.Contracts;
 using R3;
 using VContainer.Unity;
@@ -15,14 +16,16 @@ namespace Durak.Client.Gameplay.Hand
         private readonly IMatchModel _model;
         private readonly MatchPlayback _playback;
         private readonly CardPlay _play;
+        private readonly TutorialGuide _guide;
         private readonly IScopeLifetime _lifetime;
 
-        public HandPresenter(IHandView view, IMatchModel model, MatchPlayback playback, CardPlay play, IScopeLifetime lifetime)
+        public HandPresenter(IHandView view, IMatchModel model, MatchPlayback playback, CardPlay play, TutorialGuide guide, IScopeLifetime lifetime)
         {
             _view = view;
             _model = model;
             _playback = playback;
             _play = play;
+            _guide = guide;
             _lifetime = lifetime;
         }
 
@@ -52,6 +55,11 @@ namespace Durak.Client.Gameplay.Hand
 
             _view.CardDropped
                 .Subscribe(_play, static (drop, play) => play.Drop(drop.Card, drop.OntoOrNull, drop.IsOverTable))
+                .AddTo(_lifetime);
+
+            _guide.HintOrNull
+                .Where(static hint => hint is { StopsTheGame: true })
+                .Subscribe(_view, static (_, view) => view.TakeFromFingers())
                 .AddTo(_lifetime);
         }
 

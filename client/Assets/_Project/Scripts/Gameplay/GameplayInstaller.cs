@@ -9,6 +9,7 @@ using Durak.Client.Gameplay.Opponent;
 using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Search;
 using Durak.Client.Gameplay.Table;
+using Durak.Client.Gameplay.Tutorial;
 using Durak.Client.Gameplay.TurnTimer;
 using Durak.Client.Infrastructure.Mvp;
 using Durak.Client.Root.Looks;
@@ -39,12 +40,14 @@ namespace Durak.Client.Gameplay
             RectTransform windows,
             CardPool cards,
             LookPictures lookPictures,
-            FeltView felt)
+            FeltView felt,
+            TutorialView tutorial)
         {
             builder.RegisterEntryPoint<MatchService>();
             builder.RegisterEntryPoint<MatchPlayback>().AsSelf();
             builder.RegisterEntryPoint<CardPlay>().AsSelf();
             builder.RegisterEntryPoint<MatchSounds>();
+            builder.RegisterEntryPoint<TutorialGuide>().AsSelf();
             builder.Register<MatchText>(Lifetime.Singleton);
             builder.RegisterInstance(lookPictures);
 
@@ -65,6 +68,7 @@ namespace Durak.Client.Gameplay
             builder.RegisterViewPresenter<ConnectionOverlay, ConnectionOverlay, ConnectionOverlayPresenter>(connectionOverlay);
             builder.RegisterViewPresenter<CardPool, CardPool, CardBackPresenter>(cards);
             builder.RegisterViewPresenter<FeltView, FeltView, FeltPresenter>(felt);
+            builder.RegisterViewPresenter<ITutorialView, TutorialView, TutorialPresenter>(tutorial);
         }
     }
 }

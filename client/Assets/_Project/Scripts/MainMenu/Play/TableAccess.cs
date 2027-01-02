@@ -1,3 +1,4 @@
+using System.Linq;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Infrastructure.Network;
 using Durak.Client.MainMenu.Connection;
@@ -37,6 +38,8 @@ namespace Durak.Client.MainMenu.Play
 
         private int Rating => _profile.Profile.CurrentValue.Rating;
         private long Coins => _wallet.Coins.CurrentValue;
+
+        public CatalogTable FreeTableOrNull() => _catalog.Tables.CurrentValue.FirstOrDefault(static table => table.Entry == 0);
 
         public bool IsLocked(CatalogTable table) => Rating < table.MinRating;
 

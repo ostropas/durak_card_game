@@ -77,14 +77,14 @@ namespace Durak.Client.UI.Search
             }
         }
 
-        public void ShowLooking()
+        public void ShowLooking(bool canCancel)
         {
             StopMotion();
             _pair.SetActive(true);
             _refusal.SetActive(false);
             _looking.SetActive(true);
             _opponent.gameObject.SetActive(false);
-            _cancel.gameObject.SetActive(true);
+            _cancel.gameObject.SetActive(canCancel);
             _group.blocksRaycasts = true;
             gameObject.SetActive(true);
             if (!IsAnimated)

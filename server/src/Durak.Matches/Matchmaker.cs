@@ -8,13 +8,18 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
     private readonly Lock _gate = new();
     private readonly Dictionary<PlayerId, Search> _searches = [];
 
-    public async Task<QueueRefusalReason?> JoinAsync(PlayerId player, object connection, int? tableId, CancellationToken cancellationToken)
+    public async Task<QueueRefusalReason?> JoinAsync(PlayerId player, object connection, int? tableId, bool wantsTutorial, CancellationToken cancellationToken)
     {
         var participant = new Participant(player, connection);
         var join = new Search(participant);
         lock (_gate)
         {
             Stop(player);
+            if (tableId is not null)
+            {
+                matches.AbandonTutorial(player);
+            }
+
             if (matches.TryRejoin(participant))
             {
                 return null;
@@ -31,6 +36,7 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
         var terms = await tables.FindOpenAsync(tableId.Value, cancellationToken);
         var profile = await ReadProfileAsync(player, cancellationToken);
         var refusal = terms is null ? QueueRefusalReason.TableClosed : terms.RefusalFor(profile);
+        var isTutorial = wantsTutorial && terms is { Entry: 0 } && await players.IsNewcomerAsync(player, cancellationToken);
 
         lock (_gate)
         {
@@ -50,7 +56,14 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
                 return refusal;
             }
 
-            Seat(new SeatedPlayer(participant, profile.ToPublic()), terms.Table);
+            var seated = new SeatedPlayer(participant, profile.ToPublic());
+            if (isTutorial)
+            {
+                Wait(new Waiting(seated, terms.Table, isTutorial: true), options.TutorialBotDelay);
+                return null;
+            }
+
+            Seat(seated, terms.Table);
             return null;
         }
     }
@@ -73,28 +86,27 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
 
     private void Seat(SeatedPlayer player, MatchTable table)
     {
-        var waiting = _searches.Values.OfType<Waiting>().FirstOrDefault(search => search.Table.Id == table.Id);
+        var waiting = _searches.Values.OfType<Waiting>().FirstOrDefault(search => !search.IsTutorial && search.Table.Id == table.Id);
         if (waiting is null)
         {
-            Wait(player, table);
+            Wait(new Waiting(player, table), options.BotDelay);
             return;
         }
 
         Stop(waiting.Participant.Player);
         if (matches.TryRejoin(waiting.Participant))
         {
-            Wait(player, table);
+            Wait(new Waiting(player, table), options.BotDelay);
             return;
         }
 
         matches.Start(table, waiting.Player, player);
     }
 
-    private void Wait(SeatedPlayer player, MatchTable table)
+    private void Wait(Waiting search, TimeSpan botDelay)
     {
-        var search = new Waiting(player, table);
-        _searches[player.Participant.Player] = search;
-        search.BotTimer = time.CreateTimer(_ => PlayAgainstBot(search), null, options.BotDelay, Timeout.InfiniteTimeSpan);
+        _searches[search.Participant.Player] = search;
+        search.BotTimer = time.CreateTimer(_ => PlayAgainstBot(search), null, botDelay, Timeout.InfiniteTimeSpan);
     }
 
     private void PlayAgainstBot(Waiting search)
@@ -107,10 +119,18 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
             }
 
             Stop(search.Participant.Player);
-            if (!matches.TryRejoin(search.Participant))
+            if (matches.TryRejoin(search.Participant))
             {
-                matches.Start(search.Table, search.Player);
+                return;
             }
+
+            if (search.IsTutorial)
+            {
+                matches.StartTutorial(search.Table, search.Player);
+                return;
+            }
+
+            matches.Start(search.Table, search.Player);
         }
     }
 
@@ -132,11 +152,13 @@ public sealed class Matchmaker(MatchRegistry matches, ITableCatalog tables, IPla
         public Participant Participant { get; } = participant;
     }
 
-    private sealed class Waiting(SeatedPlayer player, MatchTable table) : Search(player.Participant)
+    private sealed class Waiting(SeatedPlayer player, MatchTable table, bool isTutorial = false) : Search(player.Participant)
     {
         public SeatedPlayer Player { get; } = player;
 
         public MatchTable Table { get; } = table;
+
+        public bool IsTutorial { get; } = isTutorial;
 
         public ITimer? BotTimer { get; set; }
     }

@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Match;
+using Durak.Client.Gameplay.Tutorial;
 using Durak.Client.Infrastructure.Localization;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tutorial;
 using Durak.Contracts;
 using R3;
 using VContainer.Unity;
@@ -23,6 +25,8 @@ namespace Durak.Client.Gameplay.ActionBar
         private readonly IMatchService _match;
         private readonly CardPlay _play;
         private readonly IProfileModel _profile;
+        private readonly TutorialModel _tutorial;
+        private readonly TutorialGuide _guide;
         private readonly MatchText _matchText;
         private readonly ITexts _texts;
         private readonly ISceneNavigation _navigation;
@@ -39,6 +43,8 @@ namespace Durak.Client.Gameplay.ActionBar
             IMatchService match,
             CardPlay play,
             IProfileModel profile,
+            TutorialModel tutorial,
+            TutorialGuide guide,
             MatchText matchText,
             ITexts texts,
             ISceneNavigation navigation,
@@ -51,6 +57,8 @@ namespace Durak.Client.Gameplay.ActionBar
             _match = match;
             _play = play;
             _profile = profile;
+            _tutorial = tutorial;
+            _guide = guide;
             _matchText = matchText;
             _texts = texts;
             _navigation = navigation;
@@ -70,9 +78,11 @@ namespace Durak.Client.Gameplay.ActionBar
                     _play.Selected,
                     _model.IsMatchFound,
                     _model.NextMatchSearch,
+                    _guide.HintOrNull,
                     _texts.Language,
-                    static (shown, actions, selected, found, search, _) => (shown?.State, actions, selected, found, search.Stage))
-                .Subscribe(this, static (match, presenter) => presenter.Show(match.State, match.actions, match.selected, match.found, match.Stage))
+                    static (shown, actions, selected, found, search, hint, _) => (shown?.State, actions, selected, found, search.Stage, hint))
+                .Subscribe(this, static (match, presenter) =>
+                    presenter.Show(match.State, match.actions, match.selected, match.found, match.Stage, match.hint))
                 .AddTo(_lifetime);
 
             _view.ActionClicked
@@ -138,10 +148,17 @@ namespace Durak.Client.Gameplay.ActionBar
             _view.ShowTakeBack(_matchText.TakeBack(offerOrNull));
         }
 
-        private void Show(MatchState state, IReadOnlyList<MatchAction> actions, Card selected, bool isMatchFound, NextMatchStage search)
+        private void Show(
+            MatchState state,
+            IReadOnlyList<MatchAction> actions,
+            Card selected,
+            bool isMatchFound,
+            NextMatchStage search,
+            TutorialHint hint)
         {
             var isSearchOnItsOwnPanel = search != NextMatchStage.NotSearching;
-            _view.ShowStatus(isSearchOnItsOwnPanel ? "" : _matchText.Status(state, actions, selected, isMatchFound));
+            var isSaidElsewhere = isSearchOnItsOwnPanel || hint != null;
+            _view.ShowStatus(isSaidElsewhere ? "" : _matchText.Status(state, actions, selected, isMatchFound));
             var label = isSearchOnItsOwnPanel ? null : ButtonLabel(state, actions);
             if (label != _shown)
             {
@@ -162,7 +179,7 @@ namespace Durak.Client.Gameplay.ActionBar
         {
             if (state == null)
             {
-                return _texts.Get(TextId.Cancel);
+                return _tutorial.IsRunning.CurrentValue ? null : _texts.Get(TextId.Cancel);
             }
 
             return EndOfBout(actions)?.Kind switch

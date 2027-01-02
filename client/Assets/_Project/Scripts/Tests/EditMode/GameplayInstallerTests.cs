@@ -15,6 +15,7 @@ using Durak.Client.Gameplay.Result;
 using Durak.Client.Gameplay.Search;
 using Durak.Client.Gameplay.Table;
 using Durak.Client.Gameplay.TurnTimer;
+using Durak.Client.Gameplay.Tutorial;
 using Durak.Client.Infrastructure.Assets;
 using Durak.Client.Infrastructure.Audio;
 using Durak.Client.Infrastructure.Input;
@@ -24,6 +25,7 @@ using Durak.Client.Infrastructure.Settings;
 using Durak.Client.Root.Looks;
 using Durak.Client.Root.Navigation;
 using Durak.Client.Root.Player;
+using Durak.Client.Root.Tutorial;
 using Durak.Client.UI.Looks;
 using Durak.Client.UI.Search;
 using Durak.Client.UI.Widgets;
@@ -82,11 +84,31 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<MatchMenuOpener>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<CardBackPresenter>());
             Assert.That(entryPoints, Has.Exactly(1).InstanceOf<FeltPresenter>());
+            Assert.That(entryPoints, Has.Exactly(1).InstanceOf<TutorialPresenter>());
             Assert.That(container.Resolve<IReadOnlyList<IAsyncStartable>>(), Has.Exactly(1).InstanceOf<MatchSounds>());
             Assert.That(container.Resolve<IMatchModel>(), Is.SameAs(entryPoints.OfType<MatchService>().Single()));
             Assert.That(container.Resolve<IMatchService>(), Is.SameAs(container.Resolve<IMatchModel>()));
             Assert.That(container.Resolve<CardPlay>(), Is.SameAs(entryPoints.OfType<CardPlay>().Single()));
+            Assert.That(container.Resolve<TutorialGuide>(), Is.SameAs(entryPoints.OfType<TutorialGuide>().Single()));
             Assert.That(container.Resolve<TableExit>(), Is.SameAs(container.Resolve<TableExit>()));
+        }
+
+        [Test]
+        public void GameplayScope_PlaysAPlaylistOfAddressableTracks()
+        {
+            WithGameplayScene(scene =>
+            {
+                var scope = scene.GetRootGameObjects().Select(root => root.GetComponent<GameplayLifetimeScope>()).Single(found => found);
+                var playlist = (MusicPlaylist)new SerializedObject(scope).FindProperty("_music").objectReferenceValue;
+
+                Assert.That(playlist, Is.Not.Null);
+                Assert.That(playlist.Tracks, Is.Not.Empty);
+                var addressables = UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings;
+                foreach (var track in playlist.Tracks)
+                {
+                    Assert.That(addressables.FindAssetEntry(track.AssetGUID), Is.Not.Null, track.AssetGUID);
+                }
+            });
         }
 
         [Test]
@@ -110,6 +132,7 @@ namespace Durak.Client.Tests.EditMode
             var builder = new ContainerBuilder();
             builder.RegisterEntryPointExceptionHandler(onError);
             builder.RegisterInstance<IRealtimeClient>(new FakeRealtimeClient());
+            builder.RegisterEntryPoint<TutorialModel>().AsSelf();
             builder.RegisterInstance<IConnectionStatusModel>(new FakeConnectionStatus(ConnectionStatus.Connected));
             builder.RegisterInstance<ISceneNavigation>(new FakeSceneNavigation());
             builder.RegisterInstance<ILogger>(new Logger(new RecordingLogHandler()));
@@ -142,20 +165,30 @@ namespace Durak.Client.Tests.EditMode
                 (RectTransform)canvas.transform.Find("Windows"),
                 canvas.GetComponentInChildren<CardPool>(true),
                 _pictures,
-                canvas.GetComponentInChildren<FeltView>(true));
+                canvas.GetComponentInChildren<FeltView>(true),
+                canvas.GetComponentInChildren<TutorialView>(true));
             return builder.Build();
         }
 
         // A copy in a preview scene, so painting it never dirties the scene the Editor has open.
         private GameObject CopyCanvas()
         {
+            GameObject canvas = null;
+            WithGameplayScene(scene =>
+            {
+                canvas = Object.Instantiate(scene.GetRootGameObjects().First(root => root.GetComponent<Canvas>()));
+                SceneManager.MoveGameObjectToScene(canvas, _preview);
+            });
+            return canvas;
+        }
+
+        private static void WithGameplayScene(Action<Scene> inspect)
+        {
             var wasLoaded = SceneManager.GetSceneByPath(ScenePath).isLoaded;
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             try
             {
-                var canvas = Object.Instantiate(scene.GetRootGameObjects().First(root => root.GetComponent<Canvas>()));
-                SceneManager.MoveGameObjectToScene(canvas, _preview);
-                return canvas;
+                inspect(scene);
             }
             finally
             {

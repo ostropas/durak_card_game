@@ -25,6 +25,7 @@ public sealed class MatchHost
     private readonly MatchOptions _options;
     private readonly IRandomSource _botPace;
     private volatile bool _isOver;
+    private bool _isVoid;
     private bool _isDealt;
     private long _turnStartedAt;
     private ITimer? _seatingTimer;
@@ -54,9 +55,12 @@ public sealed class MatchHost
         _time = time;
         _options = options;
         _botPace = botPace;
+        IsTutorial = Tutorial.IsDealtFrom(seed);
     }
 
     public Guid Id { get; }
+
+    public bool IsTutorial { get; }
 
     public int StateVersion { get; private set; }
 
@@ -96,17 +100,23 @@ public sealed class MatchHost
         _mailbox.Writer.TryWrite(new Post.Concede(player));
     }
 
-    public Task<MatchResult> RunAsync()
+    public void Abandon()
+    {
+        _mailbox.Writer.TryWrite(new Post.Abandon());
+        Close();
+    }
+
+    public Task<MatchResult?> RunAsync()
     {
         return RunAsync(OpenTable);
     }
 
-    public Task<MatchResult> ResumeAsync(int stateVersion)
+    public Task<MatchResult?> ResumeAsync(int stateVersion)
     {
         return RunAsync(() => ReopenTable(stateVersion));
     }
 
-    private async Task<MatchResult> RunAsync(Action begin)
+    private async Task<MatchResult?> RunAsync(Action begin)
     {
         try
         {
@@ -117,7 +127,7 @@ public sealed class MatchHost
                 await HandleAsync(post);
             }
 
-            return MatchResult.Of(Id, _game, HumansBySeat(), _time.GetUtcNow());
+            return _isVoid ? null : MatchResult.Of(Id, _game, HumansBySeat(), _time.GetUtcNow());
         }
         finally
         {
@@ -168,6 +178,12 @@ public sealed class MatchHost
 
     private async Task HandleAsync(Post post)
     {
+        if (_isVoid)
+        {
+            TurnAwayFromVoidMatch(post);
+            return;
+        }
+
         switch (post)
         {
             case Post.Command(var player, var command):
@@ -194,6 +210,10 @@ public sealed class MatchHost
                 await EndAsConcededByAsync(player);
                 break;
 
+            case Post.Abandon:
+                await VoidAsync();
+                break;
+
             case Post.SeatingExpired:
                 await DealAsync();
                 break;
@@ -212,7 +232,7 @@ public sealed class MatchHost
     {
         MatchSeat[] seats = [.. _seats.Select(seat => new MatchSeat(seat.IsBot, seat.Profile))];
 
-        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats, _table.Id, _game.Seats.SeatOf(player)));
+        Send(player, MessageType.MatchFound, NoRequest, new MatchFound(Id, seats, _table.Id, _game.Seats.SeatOf(player), IsTutorial));
         if (_isDealt)
         {
             SendSnapshot(player);
@@ -279,10 +299,43 @@ public sealed class MatchHost
 
     private async Task LeaveSeatAsync(Participant participant)
     {
-        if (FindSeat(participant) is { } seat)
+        if (FindSeat(participant) is not { } seat)
         {
-            SetStatus(seat, SeatStatus.PlayedByBot);
-            await DealOnceEveryoneIsSeatedAsync();
+            return;
+        }
+
+        if (IsTutorial)
+        {
+            await VoidAsync();
+            return;
+        }
+
+        SetStatus(seat, SeatStatus.PlayedByBot);
+        await DealOnceEveryoneIsSeatedAsync();
+    }
+
+    private async Task VoidAsync()
+    {
+        if (_game.GetViewFor(_game.Seats[0]).Phase == GamePhase.Finished)
+        {
+            return;
+        }
+
+        if (_isDealt)
+        {
+            await WriteAsync(limit => _log.TryVoidAsync(Id, StateVersion + 1, limit));
+        }
+
+        _isVoid = true;
+        Close();
+    }
+
+    private void TurnAwayFromVoidMatch(Post post)
+    {
+        if (post is Post.Rejoin(var participant))
+        {
+            // The client reconnects and learns from the next Welcome that it has no match.
+            _messenger.Disconnect(participant.Player);
         }
     }
 
@@ -293,7 +346,8 @@ public sealed class MatchHost
             return;
         }
 
-        var returnTimer = _time.CreateTimer(_ => Leave(participant), null, _options.ReturnTime, Timeout.InfiniteTimeSpan);
+        var returnTime = IsTutorial ? _options.TutorialReturnTime : _options.ReturnTime;
+        var returnTimer = _time.CreateTimer(_ => Leave(participant), null, returnTime, Timeout.InfiniteTimeSpan);
         SetStatus(seat, SeatStatus.Disconnected);
         seat.ReturnTimer = returnTimer;
     }
@@ -330,7 +384,7 @@ public sealed class MatchHost
             return;
         }
 
-        if (_game.Check(player, command.Command) is { } rejection)
+        if (Check(player, command.Command) is { } rejection)
         {
             Reply(player, command, new CommandReply(CommandOutcome.Rejected, rejection.ToContract()));
             return;
@@ -345,6 +399,17 @@ public sealed class MatchHost
         var events = await PlayAsync(player, command.Command);
         Reply(player, command, new CommandReply(CommandOutcome.Accepted, null));
         Advance(events);
+    }
+
+    private Domain.RejectionReason? Check(PlayerId player, GameCommand command)
+    {
+        return _game.Check(player, command) ?? (IsTutorial && !Offer(player).Contains(command) ? Domain.RejectionReason.NotYourTurn : null);
+    }
+
+    private IReadOnlyList<GameCommand> Offer(PlayerId player)
+    {
+        var available = _game.GetAvailableActions(player);
+        return IsTutorial ? Tutorial.Offer(_game.GetViewFor(player), available) : available;
     }
 
     private async Task TakeBackAsync(PlayerId player, MatchCommand command)
@@ -456,7 +521,10 @@ public sealed class MatchHost
         var version = StateVersion;
         _turnTimer?.Dispose();
         _turnStartedAt = _time.GetTimestamp();
-        _turnTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.TurnExpired(version)), null, _table.TurnTime, Timeout.InfiniteTimeSpan);
+        if (!IsTutorial)
+        {
+            _turnTimer = _time.CreateTimer(_ => _mailbox.Writer.TryWrite(new Post.TurnExpired(version)), null, _table.TurnTime, Timeout.InfiniteTimeSpan);
+        }
 
         StopBotTurn();
         EnsureBotTurn();
@@ -493,7 +561,7 @@ public sealed class MatchHost
 
     private bool IsTakeBackOffered()
     {
-        return _humans.Any(seat => seat.Status != SeatStatus.PlayedByBot && _game.Check(seat.Player, new GameCommand.TakeBack()) is null);
+        return _humans.Any(seat => seat.Status != SeatStatus.PlayedByBot && Offer(seat.Player).Any(move => move is GameCommand.TakeBack));
     }
 
     private void Reply(PlayerId player, MatchCommand command, CommandReply reply)
@@ -519,11 +587,16 @@ public sealed class MatchHost
 
     private MatchAction[] Actions(PlayerId player)
     {
-        return [.. _game.GetAvailableActions(player).Select(ContractMapping.ToContract)];
+        return [.. Offer(player).Select(ContractMapping.ToContract)];
     }
 
     private SeatClock[] Clocks()
     {
+        if (IsTutorial)
+        {
+            return [];
+        }
+
         var left = _table.TurnTime - _time.GetElapsedTime(_turnStartedAt);
         var remaining = (int)Math.Max(left.TotalMilliseconds, 0);
         return
@@ -574,6 +647,8 @@ public sealed class MatchHost
         public sealed record TakeSeat(Participant Participant) : Post;
 
         public sealed record Concede(PlayerId Player) : Post;
+
+        public sealed record Abandon : Post;
 
         public sealed record SeatingExpired : Post;
 

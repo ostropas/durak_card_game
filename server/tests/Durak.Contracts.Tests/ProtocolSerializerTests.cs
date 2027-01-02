@@ -78,8 +78,8 @@ public sealed class ProtocolSerializerTests
     {
         const string player = "00112233-4455-6677-8899-aabbccddeeff";
         const string match = "ffeeddcc-bbaa-9988-7766-554433221100";
-        AssertBytes("92" + GuidBytes(player) + GuidBytes(match), new Welcome(Guid.Parse(player), Guid.Parse(match)));
-        AssertBytes("92" + GuidBytes(player) + "C0", new Welcome(Guid.Parse(player), null));
+        AssertBytes("94" + GuidBytes(player) + GuidBytes(match) + "C3" + "C2", new Welcome(Guid.Parse(player), Guid.Parse(match), IsNewcomer: true));
+        AssertBytes("94" + GuidBytes(player) + "C0" + "C2" + "C3", new Welcome(Guid.Parse(player), null, IsTutorialActive: true));
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class ProtocolSerializerTests
 
         var welcome = ProtocolSerializer.Deserialize<Welcome>(Convert.FromHexString("91" + GuidBytes(player)));
 
-        Assert.Equal(new Welcome(Guid.Parse(player), null), welcome);
+        Assert.Equal(new Welcome(Guid.Parse(player), null, IsNewcomer: false, IsTutorialActive: false), welcome);
     }
 
     [Fact]
@@ -115,8 +115,8 @@ public sealed class ProtocolSerializerTests
     [Fact]
     public void QueueMessages_MatchTheAgreedBytes()
     {
-        AssertBytes("91" + "05", new QueueJoin(TableId: 5));
-        AssertBytes("91" + "C0", new QueueJoin(TableId: null));
+        AssertBytes("92" + "05" + "C3", new QueueJoin(TableId: 5, WantsTutorial: true));
+        AssertBytes("92" + "C0" + "C2", new QueueJoin(TableId: null));
         AssertBytes("90", new QueueLeave());
         AssertBytes("91" + "02", new QueueRefused(QueueRefusalReason.NotEnoughCoins));
     }
@@ -125,6 +125,12 @@ public sealed class ProtocolSerializerTests
     public void QueueJoin_ReadsAnOlderClientsMessageWithoutATable()
     {
         Assert.Equal(new QueueJoin(TableId: null), ProtocolSerializer.Deserialize<QueueJoin>(Convert.FromHexString("90")));
+    }
+
+    [Fact]
+    public void QueueJoin_ReadsAnOlderClientsMessageAsAnOrdinarySearch()
+    {
+        Assert.Equal(new QueueJoin(TableId: 5, WantsTutorial: false), ProtocolSerializer.Deserialize<QueueJoin>(Convert.FromHexString("91" + "05")));
     }
 
     [Fact]
@@ -146,8 +152,8 @@ public sealed class ProtocolSerializerTests
     {
         const string id = "00112233-4455-6677-8899-aabbccddeeff";
         AssertBytes(
-            "94" + GuidBytes(id) + "92" + "92C2" + "92A5416C69636503" + "92C3C0" + "05" + "01",
-            new MatchFound(Guid.Parse(id), [new MatchSeat(IsBot: false, new PublicProfile("Alice", AvatarId.Dancer)), new MatchSeat(IsBot: true)], TableId: 5, Seat: 1));
+            "95" + GuidBytes(id) + "92" + "92C2" + "92A5416C69636503" + "92C3C0" + "05" + "01" + "C3",
+            new MatchFound(Guid.Parse(id), [new MatchSeat(IsBot: false, new PublicProfile("Alice", AvatarId.Dancer)), new MatchSeat(IsBot: true)], TableId: 5, Seat: 1, IsTutorial: true));
     }
 
     [Fact]
@@ -160,6 +166,7 @@ public sealed class ProtocolSerializerTests
         Assert.Equal(Guid.Parse(id), match.MatchId);
         Assert.Equal([new MatchSeat(IsBot: true)], match.Seats);
         Assert.Null(match.TableId);
+        Assert.False(match.IsTutorial);
     }
 
     [Fact]

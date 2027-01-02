@@ -84,25 +84,26 @@ internal sealed partial class RealtimeEndpoint(
             return null;
         }
 
-        if (await ReadProfileAsync(player.Id, ended => SignInAsync(player, ended), limit.Token, aborted) is null)
+        if (await ReadAsync(player.Id, ended => SignInAsync(player, ended), limit.Token, aborted) is not { } welcome)
         {
             connection.Close(WebSocketCloseStatus.InternalServerError);
             return null;
         }
 
-        var welcome = ProtocolSerializer.Serialize(new Welcome(player.Id.Value, matches.FindMatch(player.Id)));
-        connection.Send(new Envelope(MessageType.Welcome, envelope.RequestId, welcome));
+        connection.Send(new Envelope(MessageType.Welcome, envelope.RequestId, ProtocolSerializer.Serialize(welcome)));
         return player.Id;
     }
 
-    private async Task<PlayerProfile?> SignInAsync(VerifiedPlayer player, CancellationToken cancellationToken)
+    private async Task<Welcome?> SignInAsync(VerifiedPlayer player, CancellationToken cancellationToken)
     {
-        var profile = await players.SignInAsync(player.Id, player.FirebaseUid, cancellationToken);
+        await players.SignInAsync(player.Id, player.FirebaseUid, cancellationToken);
         await matches.RestoreAsync(player.Id, cancellationToken);
-        return profile;
+        var isNewcomer = await players.IsNewcomerAsync(player.Id, cancellationToken);
+        return new Welcome(player.Id.Value, matches.FindMatch(player.Id), isNewcomer, matches.IsInTutorial(player.Id));
     }
 
-    private async Task<PlayerProfile?> ReadProfileAsync(PlayerId player, Func<CancellationToken, Task<PlayerProfile?>> read, CancellationToken deadline, CancellationToken aborted)
+    private async Task<T?> ReadAsync<T>(PlayerId player, Func<CancellationToken, Task<T?>> read, CancellationToken deadline, CancellationToken aborted)
+        where T : class
     {
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(deadline, aborted);
         try
@@ -152,7 +153,7 @@ internal sealed partial class RealtimeEndpoint(
     private async Task SendProfileAsync(PlayerId player, PlayerConnection connection, CancellationToken aborted)
     {
         using var limit = new CancellationTokenSource(_options.HelloDeadline, time);
-        if (await ReadProfileAsync(player, ended => players.FindProfileAsync(player, ended), limit.Token, aborted) is { } profile)
+        if (await ReadAsync(player, ended => players.FindProfileAsync(player, ended), limit.Token, aborted) is { } profile)
         {
             connection.Send(profile.ToEnvelope());
         }
@@ -172,7 +173,7 @@ internal sealed partial class RealtimeEndpoint(
 
             case MessageType.QueueJoin:
                 var join = ProtocolSerializer.Deserialize<QueueJoin>(envelope.Payload);
-                _ = JoinAsync(player, connection, envelope.RequestId, join.TableId);
+                _ = JoinAsync(player, connection, envelope.RequestId, join);
                 break;
 
             case MessageType.QueueLeave:
@@ -196,19 +197,19 @@ internal sealed partial class RealtimeEndpoint(
         }
     }
 
-    private async Task JoinAsync(PlayerId player, PlayerConnection connection, uint requestId, int? tableId)
+    private async Task JoinAsync(PlayerId player, PlayerConnection connection, uint requestId, QueueJoin join)
     {
         using var limit = new CancellationTokenSource(_options.HelloDeadline, time);
         try
         {
-            if (await matchmaker.JoinAsync(player, connection, tableId, limit.Token) is { } reason)
+            if (await matchmaker.JoinAsync(player, connection, join.TableId, join.WantsTutorial, limit.Token) is { } reason)
             {
                 connection.Send(new Envelope(MessageType.QueueRefused, requestId, ProtocolSerializer.Serialize(new QueueRefused(reason))));
             }
         }
         catch (Exception exception)
         {
-            LogNoCheck(exception, player.Value, tableId);
+            LogNoCheck(exception, player.Value, join.TableId);
             connection.Close(WebSocketCloseStatus.InternalServerError);
         }
     }

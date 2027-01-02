@@ -40,6 +40,8 @@ namespace Durak.Client.Gameplay.Hand
             Arrange();
         }
 
+        public void TakeFromFingers() => _cards.TakeFromFingers();
+
         // The canvas gets its final width after the first layout.
         private void OnRectTransformDimensionsChange() => Arrange();
 

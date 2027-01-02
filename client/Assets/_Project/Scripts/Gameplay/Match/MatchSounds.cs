@@ -89,7 +89,7 @@ namespace Durak.Client.Gameplay.Match
             return loser == view.Seat ? SoundId.MatchLost : SoundId.MatchWon;
         }
 
-        private static bool IsPlayersTurn(MatchFrame frame) => frame is { State: { Clock: { } clock, View: { } view } } && clock.Seat == view.Seat;
+        private static bool IsPlayersTurn(MatchFrame frame) => frame is { State: { IsPlayersTurn: true } };
 
         private static int CardsOnTable(MatchFrame frame) => frame.State.View.Table.Sum(static slot => slot.Defense == null ? 1 : 2);
     }

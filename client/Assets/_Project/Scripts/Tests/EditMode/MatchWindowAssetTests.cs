@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Leave;
+using Durak.Client.Gameplay.Menu;
 using Durak.Client.MainMenu.Payments;
 using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Shop;
+using Durak.Client.Root.Tutorial;
 using Durak.Client.UI.Windows;
 using Durak.Contracts;
 using NUnit.Framework;
@@ -15,6 +18,7 @@ using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEngine;
 using UnityEngine.UI;
+using MessageType = Durak.Contracts.MessageType;
 using Object = UnityEngine.Object;
 
 namespace Durak.Client.Tests.EditMode
@@ -120,6 +124,29 @@ namespace Durak.Client.Tests.EditMode
             Click("Button_Ok");
 
             Assert.That(clicks, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void MatchMenuWindow_HasNoWayToTheMenuWhileTheTutorialRuns()
+        {
+            var view = Open<MatchMenuView>(MatchMenuPresenter.Address);
+            var match = new FakeMatch();
+            var client = new FakeRealtimeClient();
+            var settings = new FakeSettings();
+            var texts = new FakeTexts();
+            using var lifetime = new ScopeLifetime();
+            using var tutorial = new TutorialModel(client, lifetime);
+            using var untilClosed = new CompositeDisposable();
+            tutorial.Initialize();
+            client.Receive(MessageType.MatchFound, new MatchFound(Guid.NewGuid(), Matches.Seats(againstBot: true), IsTutorial: true));
+            var exit = new TableExit(match, match, new FakeWindowService(), new FakeSceneNavigation(), Debug.unityLogger, lifetime);
+            var leave = _window.transform.Find("Panel/Button_MainMenu").gameObject;
+
+            new MatchMenuPresenter(view, settings, settings, texts, texts, exit, tutorial).Open(untilClosed);
+            Assert.That(leave.activeSelf, Is.False);
+            client.Receive(MessageType.MatchEnded, new MatchEnded(Guid.NewGuid(), 0, 10));
+
+            Assert.That(leave.activeSelf, Is.True);
         }
 
         [TestCase(499, "Small")]

@@ -49,7 +49,7 @@ internal sealed class HostedDuel
     {
         _connections = game.Seats.Except(bots).ToDictionary(player => player, _ => new object());
         _host = new MatchHost(MatchId, Table, game, Seed, [.. _connections.Select(seat => TestProfiles.Seat(seat.Key, seat.Value))], _inboxes, Log, Time, Options, botPace ?? BotPace);
-        Completion = _host.RunAsync().WaitAsync(Inboxes.HangGuard);
+        Completion = PlayAsync();
         if (seated)
         {
             foreach (var player in _connections.Keys)
@@ -185,6 +185,13 @@ internal sealed class HostedDuel
     public bool HasNoMessages(PlayerId player)
     {
         return _inboxes.IsEmpty(player);
+    }
+
+    private async Task<MatchResult> PlayAsync()
+    {
+        var result = await _host.RunAsync().WaitAsync(Inboxes.HangGuard);
+        Assert.NotNull(result);
+        return result;
     }
 
     private static List<Domain.Card> Deck(string alice, string bob, string stock)

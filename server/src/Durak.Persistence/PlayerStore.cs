@@ -37,6 +37,12 @@ public sealed class PlayerStore(IDbContextFactory<DurakDbContext> databases, Tim
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<bool> IsNewcomerAsync(PlayerId player, CancellationToken cancellationToken)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellationToken);
+        return !await database.MatchParticipants.AnyAsync(row => row.PlayerId == player.Value && row.Outcome != null, cancellationToken);
+    }
+
     public async Task<PlayerProfile?> ChangeAsync(PlayerId player, PublicProfile chosen, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(chosen);

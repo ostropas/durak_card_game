@@ -11,6 +11,7 @@
         "UniTask",
         "R3.Unity",
         "LitMotion",
+        "LitMotion.Extensions",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
         "Unity.InputSystem"

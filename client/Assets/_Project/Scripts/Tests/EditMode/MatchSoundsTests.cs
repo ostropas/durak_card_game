@@ -128,6 +128,35 @@ namespace Durak.Client.Tests.EditMode
             Assert.That(Heard(), Is.EqualTo(new[] { SoundId.YourTurn }));
         }
 
+        [Test]
+        public void TurnWithoutAClock_IsSignalledWhenTheMatchWaitsForThePlayer()
+        {
+            StartWith(State(table: Table(SixOfClubs), actions: new[] { Attack(SixOfDiamonds) }));
+
+            Show(State(table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, actions: new[] { Done() }));
+            Assert.That(Heard(), Is.EqualTo(new[] { SoundId.YourTurn }));
+
+            Show(State(defending: true));
+            Show(State(table: Table(EightOfHearts), actions: new[] { Take() }, defending: true));
+            Assert.That(Heard(), Is.EqualTo(new[] { SoundId.YourTurn, SoundId.YourTurn }));
+
+            Show(State(table: Table(EightOfHearts), defending: true, phase: MatchPhase.Taking));
+            Show(State(table: Table(EightOfHearts), actions: new[] { Attack(EightOfClubs), Done() }, phase: MatchPhase.Taking));
+            Assert.That(Heard(), Is.EqualTo(new[] { SoundId.YourTurn, SoundId.YourTurn, SoundId.YourTurn }));
+        }
+
+        [Test]
+        public void TakeBackWhileTheBotThinks_IsNotThePlayersTurn()
+        {
+            StartWith(State(table: Table(SixOfClubs), actions: new[] { Take() }, defending: true, clock: ClockOf(Player)));
+
+            Show(State(table: new[] { new TableSlot(SixOfClubs, TenOfClubs) }, actions: new[] { TakeBack(price: 50) }, defending: true));
+            Assert.That(Heard(), Is.Empty);
+
+            Show(State(table: Table(EightOfHearts), actions: new[] { Take() }, defending: true, clock: ClockOf(Player)));
+            Assert.That(Heard(), Is.EqualTo(new[] { SoundId.YourTurn }));
+        }
+
         [TestCase(0, new[] { SoundId.MatchWon })]
         [TestCase(1, new[] { SoundId.MatchLost })]
         [TestCase(null, new SoundId[0])]
