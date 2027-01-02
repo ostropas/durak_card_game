@@ -46,7 +46,7 @@ namespace Durak.Client.Gameplay.Tutorial
 
         public void Next()
         {
-            if (_hint.Value is { IsExplanation: true } explanation && _time.GetElapsedTime(_hintedAt) >= DoubleTapGuard)
+            if (_hint.Value is { StopsTheGame: true } explanation && _time.GetElapsedTime(_hintedAt) >= DoubleTapGuard)
             {
                 _learned.Add(explanation.Step);
                 Follow(isWaitingForPlayer: true);
@@ -67,7 +67,7 @@ namespace Durak.Client.Gameplay.Tutorial
                 _learned.Add(hinted.Step);
             }
 
-            var hint = TutorialSteps.Of(state).FirstOrDefault(step => !_learned.Contains(step.Step));
+            var hint = TutorialSteps.InOrderToExplain(state).FirstOrDefault(step => !_learned.Contains(step.Step));
             _hinted = hint == null ? null : (hint.Step, state.Version);
             _hintedAt = _time.GetTimestamp();
             _hint.Value = hint;

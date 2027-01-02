@@ -58,7 +58,7 @@ namespace Durak.Client.Gameplay.Hand
                 .AddTo(_lifetime);
 
             _guide.HintOrNull
-                .Where(static hint => hint is { IsExplanation: true })
+                .Where(static hint => hint is { StopsTheGame: true })
                 .Subscribe(_view, static (_, view) => view.TakeFromFingers())
                 .AddTo(_lifetime);
         }

@@ -8,8 +8,7 @@ namespace Durak.Client.Gameplay.Tutorial
 {
     public static class TutorialSteps
     {
-        // Everything there is to explain about the player's turn, in the order to explain it.
-        public static IEnumerable<TutorialHint> Of(MatchState state)
+        public static IEnumerable<TutorialHint> InOrderToExplain(MatchState state)
         {
             if (!state.IsPlayersTurn)
             {

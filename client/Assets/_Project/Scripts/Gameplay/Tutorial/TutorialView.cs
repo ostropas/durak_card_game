@@ -62,9 +62,9 @@ namespace Durak.Client.Gameplay.Tutorial
         {
             PutAway();
             _hint = hint;
-            _message.Show(title, body, whatToDo, hint.IsExplanation);
+            _message.Show(title, body, whatToDo, hint.StopsTheGame);
             Appear();
-            if (hint.IsExplanation)
+            if (hint.StopsTheGame)
             {
                 Light(PartExplainedBy(hint.Step));
                 return;

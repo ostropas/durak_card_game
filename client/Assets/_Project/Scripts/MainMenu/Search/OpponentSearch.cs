@@ -45,7 +45,7 @@ namespace Durak.Client.MainMenu.Search
                 .AddTo(_lifetime);
 
             _connection.Status
-                .Where(static status => status is ConnectionStatus.SignInFailed or ConnectionStatus.UpdateRequired or ConnectionStatus.SignedInElsewhere)
+                .Where(this, static (status, search) => search.EndsWith(status))
                 .Subscribe(this, static (_, search) => search.Cancel())
                 .AddTo(_lifetime);
         }
@@ -79,6 +79,11 @@ namespace Durak.Client.MainMenu.Search
                     break;
             }
         }
+
+        // A search for the tutorial has no cancel button, so waiting for the connection would hold the player in it.
+        private bool EndsWith(ConnectionStatus status) =>
+            status is ConnectionStatus.SignInFailed or ConnectionStatus.UpdateRequired or ConnectionStatus.SignedInElsewhere
+            || (_state.Value.IsForTutorial && status != ConnectionStatus.Connected);
 
         private void Look(QueueJoin join)
         {

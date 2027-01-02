@@ -5,7 +5,6 @@ using UnityEngine.UI;
 
 namespace Durak.Client.Gameplay.Tutorial
 {
-    // A see-through copy of a card goes under a finger from the card to the place where it is played.
     [RequireComponent(typeof(CanvasGroup))]
     [DisallowMultipleComponent]
     public sealed class MoveDemonstration : MonoBehaviour

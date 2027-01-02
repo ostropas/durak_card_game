@@ -14,8 +14,7 @@ namespace Durak.Client.Gameplay.Tutorial
 
         public MatchAction MoveOrNull { get; }
 
-        // It stops the game until the player has read it.
-        public bool IsExplanation =>
+        public bool StopsTheGame =>
             Step is TutorialStep.Goal or TutorialStep.Trump or TutorialStep.Draw or TutorialStep.FreePlay or TutorialStep.EmptyDeck;
     }
 }

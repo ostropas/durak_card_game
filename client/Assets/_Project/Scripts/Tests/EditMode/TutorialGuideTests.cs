@@ -88,7 +88,7 @@ namespace Durak.Client.Tests.EditMode
         [TestCaseSource(nameof(Turns))]
         public void EveryTurn_IsExplainedInOrder(Func<MatchState> turn, (TutorialStep, MatchAction)[] expected)
         {
-            Assert.That(TutorialSteps.Of(turn()).Select(static hint => (hint.Step, hint.MoveOrNull)), Is.EqualTo(expected));
+            Assert.That(TutorialSteps.InOrderToExplain(turn()).Select(static hint => (hint.Step, hint.MoveOrNull)), Is.EqualTo(expected));
         }
 
         [Test]
@@ -167,7 +167,7 @@ namespace Durak.Client.Tests.EditMode
                 while (_view.Hint is { } hint)
                 {
                     words[hint.Step] = _view.Text;
-                    if (!hint.IsExplanation)
+                    if (!hint.StopsTheGame)
                     {
                         break;
                     }

@@ -65,15 +65,28 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
-        public void SearchForTheTutorial_HasNoCancelAndIsAskedForAgainAfterAReconnect()
+        public void SearchForTheTutorial_HasNoCancel()
         {
             _search.StartTutorial(Table);
+
+            Assert.That(_client.Sent, Is.EqualTo(new (MessageType, object)[] { (MessageType.QueueJoin, new QueueJoin(Table, WantsTutorial: true)) }));
             Assert.That(_view.Shown.Last(), Is.EqualTo("looking without a cancel"));
+        }
 
-            _client.Receive(MessageType.Welcome, new Welcome(Guid.Empty, ActiveMatchId: null));
+        [Test]
+        public void SearchForTheTutorial_EndsWithItsConnection()
+        {
+            _search.StartTutorial(Table);
 
-            var join = (MessageType.QueueJoin, (object)new QueueJoin(Table, WantsTutorial: true));
-            Assert.That(_client.Sent, Is.EqualTo(new[] { join, join }));
+            _connection.Value.Value = ConnectionStatus.Retrying;
+
+            Assert.That(_search.State.CurrentValue.Stage, Is.EqualTo(SearchStage.Idle));
+            Assert.That(_view.Shown.Last(), Is.EqualTo("hidden"));
+            _client.Sent.Clear();
+            _connection.Value.Value = ConnectionStatus.Connected;
+            _client.Receive(MessageType.Welcome, new Welcome(Player, Match, IsNewcomer: true, IsTutorialActive: true));
+            Assert.That(_client.Sent, Is.Empty, "The player starts it again from the invitation");
+            Assert.That(_scenes.Opened, Is.Empty);
         }
 
         [Test]
