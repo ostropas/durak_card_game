@@ -3877,7 +3877,7 @@ MonoBehaviour:
   autoRun: 0
   autoInjectGameObjects:
   - {fileID: 731746841}
-  _music: {fileID: 0}
+  _music: {fileID: 11400000, guid: cc954d1ee106f471698d3089539fb549, type: 2}
   _opponent: {fileID: 34636299}
   _deck: {fileID: 1533898229}
   _table: {fileID: 1894038140}

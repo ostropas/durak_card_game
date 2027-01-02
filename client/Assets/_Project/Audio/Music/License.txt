@@ -1,5 +1,10 @@
 Music_MainMenu.mp3
 "Jazz Restaurant Music" by alex-morgan, from Pixabay (https://pixabay.com).
 
+Music_Gameplay.mp3
+"Cool Jazz" by The_Mountain, from Pixabay
+(https://pixabay.com/music/traditional-jazz-cool-jazz-618213/).
+AI generated and registered with Content ID, as its page says.
+
 License: Pixabay Content License
 https://pixabay.com/service/license-summary/

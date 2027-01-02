@@ -90,6 +90,24 @@ namespace Durak.Client.Tests.EditMode
         }
 
         [Test]
+        public void GameplayScope_PlaysAPlaylistOfAddressableTracks()
+        {
+            WithGameplayScene(scene =>
+            {
+                var scope = scene.GetRootGameObjects().Select(root => root.GetComponent<GameplayLifetimeScope>()).Single(found => found);
+                var playlist = (MusicPlaylist)new SerializedObject(scope).FindProperty("_music").objectReferenceValue;
+
+                Assert.That(playlist, Is.Not.Null);
+                Assert.That(playlist.Tracks, Is.Not.Empty);
+                var addressables = UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings;
+                foreach (var track in playlist.Tracks)
+                {
+                    Assert.That(addressables.FindAssetEntry(track.AssetGUID), Is.Not.Null, track.AssetGUID);
+                }
+            });
+        }
+
+        [Test]
         public void EveryCardBackAndTheFeltOfTheTable_FollowTheProfile()
         {
             var canvas = CopyCanvas();
@@ -149,13 +167,22 @@ namespace Durak.Client.Tests.EditMode
         // A copy in a preview scene, so painting it never dirties the scene the Editor has open.
         private GameObject CopyCanvas()
         {
+            GameObject canvas = null;
+            WithGameplayScene(scene =>
+            {
+                canvas = Object.Instantiate(scene.GetRootGameObjects().First(root => root.GetComponent<Canvas>()));
+                SceneManager.MoveGameObjectToScene(canvas, _preview);
+            });
+            return canvas;
+        }
+
+        private static void WithGameplayScene(Action<Scene> inspect)
+        {
             var wasLoaded = SceneManager.GetSceneByPath(ScenePath).isLoaded;
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             try
             {
-                var canvas = Object.Instantiate(scene.GetRootGameObjects().First(root => root.GetComponent<Canvas>()));
-                SceneManager.MoveGameObjectToScene(canvas, _preview);
-                return canvas;
+                inspect(scene);
             }
             finally
             {
