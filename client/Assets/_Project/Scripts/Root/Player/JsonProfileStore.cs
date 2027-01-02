@@ -61,6 +61,8 @@ namespace Durak.Client.Root.Player
             File.WriteAllText(_path, JsonUtility.ToJson(saved));
         }
 
+        public void Clear() => File.Delete(_path);
+
         // JsonUtility writes public fields under their own names. A file of an older version lacks the newer ones, which then keep the values set here.
         [Serializable]
         private sealed class SavedProfile

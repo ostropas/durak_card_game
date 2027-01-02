@@ -37,6 +37,7 @@ builder.Services.AddSingleton<TableStore>();
 builder.Services.AddSingleton<ITableCatalog>(services => services.GetRequiredService<TableStore>());
 builder.Services.AddSingleton<MatchStore>();
 builder.Services.AddSingleton<ShopStore>();
+builder.Services.AddSingleton<CheatStore>();
 builder.Services.Configure<PaymentOptions>(builder.Configuration.GetSection("Payments"));
 builder.Services.AddSingleton<IPaymentVerifier, TestPaymentVerifier>();
 builder.Services.AddSingleton<PlayerConnections>();
@@ -67,6 +68,11 @@ app.MapPut("/v1/looks", LooksEndpoint.PutAsync).RequireAuthorization();
 app.MapGet("/v1/shop", ShopEndpoint.GetAsync).RequireAuthorization();
 app.MapPost("/v1/shop/purchases", ShopEndpoint.BuyAsync).RequireAuthorization();
 app.MapPost("/v1/shop/payments", ShopEndpoint.PayAsync).RequireAuthorization();
+if (app.Configuration.GetValue<bool>("Cheats:Enabled"))
+{
+    app.MapPost("/v1/cheats", CheatEndpoint.PostAsync).RequireAuthorization();
+}
+
 app.MapGet("/ws", (HttpContext context, RealtimeEndpoint endpoint) => endpoint.HandleAsync(context));
 
 await app.RunAsync();

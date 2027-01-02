@@ -7,7 +7,7 @@ using ILogger = UnityEngine.ILogger;
 
 namespace Durak.Client.Infrastructure.Firebase
 {
-    public sealed class FirebaseIdTokenSource : IIdTokenSource
+    public sealed class FirebaseIdTokenSource : IIdTokenSource, IGuestAccount
     {
         private const string Tag = "Firebase";
 
@@ -36,5 +36,7 @@ namespace Durak.Client.Infrastructure.Firebase
 
             return await auth.CurrentUser.TokenAsync(forceRefresh).AsUniTask().AttachExternalCancellation(cancellation);
         }
+
+        public void SignOut() => FirebaseAuth.DefaultInstance.SignOut();
     }
 }

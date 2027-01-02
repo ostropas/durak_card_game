@@ -8,4 +8,5 @@ public enum GrantSource
     MatchRefund,
     Purchase,
     Payment,
+    Cheat,
 }

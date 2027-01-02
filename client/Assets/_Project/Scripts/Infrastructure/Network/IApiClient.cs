@@ -12,5 +12,6 @@ namespace Durak.Client.Infrastructure.Network
         UniTask PostPurchaseAsync(ShopPurchase purchase, CancellationToken cancellation);
         UniTask PostPaymentAsync(StorePayment payment, CancellationToken cancellation);
         UniTask PutLookAsync(ChosenLook look, CancellationToken cancellation);
+        UniTask PostCheatAsync(Cheat cheat, CancellationToken cancellation);
     }
 }

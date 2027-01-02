@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="CheatsWindow.uss" />
+    <ui:VisualElement name="root" class="cheats">
+        <ui:HelpBox name="state" message-type="Info" />
+        <ui:VisualElement name="cheats">
+            <ui:VisualElement class="cheats__row">
+                <ui:IntegerField name="coins" label="Coins" value="10000" class="cheats__amount" />
+                <ui:Button name="addCoins" text="Add" class="cheats__apply" />
+            </ui:VisualElement>
+            <ui:VisualElement class="cheats__row">
+                <ui:IntegerField name="crystals" label="Crystals" value="1000" class="cheats__amount" />
+                <ui:Button name="addCrystals" text="Add" class="cheats__apply" />
+            </ui:VisualElement>
+            <ui:VisualElement class="cheats__row">
+                <ui:IntegerField name="rating" label="Rating" value="1000" class="cheats__amount" />
+                <ui:Button name="setRating" text="Set" class="cheats__apply" />
+            </ui:VisualElement>
+            <ui:Button name="reset" text="Reset Progress and Stop the Game" class="cheats__reset" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

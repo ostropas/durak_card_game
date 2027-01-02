@@ -6,5 +6,6 @@ namespace Durak.Client.Root.Player
     {
         ProfileChanged Load();
         void Save(ProfileChanged profile);
+        void Clear();
     }
 }

@@ -73,9 +73,10 @@ namespace Durak.Client.Root
                 .WithParameter(Path.Combine(Application.persistentDataPath, "profile.json"));
             builder.RegisterEntryPoint<ProfileSync>();
             builder.RegisterEntryPoint<SignedInPlayer>().AsSelf();
+            builder.Register<CheatService>(Lifetime.Singleton);
 
             builder.RegisterInstance(server);
-            builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource>();
+            builder.Register<FirebaseIdTokenSource>(Lifetime.Singleton).As<IIdTokenSource, IGuestAccount>();
             builder.Register<WebSocketTransport>(Lifetime.Singleton).As<IRealtimeTransport>();
             builder.Register<Retries>(Lifetime.Singleton);
             builder.RegisterEntryPoint<TableCatalog>().AsSelf();

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Durak.Client.Infrastructure.Network;
+using Durak.Client.MainMenu.Cheats;
 using Durak.Client.Root.Player;
 using Durak.Client.UI.Windows;
 using Durak.Contracts;
@@ -52,6 +53,7 @@ namespace Durak.Client.MainMenu.Profile
                 .ToReadOnlyReactiveProperty()
                 .AddTo(untilClosed);
             _view.SetFailed(false);
+            _view.SetCheatsShown(Debug.isDebugBuild);
 
             _view.NameChanged
                 .Subscribe(typedNameOrNull, static (name, typed) => typed.Value = name.Trim())
@@ -82,6 +84,22 @@ namespace Durak.Client.MainMenu.Profile
             _view.SaveClicked
                 .SubscribeAwait(async (_, closed) => await SaveAsync(chosen.CurrentValue, isSaving, closed), AwaitOperation.Drop)
                 .AddTo(untilClosed);
+
+            _view.CheatsClicked
+                .SubscribeAwait(async (_, closed) => await OpenCheatsAsync(closed), AwaitOperation.Drop)
+                .AddTo(untilClosed);
+        }
+
+        private async UniTask OpenCheatsAsync(CancellationToken closed)
+        {
+            try
+            {
+                await _windows.OpenAsync<CheatsPresenter>(closed);
+            }
+            catch (Exception exception) when (!closed.IsCancellationRequested)
+            {
+                _logger.LogException(exception);
+            }
         }
 
         private async UniTask SaveAsync(PublicProfile chosen, ReactiveProperty<bool> isSaving, CancellationToken closed)

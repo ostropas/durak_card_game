@@ -2,9 +2,11 @@
     "name": "Durak.Client.Editor",
     "rootNamespace": "Durak.Client.Editor",
     "references": [
+        "Durak.Client.Root",
         "Durak.Client.UI",
         "UnityEngine.UI",
         "Durak.Client.Infrastructure",
+        "VContainer",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [

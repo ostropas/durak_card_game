@@ -1,5 +1,6 @@
 using System.IO;
 using Durak.Client.Infrastructure.Mvp;
+using Durak.Client.MainMenu.Cheats;
 using Durak.Client.MainMenu.Content;
 using Durak.Client.MainMenu.Events;
 using Durak.Client.MainMenu.Header;
@@ -51,6 +52,7 @@ namespace Durak.Client.MainMenu
             builder.RegisterWindowService(windows);
             builder.RegisterSettingsWindow();
             builder.RegisterWindow<IProfileView, ProfileView, ProfilePresenter>(ProfilePresenter.Address);
+            builder.RegisterWindow<CheatsView, CheatsView, CheatsPresenter>(CheatsPresenter.Address);
             builder.RegisterWindow<IReturnToMatchView, ReturnToMatchView, ReturnToMatchPresenter>(ReturnToMatchPresenter.Address);
             builder.RegisterEntryPoint<ReturnToMatchOpener>();
             builder.Register<LookSelection>(Lifetime.Singleton);

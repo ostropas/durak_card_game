@@ -4,10 +4,12 @@ using System.Linq;
 using Durak.Client.Core.Lifetime;
 using Durak.Client.Gameplay.Leave;
 using Durak.Client.Gameplay.Menu;
+using Durak.Client.MainMenu.Cheats;
 using Durak.Client.MainMenu.Payments;
 using Durak.Client.MainMenu.Profile;
 using Durak.Client.MainMenu.Return;
 using Durak.Client.MainMenu.Shop;
+using Durak.Client.Root.Player;
 using Durak.Client.Root.Tutorial;
 using Durak.Client.UI.Windows;
 using Durak.Contracts;
@@ -64,9 +66,11 @@ namespace Durak.Client.Tests.EditMode
             var view = Open<ProfileView>(ProfilePresenter.Address);
             var avatars = new List<AvatarId>();
             var saves = 0;
+            var cheats = 0;
             string typed = null;
             using var chosen = view.AvatarClicked.Subscribe(avatars.Add);
             using var saved = view.SaveClicked.Subscribe(_ => saves++);
+            using var cheated = view.CheatsClicked.Subscribe(_ => cheats++);
             using var changed = view.NameChanged.Subscribe(name => typed = name);
 
             foreach (var option in _window.GetComponentsInChildren<AvatarOption>())
@@ -75,11 +79,38 @@ namespace Durak.Client.Tests.EditMode
             }
 
             Click("Button_Save");
+            Click("Group_Cheats/Button_Cheats");
             _window.GetComponentInChildren<TMP_InputField>().text = "Alice";
 
             Assert.That(avatars, Is.EqualTo(Enum.GetValues(typeof(AvatarId))));
-            Assert.That(saves, Is.EqualTo(1));
+            Assert.That((saves, cheats), Is.EqualTo((1, 1)));
             Assert.That(typed, Is.EqualTo("Alice"));
+        }
+
+        [Test]
+        public void CheatsWindow_ShipsUnderItsAddress_AndSendsTheCheatOfEveryButton()
+        {
+            var view = Open<CheatsView>(CheatsPresenter.Address);
+            var api = new FakeApiClient();
+            var account = new FakeGuestAccount();
+            var profile = new FakeProfileModel(new PlayerProfile("Guest 7", AvatarId.Lady, 1040));
+            using var lifetime = new ScopeLifetime();
+            using var cheats = new CheatService(api, account, new FakeProfileStore(new ProfileChanged("Guest 7", 350, 1040, 3)), Debug.unityLogger, lifetime);
+            using var untilClosed = new CompositeDisposable();
+            new CheatsPresenter(view, cheats, profile).Open(untilClosed);
+
+            Click("Buttons/Button_Coins");
+            Click("Buttons/Button_Crystals");
+            Click("Buttons/Row_Rating/Button_RatingUp");
+            Click("Buttons/Row_Rating/Button_RatingDown");
+            profile.Value.Value = new PlayerProfile("Guest 7", AvatarId.Lady, 60);
+            Click("Buttons/Row_Rating/Button_RatingDown");
+            Click("Buttons/Button_Reset");
+
+            Assert.That(
+                api.Cheats.Select(static cheat => (cheat.Coins, cheat.Crystals, cheat.Rating)),
+                Is.EqualTo(new (int, int, int?)[] { (10_000, 0, null), (0, 1_000, null), (0, 0, 1140), (0, 0, 940), (0, 0, 0) }));
+            Assert.That(account.IsSignedOut, Is.True);
         }
 
         [Test]

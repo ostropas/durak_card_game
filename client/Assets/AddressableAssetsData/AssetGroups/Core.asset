@@ -165,6 +165,12 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e413aea9661b7470f8688da7e0eec084
+    m_Address: Window_Cheats
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e90ffee23bd274459b0a09ac6dac9b47
     m_Address: Window_MatchMenu
     m_ReadOnly: 0
