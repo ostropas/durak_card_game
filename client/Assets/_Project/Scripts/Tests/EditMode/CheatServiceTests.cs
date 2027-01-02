@@ -65,7 +65,7 @@ namespace Durak.Client.Tests.EditMode
         [Test]
         public void Reset_ForgetsTheAccountAndItsProfile()
         {
-            _cheats.ResetProgressAndQuit();
+            _cheats.ForgetGuestAndQuit();
 
             Assert.That((_account.IsSignedOut, _store.IsCleared), Is.EqualTo((true, true)));
         }

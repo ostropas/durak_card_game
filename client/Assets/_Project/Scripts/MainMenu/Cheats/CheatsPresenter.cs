@@ -17,6 +17,8 @@ namespace Durak.Client.MainMenu.Cheats
         private readonly CheatService _cheats;
         private readonly IProfileModel _profile;
 
+        private bool _asksToConfirmReset;
+
         public CheatsPresenter(CheatsView view, CheatService cheats, IProfileModel profile)
         {
             _view = view;
@@ -26,6 +28,8 @@ namespace Durak.Client.MainMenu.Cheats
 
         public void Open(CompositeDisposable untilClosed)
         {
+            AskToConfirmReset(false);
+
             _cheats.State
                 .Subscribe(_view, static (state, view) => view.Show(state))
                 .AddTo(untilClosed);
@@ -43,8 +47,28 @@ namespace Durak.Client.MainMenu.Cheats
                 .Subscribe(this, static (_, presenter) => presenter.ChangeRating(RatingStep))
                 .AddTo(untilClosed);
             _view.ResetClicked
-                .Subscribe(_cheats, static (_, cheats) => cheats.ResetProgressAndQuit())
+                .Subscribe(this, static (_, presenter) => presenter.Reset())
                 .AddTo(untilClosed);
+            Observable.Merge(_view.CoinsClicked, _view.CrystalsClicked, _view.RatingDownClicked, _view.RatingUpClicked)
+                .Subscribe(this, static (_, presenter) => presenter.AskToConfirmReset(false))
+                .AddTo(untilClosed);
+        }
+
+        private void Reset()
+        {
+            if (_asksToConfirmReset)
+            {
+                _cheats.ForgetGuestAndQuit();
+                return;
+            }
+
+            AskToConfirmReset(true);
+        }
+
+        private void AskToConfirmReset(bool asks)
+        {
+            _asksToConfirmReset = asks;
+            _view.AskToConfirmReset(asks);
         }
 
         private void ChangeRating(int change) => _cheats.SetRating(Math.Max(0, _profile.Profile.CurrentValue.Rating + change));

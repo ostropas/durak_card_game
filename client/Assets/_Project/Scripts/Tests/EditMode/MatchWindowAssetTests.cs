@@ -92,10 +92,9 @@ namespace Durak.Client.Tests.EditMode
         {
             var view = Open<CheatsView>(CheatsPresenter.Address);
             var api = new FakeApiClient();
-            var account = new FakeGuestAccount();
             var profile = new FakeProfileModel(new PlayerProfile("Guest 7", AvatarId.Lady, 1040));
             using var lifetime = new ScopeLifetime();
-            using var cheats = new CheatService(api, account, new FakeProfileStore(new ProfileChanged("Guest 7", 350, 1040, 3)), Debug.unityLogger, lifetime);
+            using var cheats = new CheatService(api, new FakeGuestAccount(), new FakeProfileStore(new ProfileChanged("Guest 7", 350, 1040, 3)), Debug.unityLogger, lifetime);
             using var untilClosed = new CompositeDisposable();
             new CheatsPresenter(view, cheats, profile).Open(untilClosed);
 
@@ -105,11 +104,38 @@ namespace Durak.Client.Tests.EditMode
             Click("Buttons/Row_Rating/Button_RatingDown");
             profile.Value.Value = new PlayerProfile("Guest 7", AvatarId.Lady, 60);
             Click("Buttons/Row_Rating/Button_RatingDown");
-            Click("Buttons/Button_Reset");
 
             Assert.That(
                 api.Cheats.Select(static cheat => (cheat.Coins, cheat.Crystals, cheat.Rating)),
                 Is.EqualTo(new (int, int, int?)[] { (10_000, 0, null), (0, 1_000, null), (0, 0, 1140), (0, 0, 940), (0, 0, 0) }));
+        }
+
+        [Test]
+        public void CheatsWindow_ResetsOnlyOnTheSecondTapInARow()
+        {
+            var view = Open<CheatsView>(CheatsPresenter.Address);
+            var account = new FakeGuestAccount();
+            var profile = new FakeProfileModel(new PlayerProfile("Guest 7", AvatarId.Lady, 1040));
+            using var lifetime = new ScopeLifetime();
+            using var cheats = new CheatService(new FakeApiClient(), account, new FakeProfileStore(new ProfileChanged("Guest 7", 350, 1040, 3)), Debug.unityLogger, lifetime);
+            var presenter = new CheatsPresenter(view, cheats, profile);
+            var label = _window.transform.Find("Panel/Buttons/Button_Reset/Label").GetComponent<TMP_Text>();
+            var firstOpening = new CompositeDisposable();
+            presenter.Open(firstOpening);
+            var unasked = label.text;
+
+            Click("Buttons/Button_Reset");
+            Assert.That(label.text, Is.Not.EqualTo(unasked));
+            Click("Buttons/Row_Rating/Button_RatingDown");
+            Assert.That(label.text, Is.EqualTo(unasked));
+            Click("Buttons/Button_Reset");
+            firstOpening.Dispose();
+            using var secondOpening = new CompositeDisposable();
+            presenter.Open(secondOpening);
+            Click("Buttons/Button_Reset");
+            Assert.That(account.IsSignedOut, Is.False);
+
+            Click("Buttons/Button_Reset");
             Assert.That(account.IsSignedOut, Is.True);
         }
 

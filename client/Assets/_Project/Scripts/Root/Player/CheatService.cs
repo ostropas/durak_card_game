@@ -39,8 +39,7 @@ namespace Durak.Client.Root.Player
 
         public void SetRating(int rating) => SendAsync(new Cheat(Guid.NewGuid(), Rating: rating)).Forget();
 
-        // The next launch signs in as a new guest, whom the server gives the progress of a new player.
-        public void ResetProgressAndQuit()
+        public void ForgetGuestAndQuit()
         {
             _account.SignOut();
             _store.Clear();

@@ -80,7 +80,7 @@ namespace Durak.Client.Editor.Cheats
                     "Reset",
                     "Cancel"))
             {
-                _cheats.ResetProgressAndQuit();
+                _cheats.ForgetGuestAndQuit();
             }
         }
 

@@ -16,6 +16,7 @@ namespace Durak.Client.MainMenu.Cheats
         [SerializeField] private UiButton _ratingDown;
         [SerializeField] private UiButton _ratingUp;
         [SerializeField] private UiButton _reset;
+        [SerializeField] private TMP_Text _resetLabel;
 
         public Observable<Unit> CoinsClicked => _coins.Clicked;
         public Observable<Unit> CrystalsClicked => _crystals.Clicked;
@@ -28,5 +29,7 @@ namespace Durak.Client.MainMenu.Cheats
             _state.text = state.ToText();
             _buttons.interactable = state != CheatState.Sending;
         }
+
+        public void AskToConfirmReset(bool asks) => _resetLabel.text = asks ? "Tap again to reset" : "Reset and quit";
     }
 }
